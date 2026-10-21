@@ -48,8 +48,17 @@ L'historique détaillé des ajouts est dans `sources/maquette-knx/notes-de-fusio
 pwsh -File sources/accueil/construire-accueil.ps1
 ```
 
-**Guides** : modifier `sources/guides/guide-*.txt`, puis lancer `construire-guide.ps1`
-(nécessite Microsoft Word ; le chemin du gabarit Word est indiqué en tête du script).
+**Guides** : modifier `sources/guides/guide-*.txt`, puis lancer `construire-guide.ps1` (nécessite Microsoft Word).
+Les PDF du site (`documents/`) sont en **version neutre** (couleurs du site, sans nom d'établissement) :
+
+```powershell
+pwsh -File sources/guides/construire-guide.ps1 -Neutre -Contenu sources/guides/guide-ets5.txt -SortieDocx ets5.docx -SortiePdf "documents/Guide ETS5 - Programmer une installation KNX en autonomie.pdf"
+pwsh -File sources/guides/construire-guide.ps1 -Neutre -Contenu sources/guides/guide-maquette.txt -SortieDocx maquette.docx -SortiePdf "documents/Guide - Utiliser la maquette KNX virtuelle.pdf"
+```
+
+Sans `-Neutre`, le guide est construit sur le gabarit Word d'un établissement (paramètre `-Gabarit`),
+avec son en-tête (diplôme, compétences, formateur). En mode neutre, les mentions propres à un
+établissement sont remplacées automatiquement, et la construction s'arrête s'il en reste.
 
 ## Sauvegardes des utilisateurs
 
