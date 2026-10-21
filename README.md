@@ -1,10 +1,11 @@
 # Outils électricité
 
-Site regroupant trois applications pédagogiques pour l'électricité du bâtiment (nom et logo à définir) :
+Site regroupant quatre applications pédagogiques pour l'électricité du bâtiment (nom et logo à définir) :
 
 | Application | Fichier | Rôle |
 |---|---|---|
 | Maquette KNX virtuelle | `applications/maquette-knx.html` | Simulateur 3D, import de projet ETS (.knxproj), programmation réaliste |
+| Maquette LOGO! virtuelle | `applications/maquette-logo.html` | Import de programme LOGO! Soft Comfort (.lsc, .lld, .lnp), test sur module virtuel |
 | Schémas de maquettes | `applications/schemas-maquettes.html` | Implantation, cotes, nomenclature, impression A4 |
 | Schémas électriques | `applications/schemas-electriques.html` | Prises, interrupteurs, voyants, va-et-vient… |
 
@@ -15,10 +16,11 @@ Chaque application est un fichier HTML autonome (fonctionne aussi hors ligne).
 
 ```
 index.html            page d'accueil + menu (GÉNÉRÉE, voir sources/accueil)
-applications/         les trois applications
+applications/         les quatre applications
 documents/            guides PDF à télécharger
 sources/
   maquette-knx/       sources de la maquette KNX (GÉNÈRE applications/maquette-knx.html)
+  maquette-logo/      sources de la maquette LOGO! (GÉNÈRE applications/maquette-logo.html)
   accueil/            modèle de la page d'accueil + polices (GÉNÈRE index.html)
   guides/             contenu des guides + script Word de construction
 ```
@@ -41,6 +43,20 @@ pwsh -File sources/maquette-knx/assembler.ps1
 ```
 
 L'historique détaillé des ajouts est dans `sources/maquette-knx/notes-de-fusion.txt`.
+
+**Maquette LOGO!** : ne pas modifier `applications/maquette-logo.html` à la main, il est régénéré à partir de :
+
+- `maquette-modele.html` : la page (module, entrées, sorties, exemples intégrés) ;
+- `lecteur-lsc.js` : lecture des fichiers LOGO! Soft Comfort. Les `.lsc` / `.lld` sont des flux de
+  sérialisation Java (format non documenté, établi sur des programmes LOGO! 8 V8.0 à V8.2) ;
+- `moteur.js` : exécution du programme cycle par cycle (portes, temporisations, bascules, compteurs, messages).
+
+```powershell
+pwsh -File sources/maquette-logo/assembler.ps1
+```
+
+Un bloc LOGO! inconnu du lecteur est signalé à l'ouverture et sa sortie reste à 0 : pour l'ajouter,
+compléter la table `TYPES` de `lecteur-lsc.js` et le `switch` de `moteur.js`.
 
 **Page d'accueil** : modifier `sources/accueil/site-index-modele.html`, puis :
 

@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette LOGO! virtuelle</title>
+<!--
+  Maquette LOGO! virtuelle : on ouvre un programme fait dans LOGO! Soft Comfort (.lsc, .lld ou .lnp)
+  et on le teste avec des boutons, interrupteurs, détecteurs et des récepteurs (lampes, moteur, volet…).
+  FICHIER GÉNÉRÉ par sources/maquette-logo/assembler.ps1 : modifier maquette-modele.html, lecteur-lsc.js ou moteur.js.
+-->
+<style>
+/*POLICES*/
+  :root {
+    --rail-bg: #1F2529; --rail-ink: #B9C3C7; --bg: #E6EAE8; --surface: #FAFBFA; --surface-2: #F0F3F1;
+    --text: #1C2226; --text-2: #5B666C; --line: #D3D9D6; --primary: #23704A; --on-primary: #FFFFFF;
+    --accent: #E8A317; --ok: #1E7D3A; --warn: #9A5B00; --err: #B3261E; --info: #2D5F86;
+    --ok-bg: #E2F1E6; --warn-bg: #FBF0D9; --err-bg: #F8E1DF; --info-bg: #E3ECF3;
+    --module: #D5D9D8; --module-2: #C3C8C7; --module-ink: #2A3034; --lcd: #DCEFF2; --lcd-ink: #10343B;
+    --on: #F2B705; --on-glow: rgba(242, 183, 5, .55); --led: #3CCB5A; --off: #8C979C;
+    --shadow: 0 1px 2px rgba(20, 30, 28, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --rail-bg: #151A1D; --rail-ink: #9CA8AD; --bg: #111517; --surface: #191F22; --surface-2: #20272B;
+      --text: #E6ECEA; --text-2: #9AA7AD; --line: #2C363B; --primary: #4CB27A; --on-primary: #0C1A12;
+      --accent: #F0B43A; --ok: #6FD08C; --warn: #F2B84B; --err: #FF8A80; --info: #8DB8E0;
+      --ok-bg: #16301F; --warn-bg: #33270F; --err-bg: #3A1A18; --info-bg: #16283A;
+      --module: #A9AFAE; --module-2: #959C9B; --off: #5F6B70;
+    }
+  }
+  :root[data-theme="dark"] {
+    --rail-bg: #151A1D; --rail-ink: #9CA8AD; --bg: #111517; --surface: #191F22; --surface-2: #20272B;
+    --text: #E6ECEA; --text-2: #9AA7AD; --line: #2C363B; --primary: #4CB27A; --on-primary: #0C1A12;
+    --accent: #F0B43A; --ok: #6FD08C; --warn: #F2B84B; --err: #FF8A80; --info: #8DB8E0;
+    --ok-bg: #16301F; --warn-bg: #33270F; --err-bg: #3A1A18; --info-bg: #16283A;
+    --module: #A9AFAE; --module-2: #959C9B; --off: #5F6B70;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: Barlow, Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; min-height: 100vh; }
+  button, select, input { font: inherit; color: inherit; }
+  h2, h3, .titre { font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-weight: 600; }
+
+  /* ---- barre d'outils */
+  .barre { background: var(--rail-bg); color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; position: sticky; top: 0; z-index: 5; }
+  .barre .titre { font-size: 19px; margin-right: 6px; }
+  .barre .fichier { color: var(--rail-ink); font-size: 14px; flex: 1; min-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 13px; cursor: pointer; font-weight: 600; font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-size: 15px; white-space: nowrap; }
+  .btn:hover { border-color: var(--primary); }
+  .barre .btn { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.14); color: #fff; }
+  .barre .btn:hover { background: rgba(255,255,255,.16); }
+  .barre .btn.principal { background: var(--accent); border-color: var(--accent); color: #1C2226; }
+  .barre .btn.run { background: #1E7D3A; border-color: #1E7D3A; }
+  .barre .btn.stop { background: #B3261E; border-color: #B3261E; }
+  .barre select { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #fff; border-radius: 10px; padding: 7px 8px; }
+  .barre select option { color: #1C2226; }
+  .menu { position: relative; }
+  .menu-liste { position: absolute; top: calc(100% + 6px); left: 0; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 6px; min-width: 280px; display: none; z-index: 20; }
+  .menu.ouvert .menu-liste { display: block; }
+  .menu-liste button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+  .menu-liste button:hover { background: var(--surface-2); }
+  .menu-liste small { display: block; color: var(--text-2); }
+
+  /* ---- mise en page */
+  .page { max-width: 1400px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(250px, 1fr) minmax(330px, 420px) minmax(250px, 1fr); gap: 16px; align-items: start; }
+  .colonne { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .colonne > h2 { margin: 2px 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  .colonne > h2::before { content: ""; width: 4px; height: 18px; border-radius: 2px; background: var(--accent); }
+  .vide { color: var(--text-2); background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 14px; line-height: 1.45; }
+  .libres { color: var(--text-2); font-size: 13.5px; }
+
+  /* ---- cartes entrées / sorties */
+  .carte { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow); display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; }
+  .carte .rep { font: 700 17px "Barlow Semi Condensed", Barlow, sans-serif; display: flex; align-items: center; gap: 7px; }
+  .led { width: 11px; height: 11px; border-radius: 50%; background: var(--off); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); flex: none; }
+  .led.on { background: var(--led); box-shadow: 0 0 8px var(--led); }
+  .carte input.nom { border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 3px 6px; width: 100%; min-width: 0; font-weight: 600; }
+  .carte input.nom:hover, .carte input.nom:focus { border-color: var(--line); background: var(--surface-2); outline: none; }
+  .carte select { grid-column: 1 / 3; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 5px 6px; font-size: 13.5px; min-width: 0; }
+  .carte .commande, .carte .visuel { grid-row: 1 / 3; grid-column: 3; display: flex; align-items: center; justify-content: center; }
+
+  /* commandes */
+  .bp { width: 62px; height: 62px; border-radius: 50%; border: 0; cursor: pointer; background: radial-gradient(circle at 40% 35%, #FFFFFF, #CFD6D3); box-shadow: 0 3px 0 #9AA5A1, 0 4px 8px rgba(0,0,0,.18); display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .bp i { width: 34px; height: 34px; border-radius: 50%; background: var(--c, #2E8A5C); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); display: grid; place-items: center; color: #fff; font: 700 13px Barlow, sans-serif; font-style: normal; }
+  .bp.appui { transform: translateY(3px); box-shadow: 0 0 0 #9AA5A1, 0 1px 3px rgba(0,0,0,.2); }
+  .bp:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .inter { width: 46px; height: 66px; border-radius: 10px; border: 0; cursor: pointer; background: linear-gradient(#FFFFFF, #E2E7E5); box-shadow: 0 2px 6px rgba(0,0,0,.18), inset 0 0 0 1px rgba(0,0,0,.08); position: relative; }
+  .inter::after { content: ""; position: absolute; left: 9px; right: 9px; height: 26px; top: 8px; border-radius: 6px; background: linear-gradient(#F7F9F8, #D5DBD8); box-shadow: 0 3px 4px rgba(0,0,0,.18); transition: top .12s; }
+  .inter.on::after { top: 32px; box-shadow: 0 -3px 4px rgba(0,0,0,.18); }
+  .inter:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .detecteur { border: 0; cursor: pointer; width: 66px; height: 66px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #FFFFFF 0 28%, #E6EBE9 29% 60%, #CDD4D1 61%); box-shadow: 0 2px 6px rgba(0,0,0,.2); position: relative; }
+  .detecteur::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #B3261E; opacity: .25; }
+  .detecteur.on::after { opacity: 1; box-shadow: 0 0 10px #FF4D3D; }
+  .bascule { border: 1px solid var(--line); background: var(--surface-2); border-radius: 999px; padding: 6px 10px; cursor: pointer; font-weight: 600; font-size: 13.5px; min-width: 76px; }
+  .bascule.on { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+
+  /* récepteurs */
+  .lampe { width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 50% 45%, #F4F6F5, #C9D0CD); box-shadow: inset 0 0 0 3px rgba(0,0,0,.08); transition: background .1s, box-shadow .1s; }
+  .lampe.on { background: radial-gradient(circle at 50% 45%, #FFFBE0, var(--on)); box-shadow: 0 0 22px 6px var(--on-glow); }
+  .voyant { width: 30px; height: 30px; border-radius: 50%; background: var(--v, #2E8A5C); opacity: .25; box-shadow: inset 0 0 0 3px rgba(0,0,0,.15); }
+  .voyant.on { opacity: 1; box-shadow: 0 0 14px var(--v, #2E8A5C); }
+  .moteur { width: 56px; height: 56px; border-radius: 50%; background: #5B666C; display: grid; place-items: center; box-shadow: inset 0 0 0 4px #3F484D; }
+  .moteur svg { width: 40px; height: 40px; }
+  .moteur.on svg, .ventil.on svg { animation: tourne .6s linear infinite; }
+  .moteur.on { background: #2E8A5C; box-shadow: inset 0 0 0 4px #1E6B43; }
+  .ventil svg { width: 52px; height: 52px; color: var(--text-2); }
+  .ventil.on svg { color: var(--info); }
+  @keyframes tourne { to { transform: rotate(360deg); } }
+  .sonnerie { font-size: 34px; filter: grayscale(1); opacity: .45; }
+  .sonnerie.on { filter: none; opacity: 1; animation: vibre .12s linear infinite; }
+  @keyframes vibre { 50% { transform: rotate(10deg); } }
+  .radiateur { width: 56px; height: 40px; border-radius: 6px; background: repeating-linear-gradient(90deg, #C9D0CD 0 8px, #AEB7B3 8px 10px); }
+  .radiateur.on { background: repeating-linear-gradient(90deg, #FF9A5C 0 8px, #E0622B 8px 10px); box-shadow: 0 0 14px rgba(224, 98, 43, .5); }
+  .vanne { font-size: 30px; opacity: .3; }
+  .vanne.on { opacity: 1; }
+  .volet { width: 56px; height: 60px; border: 3px solid #8C979C; border-radius: 4px; background: linear-gradient(#9CC9F0, #E8F3FB); position: relative; overflow: hidden; }
+  .volet b { position: absolute; left: 0; right: 0; top: 0; background: repeating-linear-gradient(#AEB7B3 0 5px, #8C979C 5px 6px); }
+  .volet i { position: absolute; right: 2px; bottom: 1px; font: 700 11px Barlow, sans-serif; font-style: normal; color: #1C2226; background: rgba(255,255,255,.8); border-radius: 3px; padding: 0 2px; }
+  .fleche { font-size: 22px; color: var(--off); }
+  .fleche.on { color: var(--ok); }
+
+  /* ---- module LOGO! */
+  .module { background: linear-gradient(var(--module), var(--module-2)); border-radius: 14px; padding: 12px 14px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.18), inset 0 0 0 1px rgba(0,0,0,.08); color: var(--module-ink); }
+  .bornes { display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; }
+  .borne { width: 32px; text-align: center; font: 700 11px "Barlow Semi Condensed", Barlow, sans-serif; }
+  .borne::before { content: ""; display: block; height: 18px; margin: 0 auto 2px; width: 24px; border-radius: 4px; background: radial-gradient(circle, #6D777C 0 5px, #3F484D 6px 7px, #E8ECEB 8px); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+  .borne.on { color: var(--ok); }
+  .face { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; margin: 12px 0; }
+  .marque { font: italic 800 26px "Barlow Semi Condensed", Barlow, sans-serif; letter-spacing: .5px; }
+  .marque small { display: block; font: 600 12px Barlow, sans-serif; font-style: normal; color: #4A5357; letter-spacing: 0; }
+  .ecran { background: var(--lcd); color: var(--lcd-ink); border-radius: 6px; box-shadow: inset 0 2px 6px rgba(0,0,0,.25); padding: 8px 10px; font: 600 15px/1.35 "Consolas", "Courier New", monospace; min-height: 132px; white-space: pre; overflow: hidden; }
+  .ecran .inv { background: var(--lcd-ink); color: var(--lcd); }
+  .ecran.eteint { background: #B8C3C5; color: transparent; }
+  .touches { display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 30px); gap: 4px; }
+  .touches button { border: 0; border-radius: 6px; background: #EEF1F0; box-shadow: 0 2px 0 #8E989C; cursor: pointer; font-size: 13px; color: #2A3034; padding: 0; touch-action: none; }
+  .touches button.appui { transform: translateY(2px); box-shadow: none; }
+  .touches .esc { grid-column: 1; grid-row: 1; font-size: 10px; font-weight: 700; } .touches .h { grid-column: 2; grid-row: 1; }
+  .touches .g { grid-column: 1; grid-row: 2; } .touches .ok { grid-column: 2; grid-row: 2; font-size: 10px; font-weight: 700; }
+  .touches .d { grid-column: 3; grid-row: 2; } .touches .b { grid-column: 2; grid-row: 3; }
+  .etat-run { display: flex; align-items: center; gap: 6px; font: 700 12px Barlow, sans-serif; }
+  .etat-run .led { width: 9px; height: 9px; }
+  .etat-run.stop .led { background: #E8A317; box-shadow: 0 0 6px #E8A317; }
+  .sorties-relais { display: flex; gap: 8px; justify-content: center; margin-top: 4px; flex-wrap: wrap; }
+  .relais { text-align: center; font: 700 11px "Barlow Semi Condensed", Barlow, sans-serif; }
+  .relais .paire { display: flex; gap: 2px; }
+  .relais .paire::before, .relais .paire::after { content: ""; width: 22px; height: 18px; border-radius: 4px; background: radial-gradient(circle, #6D777C 0 5px, #3F484D 6px 7px, #E8ECEB 8px); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+  .relais .led { margin: 3px auto 0; width: 8px; height: 8px; }
+  .info-module { font-size: 13.5px; color: var(--text-2); line-height: 1.45; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .avert { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 9px 12px; font-size: 14px; line-height: 1.4; }
+  .erreur { background: var(--err-bg); color: var(--err); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
+
+  /* ---- programme (état en ligne) */
+  .programme { grid-column: 1 / -1; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .programme h2 { margin: 0 0 4px; font-size: 18px; }
+  .programme .aide { color: var(--text-2); margin: 0 0 12px; font-size: 14px; }
+  .blocs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 8px; }
+  .bloc { border: 1px solid var(--line); border-left: 5px solid var(--off); border-radius: 10px; padding: 8px 10px; background: var(--surface-2); font-size: 14px; }
+  .bloc.on { border-left-color: var(--ok); }
+  .bloc .t { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+  .bloc .t b { font: 700 16px "Barlow Semi Condensed", Barlow, sans-serif; }
+  .bloc .t span { color: var(--text-2); font-size: 13px; text-align: right; }
+  .bloc .user { color: var(--info); font-size: 13px; }
+  .bloc .ins { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .bloc .in { font: 600 12px "Consolas", monospace; padding: 1px 6px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); }
+  .bloc .in.on { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+  .barre-temps { height: 6px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
+  .barre-temps i { display: block; height: 100%; width: 0; background: var(--accent); }
+  .bloc .val { margin-top: 4px; font-size: 13px; color: var(--text-2); }
+  .bloc.inconnu { border-left-color: var(--err); }
+
+  .depot { position: fixed; inset: 0; background: rgba(35, 112, 74, .18); border: 4px dashed var(--primary); display: none; place-items: center; z-index: 50; font: 600 26px "Barlow Semi Condensed", Barlow, sans-serif; color: var(--primary); }
+  .depot.actif { display: grid; }
+  .depot span { background: var(--surface); padding: 18px 26px; border-radius: 14px; }
+
+  @media (max-width: 1050px) {
+    .page { grid-template-columns: 1fr 1fr; }
+    .centre { grid-column: 1 / -1; order: -1; max-width: 460px; width: 100%; justify-self: center; }
+  }
+  @media (max-width: 640px) {
+    .page { grid-template-columns: 1fr; padding: 12px 16px; }
+    .barre .fichier { order: 10; flex-basis: 100%; }
+    .ecran { font-size: 13px; }
+    .borne { width: 26px; }
+  }
+</style>
+</head>
+<body>
+<div class="barre">
+  <span class="titre">Maquette LOGO! virtuelle</span>
+  <button class="btn principal" id="ouvrir" title="Ouvrir un programme LOGO! Soft Comfort (.lsc, .lld ou .lnp)">📂 Ouvrir un programme</button>
+  <input type="file" id="choix" accept=".lsc,.lld,.lnp" hidden>
+  <div class="menu" id="menu-ex">
+    <button class="btn" id="btn-ex" aria-haspopup="true">Exemples ▾</button>
+    <div class="menu-liste" id="liste-ex"></div>
+  </div>
+  <button class="btn run" id="run" title="Mettre le LOGO! en marche ou à l'arrêt">■ STOP</button>
+  <button class="btn" id="reinit" title="Remettre à zéro temporisations, compteurs et bascules">⟲ Remise à zéro</button>
+  <select id="vitesse" title="Vitesse du temps (pour ne pas attendre les longues temporisations)">
+    <option value="1">Temps réel</option><option value="10">Temps × 10</option><option value="60">Temps × 60</option>
+  </select>
+  <span class="fichier" id="fichier">Aucun programme chargé</span>
+</div>
+
+<div class="page">
+  <section class="colonne" aria-labelledby="t-entrees">
+    <h2 id="t-entrees">Entrées : commandes et capteurs</h2>
+    <div id="entrees"></div>
+  </section>
+
+  <section class="colonne centre" aria-label="Module LOGO!">
+    <div class="module">
+      <div class="bornes" id="bornes-in"></div>
+      <div class="face">
+        <div>
+          <div class="marque">LOGO!<small id="hw">Module logique</small></div>
+        </div>
+        <div class="etat-run" id="etat-run"><span class="led"></span><span>RUN</span></div>
+      </div>
+      <div class="face" style="margin-top:0">
+        <div class="ecran" id="ecran" aria-live="off"></div>
+        <div class="touches" id="touches">
+          <button class="esc" data-k="ESC">ESC</button><button class="h" data-k="C1" title="C▲">▲</button>
+          <button class="g" data-k="C4" title="C◄">◄</button><button class="ok" data-k="OK">OK</button>
+          <button class="d" data-k="C2" title="C►">►</button><button class="b" data-k="C3" title="C▼">▼</button>
+        </div>
+      </div>
+      <div class="sorties-relais" id="relais"></div>
+    </div>
+    <div id="messages"></div>
+    <div class="info-module" id="info">
+      <b>Comment faire ?</b><br>
+      1. Dans LOGO! Soft Comfort, enregistrez votre programme (fichier <b>.lsc</b> en logigramme ou <b>.lld</b> en schéma à contacts).<br>
+      2. Glissez le fichier ici, ou cliquez sur « Ouvrir un programme ».<br>
+      3. Choisissez ce qui est raccordé sur chaque entrée et chaque sortie, puis testez.
+    </div>
+  </section>
+
+  <section class="colonne" aria-labelledby="t-sorties">
+    <h2 id="t-sorties">Sorties : récepteurs</h2>
+    <div id="sorties"></div>
+  </section>
+
+  <section class="programme" aria-labelledby="t-prog">
+    <h2 id="t-prog">Programme en fonctionnement</h2>
+    <p class="aide">Chaque bloc du programme, avec l'état de ses entrées (vert = 1) et de sa sortie (barre verte à gauche). Les temporisations et compteurs avancent en direct.</p>
+    <div class="blocs" id="blocs"></div>
+  </section>
+</div>
+<div class="depot" id="depot"><span>Déposez votre programme LOGO! ici</span></div>
+
+<script>
+/*LECTEUR*/
+</script>
+<script>
+/*MOTEUR*/
+</script>
+<script>
+'use strict';
+// ===================================================================== interface de la maquette
+const $ = s => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const echap = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const memoire = {
+  lire(k, d) { try { const v = localStorage.getItem('maquette-logo.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  ecrire(k, v) { try { localStorage.setItem('maquette-logo.' + k, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } },
+};
+
+// ---- appareils raccordables
+const CAPTEURS = {
+  bpNO: { nom: 'Bouton poussoir (à fermeture)', defaut: false },
+  bpNF: { nom: 'Bouton poussoir d\'arrêt (à ouverture)', defaut: true },
+  inter: { nom: 'Interrupteur', defaut: false },
+  detecteur: { nom: 'Détecteur de mouvement', defaut: false },
+  crepuscule: { nom: 'Interrupteur crépusculaire (nuit = 1)', defaut: false },
+  finCourse: { nom: 'Fin de course / contact de position', defaut: false },
+  thermostat: { nom: 'Thermostat (froid = 1)', defaut: false },
+};
+const RECEPTEURS = {
+  lampe: 'Lampe', voyantV: 'Voyant vert', voyantR: 'Voyant rouge', moteur: 'Contacteur + moteur',
+  voletH: 'Volet roulant : montée', voletB: 'Volet roulant : descente', ventil: 'Ventilation (VMC)',
+  sonnerie: 'Sonnerie / alarme', chauffage: 'Chauffage', vanne: 'Électrovanne (arrosage)',
+};
+const DUREE_DETECTION = 5000;       // un passage devant le détecteur : 5 s à 1
+const APPUI_MINI = 150;             // durée minimale d'un appui sur bouton poussoir (ms)
+const COURSE_VOLET = 20000;         // course complète du volet : 20 s
+
+// ---- exemples intégrés (programmes écrits pour la maquette, même modèle que les fichiers importés)
+const EXEMPLES = [
+  { nom: 'Télérupteur (2 boutons, 1 lampe)', aide: 'Chaque appui sur I1 ou I2 allume ou éteint Q1.',
+    blocs: [['I1', 'entree'], ['I2', 'entree'], ['B1', 'ou', { 1: 'I1', 2: 'I2' }], ['B2', 'telerupteur', { Trg: 'B1' }], ['Q1', 'sortie', { 1: 'B2' }]],
+    es: { I1: ['bpNO', 'BP entrée'], I2: ['bpNO', 'BP chambre'], Q1: ['lampe', 'Éclairage couloir'] } },
+  { nom: 'Minuterie d\'escalier 30 s', aide: 'Un appui sur un bouton allume Q1 ; la lumière s\'éteint 30 s après le relâchement.',
+    blocs: [['I1', 'entree'], ['I2', 'entree'], ['I3', 'entree'], ['B1', 'ou', { 1: 'I1', 2: 'I2', 3: 'I3' }], ['B2', 'escalier', { Trg: 'B1' }, { temps: { fTimer: 30000 } }], ['Q1', 'sortie', { 1: 'B2' }]],
+    es: { I1: ['bpNO', 'BP rez-de-chaussée'], I2: ['bpNO', 'BP 1er étage'], I3: ['bpNO', 'BP 2e étage'], Q1: ['lampe', 'Éclairage escalier'] } },
+  { nom: 'Marche / arrêt d\'un moteur', aide: 'I1 marche, I2 arrêt (bouton à ouverture, arrêt prioritaire). Q1 moteur, Q2 voyant marche.',
+    blocs: [['I1', 'entree'], ['I2', 'entree'], ['B1', 'non', { 1: 'I2' }], ['B2', 'rs', { S: 'I1', R: 'B1' }], ['Q1', 'sortie', { 1: 'B2' }], ['Q2', 'sortie', { 1: 'B2' }]],
+    es: { I1: ['bpNO', 'BP marche'], I2: ['bpNF', 'BP arrêt'], Q1: ['moteur', 'Moteur M1'], Q2: ['voyantV', 'Voyant marche'] } },
+  { nom: 'Éclairage extérieur sur détection', aide: 'La nuit (I2), un passage devant le détecteur (I1) allume Q1 pendant 1 min après la dernière détection.',
+    blocs: [['I1', 'entree'], ['I2', 'entree'], ['B1', 'et', { 1: 'I1', 2: 'I2' }], ['B2', 'retardDec', { Trg: 'B1' }, { temps: { fTimer: 60000 } }], ['Q1', 'sortie', { 1: 'B2' }]],
+    es: { I1: ['detecteur', 'Détecteur allée'], I2: ['crepuscule', 'Crépusculaire'], Q1: ['lampe', 'Projecteur allée'] } },
+  { nom: 'Volet roulant (montée / descente)', aide: 'I1 monte, I2 descend, I3 arrête. Verrouillage montée / descente et arrêt automatique après 25 s.',
+    blocs: [['I1', 'entree'], ['I2', 'entree'], ['I3', 'entree'],
+      ['B1', 'ou', { 1: 'I2', 2: 'I3', 3: 'B6' }], ['B2', 'rs', { S: 'I1', R: 'B1' }],
+      ['B3', 'ou', { 1: 'I1', 2: 'I3', 3: 'B7' }], ['B4', 'rs', { S: 'I2', R: 'B3' }],
+      ['B6', 'retardEnc', { Trg: 'B2' }, { temps: { fTimer: 25000 } }], ['B7', 'retardEnc', { Trg: 'B4' }, { temps: { fTimer: 25000 } }],
+      ['B8', 'et', { 1: 'B2', 2: '!B4' }], ['B9', 'et', { 1: 'B4', 2: '!B2' }],
+      ['Q1', 'sortie', { 1: 'B8' }], ['Q2', 'sortie', { 1: 'B9' }]],
+    es: { I1: ['bpNO', 'BP montée'], I2: ['bpNO', 'BP descente'], I3: ['bpNO', 'BP stop'], Q1: ['voletH', 'Moteur volet ▲'], Q2: ['voletB', 'Moteur volet ▼'] } },
+];
+function programmeExemple(ex) {
+  const ids = new Map(ex.blocs.map(([r], i) => [r, 'x' + i]));
+  return {
+    nomFichier: 'Exemple : ' + ex.nom, format: 'FBD', materiel: 'Exemple intégré', avertissements: [], aide: ex.aide, es: ex.es,
+    blocs: ex.blocs.map(([rep, type, ins, params], i) => ({
+      id: 'x' + i, type, classe: type, nomType: LecteurLogo.NOMS[type] || type, repere: rep, nom: '', params: params || {},
+      entrees: Object.entries(ins || {}).map(([nom, src]) => ({ nom, inverse: src[0] === '!', sources: [ids.get(src.replace('!', ''))] })),
+    })),
+  };
+}
+
+// ---- état de la maquette
+let programme = null, automate = null, enMarche = true;
+const capteurs = {};      // 'I1' -> { type, nom, valeur, finDetection }
+const recepteurs = {};    // 'Q1' -> { type, nom }
+let positionVolet = 0;    // 0 = ouvert, 100 = fermé
+let horloge = performance.now();
+
+function charger(prog) {
+  programme = prog;
+  automate = new Automate(prog);
+  const cfg = memoire.lire('es:' + prog.nomFichier, null) || {};
+  const defI = (prog.es || {});
+  for (const k of Object.keys(capteurs)) delete capteurs[k];
+  for (const k of Object.keys(recepteurs)) delete recepteurs[k];
+  for (const r of automate.reperes('I')) {
+    const [type, nom] = cfg[r] || defI[r] || ['bpNO', ''];
+    capteurs[r] = { type, nom, valeur: CAPTEURS[type] ? CAPTEURS[type].defaut : false };
+  }
+  for (const r of automate.reperes('Q')) {
+    const [type, nom] = cfg[r] || defI[r] || ['lampe', ''];
+    recepteurs[r] = { type, nom };
+  }
+  positionVolet = 0;
+  $('#fichier').textContent = prog.nomFichier + ' · ' + (prog.format === 'LAD' ? 'schéma à contacts' : 'logigramme') + ' · ' + prog.materiel;
+  $('#hw').textContent = /^LOGO/.test(prog.materiel) ? prog.materiel : 'Module logique';
+  afficherMessages();
+  construireEntrees(); construireSorties(); construireModule(); construireBlocs();
+  $('#info').hidden = true;
+  demarrer(true);
+}
+
+function sauverConfig() {
+  if (!programme) return;
+  const cfg = {};
+  for (const [r, c] of Object.entries(capteurs)) cfg[r] = [c.type, c.nom];
+  for (const [r, c] of Object.entries(recepteurs)) cfg[r] = [c.type, c.nom];
+  memoire.ecrire('es:' + programme.nomFichier, cfg);
+}
+
+function afficherMessages(erreur) {
+  const zone = $('#messages'); zone.innerHTML = '';
+  if (erreur) { zone.appendChild(el('div', 'erreur', '<b>Impossible d\'ouvrir ce fichier.</b> ' + echap(erreur))); return; }
+  if (programme && programme.aide) zone.appendChild(el('div', 'info-module', '<b>Exemple.</b> ' + echap(programme.aide)));
+  if (programme && programme.avertissements.length) zone.appendChild(el('div', 'avert', programme.avertissements.map(echap).join('<br>')));
+}
+
+// ---- entrées
+function construireEntrees() {
+  const zone = $('#entrees'); zone.innerHTML = '';
+  const reps = Object.keys(capteurs);
+  if (!reps.length) { zone.appendChild(el('div', 'vide', programme ? 'Ce programme n\'utilise aucune entrée I.' : 'Ouvrez un programme pour voir ses entrées.')); return; }
+  for (const r of reps) {
+    const c = capteurs[r];
+    const carte = el('div', 'carte');
+    carte.innerHTML = `<span class="rep"><span class="led" data-led="${r}"></span>${r}</span>
+      <input class="nom" value="${echap(c.nom)}" placeholder="Nom (ex. BP marche)" aria-label="Nom de ${r}">
+      <div class="commande"></div>
+      <select aria-label="Appareil raccordé sur ${r}">${Object.entries(CAPTEURS).map(([k, v]) => `<option value="${k}"${k === c.type ? ' selected' : ''}>${v.nom}</option>`).join('')}</select>`;
+    carte.querySelector('input').addEventListener('input', e => { c.nom = e.target.value; sauverConfig(); });
+    carte.querySelector('select').addEventListener('change', e => {
+      c.type = e.target.value; c.valeur = CAPTEURS[c.type].defaut; c.finDetection = 0; sauverConfig(); commande(carte.querySelector('.commande'), r, c);
+    });
+    commande(carte.querySelector('.commande'), r, c);
+    zone.appendChild(carte);
+  }
+}
+
+function commande(zone, r, c) {
+  zone.innerHTML = '';
+  if (c.type === 'bpNO' || c.type === 'bpNF') {
+    const b = el('button', 'bp', `<i style="--c:${c.type === 'bpNF' ? '#B3261E' : '#2E8A5C'}">${c.type === 'bpNF' ? 'O' : 'I'}</i>`);
+    b.title = 'Maintenir appuyé'; b.setAttribute('aria-label', 'Bouton ' + r);
+    // un clic très bref reste pris en compte : l'appui dure au moins APPUI_MINI
+    const appui = v => { b.classList.toggle('appui', v); c.enfonce = v; if (v) c.finAppui = performance.now() + APPUI_MINI; };
+    b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); appui(true); });
+    for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => appui(false));
+    b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); appui(true); } });
+    b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') appui(false); });
+    zone.appendChild(b);
+  } else if (c.type === 'inter') {
+    const b = el('button', 'inter' + (c.valeur ? ' on' : '')); b.setAttribute('aria-label', 'Interrupteur ' + r); b.setAttribute('aria-pressed', c.valeur);
+    b.addEventListener('click', () => { c.valeur = !c.valeur; b.classList.toggle('on', c.valeur); b.setAttribute('aria-pressed', c.valeur); });
+    zone.appendChild(b);
+  } else if (c.type === 'detecteur') {
+    const b = el('button', 'detecteur'); b.title = 'Cliquer = une personne passe devant (5 s)'; b.setAttribute('aria-label', 'Détecteur ' + r);
+    b.addEventListener('click', () => { c.finDetection = performance.now() + DUREE_DETECTION; });
+    b.dataset.det = r;
+    zone.appendChild(b);
+  } else {
+    const libelles = { crepuscule: ['Jour', 'Nuit'], finCourse: ['Libre', 'Actionné'], thermostat: ['Chaud', 'Froid'] }[c.type];
+    const b = el('button', 'bascule' + (c.valeur ? ' on' : ''), libelles[c.valeur ? 1 : 0]);
+    b.addEventListener('click', () => { c.valeur = !c.valeur; b.classList.toggle('on', c.valeur); b.textContent = libelles[c.valeur ? 1 : 0]; });
+    zone.appendChild(b);
+  }
+}
+
+// ---- sorties
+function construireSorties() {
+  const zone = $('#sorties'); zone.innerHTML = '';
+  const reps = Object.keys(recepteurs);
+  if (!reps.length) { zone.appendChild(el('div', 'vide', programme ? 'Ce programme n\'utilise aucune sortie Q.' : 'Ouvrez un programme pour voir ses sorties.')); return; }
+  for (const r of reps) {
+    const c = recepteurs[r];
+    const carte = el('div', 'carte');
+    carte.innerHTML = `<span class="rep"><span class="led" data-led="${r}"></span>${r}</span>
+      <input class="nom" value="${echap(c.nom)}" placeholder="Nom (ex. Lampe salon)" aria-label="Nom de ${r}">
+      <div class="visuel" data-vis="${r}"></div>
+      <select aria-label="Récepteur raccordé sur ${r}">${Object.entries(RECEPTEURS).map(([k, v]) => `<option value="${k}"${k === c.type ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
+    carte.querySelector('input').addEventListener('input', e => { c.nom = e.target.value; sauverConfig(); });
+    carte.querySelector('select').addEventListener('change', e => { c.type = e.target.value; sauverConfig(); visuel(carte.querySelector('.visuel'), c); });
+    visuel(carte.querySelector('.visuel'), c);
+    zone.appendChild(carte);
+  }
+}
+const HELICE = '<svg viewBox="0 0 40 40" fill="currentColor"><circle cx="20" cy="20" r="4"/><path d="M20 16C18 8 22 3 26 5s1 9-6 11zM24 20c8-2 13 2 11 6s-9 1-11-6zM20 24c2 8-2 13-6 11s-1-9 6-11zM16 20c-8 2-13-2-11-6s9-1 11 6z"/></svg>';
+function visuel(zone, c) {
+  const html = {
+    lampe: '<div class="lampe"></div>', voyantV: '<div class="voyant" style="--v:#2EB85C"></div>', voyantR: '<div class="voyant" style="--v:#E5372B"></div>',
+    moteur: `<div class="moteur" style="color:#fff">${HELICE}</div>`, ventil: `<div class="ventil">${HELICE}</div>`,
+    voletH: '<div style="display:flex;align-items:center;gap:4px"><span class="fleche">▲</span><div class="volet"><b></b><i></i></div></div>',
+    voletB: '<div style="display:flex;align-items:center;gap:4px"><span class="fleche">▼</span><div class="volet"><b></b><i></i></div></div>',
+    sonnerie: '<div class="sonnerie">🔔</div>', chauffage: '<div class="radiateur"></div>', vanne: '<div class="vanne">💧</div>',
+  }[c.type];
+  zone.innerHTML = html || '';
+}
+
+// ---- module LOGO! (bornes, relais, écran)
+function construireModule() {
+  const nI = Math.max(8, ...Object.keys(capteurs).map(r => +r.slice(1)));
+  const nQ = Math.max(4, ...Object.keys(recepteurs).map(r => +r.slice(1)));
+  $('#bornes-in').innerHTML = '<span class="borne">L1</span><span class="borne">N</span>' +
+    Array.from({ length: Math.min(nI, 12) }, (_, i) => `<span class="borne" data-borne="I${i + 1}">I${i + 1}</span>`).join('');
+  $('#relais').innerHTML = Array.from({ length: Math.min(nQ, 8) }, (_, i) => `<div class="relais"><div class="paire"></div>Q${i + 1}<div class="led" data-led="Q${i + 1}"></div></div>`).join('');
+}
+
+function ecran() {
+  const e = $('#ecran');
+  if (!enMarche) { e.innerHTML = '\n   LOGO! STOP\n\n  > Start\n    Programme\n    Réglages'; return; }
+  const m = automate && automate.messageActif();
+  if (m && m.params.lignes && m.params.lignes.some(Boolean)) { e.textContent = m.params.lignes.slice(0, 6).map(l => l.slice(0, 16)).join('\n'); return; }
+  const d = new Date();
+  const jours = ['Di', 'Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa'];
+  const l1 = jours[d.getDay()] + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const ligne = (p, n) => {
+    let s = '<b>' + p + ':</b>';
+    for (let i = 1; i <= n; i++) {
+      const on = p === 'I' ? !!(capteurs['I' + i] && valeurCapteur('I' + i)) : !!(automate && automate.lire(p + i));
+      s += on ? '<span class="inv">' + (i % 10) + '</span>' : (i % 10);
+    }
+    return s;
+  };
+  const nI = Math.max(8, ...Object.keys(capteurs).map(r => +r.slice(1)));
+  const nQ = Math.max(4, ...Object.keys(recepteurs).map(r => +r.slice(1)));
+  const memos = automate ? automate.reperes('M') : [];
+  e.innerHTML = l1 + '\n\n' + ligne('I', Math.min(nI, 12)) + '\n' + ligne('Q', Math.min(nQ, 8)) + (memos.length ? '\n' + ligne('M', Math.min(Math.max(...memos.map(r => +r.slice(1))), 12)) : '');
+}
+
+// ---- liste des blocs (état en ligne)
+const CACHES = new Set(['rail', 'entree', 'sortie', 'memoire', 'hi', 'lo', 'touche', 'sortieVirtuelle']);
+function construireBlocs() {
+  const zone = $('#blocs'); zone.innerHTML = '';
+  if (!programme) { zone.appendChild(el('div', 'vide', 'Aucun programme chargé.')); return; }
+  const parId = new Map(programme.blocs.map(b => [b.id, b]));
+  const nom = id => { const b = parId.get(id); return !b ? '?' : b.type === 'rail' ? '+' : b.type === 'hi' ? 'hi' : (b.repere || b.nomType); };
+  const visibles = programme.blocs.filter(b => !CACHES.has(b.type) && !((b.type === 'contactNO' || b.type === 'contactNF') && !b.entrees.some(e => e.sources.length)));
+  if (!visibles.length) { zone.appendChild(el('div', 'vide', 'Le programme ne contient que des liaisons directes entre entrées et sorties.')); return; }
+  for (const b of visibles) {
+    const d = el('div', 'bloc' + (b.type === 'inconnu' ? ' inconnu' : ''));
+    d.dataset.bloc = b.id;
+    const titre = (b.type === 'contactNO' || b.type === 'contactNF' || b.type === 'bobine') ? b.nomType + ' ' + (b.repere || '') : b.repere || b.nomType;
+    const p = b.params;
+    let detail = '';
+    if (p.temps) detail = Object.values(p.temps).map(ms => (ms / 1000).toLocaleString('fr-FR') + ' s').join(' / ');
+    if (b.type === 'compteur') detail = 'on = ' + (p.on ?? 0) + ' · off = ' + (p.off ?? 0);
+    if (b.type === 'message') detail = (p.lignes || []).filter(Boolean).join(' · ');
+    d.innerHTML = `<div class="t"><b>${echap(titre)}</b><span>${echap(b.type === 'contactNO' || b.type === 'contactNF' || b.type === 'bobine' ? '' : b.nomType)}</span></div>
+      ${b.nom ? `<div class="user">« ${echap(b.nom)} »</div>` : ''}
+      <div class="ins">${b.entrees.filter(e => e.sources.length).map((e, i) => `<span class="in" data-src="${e.sources.join(',')}" data-inv="${e.inverse ? 1 : 0}">${echap(e.nom && !/^\d$/.test(e.nom) ? e.nom + ' ← ' : '')}${e.inverse ? '¬' : ''}${echap(e.sources.map(nom).join(' | '))}</span>`).join('')}</div>
+      ${detail ? `<div class="val">${echap(detail)}</div>` : ''}
+      ${p.temps || b.type === 'compteur' ? '<div class="val" data-vivant></div>' : ''}
+      ${p.temps ? '<div class="barre-temps"><i></i></div>' : ''}`;
+    zone.appendChild(d);
+  }
+}
+
+function majBlocs() {
+  if (!automate) return;
+  for (const d of document.querySelectorAll('[data-bloc]')) {
+    const id = d.dataset.bloc;
+    d.classList.toggle('on', !!automate.valeurs.get(id));
+    for (const i of d.querySelectorAll('.in')) {
+      let v = i.dataset.src.split(',').some(s => automate.valeurs.get(s));
+      if (i.dataset.inv === '1') v = !v;
+      i.classList.toggle('on', v);
+    }
+    const s = automate.etats.get(id), b = automate.blocs.get(id);
+    const vivant = d.querySelector('[data-vivant]');
+    if (vivant && b.type === 'compteur') vivant.textContent = 'Valeur actuelle : ' + s.compte;
+    else if (vivant) vivant.textContent = 'Temps écoulé : ' + (Math.min(s.ecoule || 0, s.total || Infinity) / 1000).toFixed(1).replace('.', ',') + ' s';
+    const barre = d.querySelector('.barre-temps i');
+    if (barre) barre.style.width = s.total ? Math.min(100, 100 * (s.ecoule || 0) / s.total) + '%' : '0';
+  }
+}
+
+// ---- boucle de simulation
+const valeurCapteur = r => {
+  const c = capteurs[r]; if (!c) return false;
+  if (c.type === 'detecteur') return performance.now() < (c.finDetection || 0);
+  if (c.type === 'bpNO' || c.type === 'bpNF') { const appuye = c.enfonce || performance.now() < (c.finAppui || 0); return c.type === 'bpNF' ? !appuye : appuye; }
+  return !!c.valeur;
+};
+let compteurAffichage = 0;
+function boucle() {
+  const maintenant = performance.now();
+  let dt = Math.min(250, maintenant - horloge) * (+$('#vitesse').value || 1);
+  horloge = maintenant;
+  const dtTotal = dt;
+  if (automate && enMarche) {
+    for (const r of Object.keys(capteurs)) automate.physique[r] = valeurCapteur(r);
+    for (const k of touchesAppuyees) automate.physique[k] = true;
+    while (dt > 0) { const pas = Math.min(10, dt); automate.cycle(pas); dt -= pas; }
+    // volet : une seule toile pour toutes les sorties montée / descente
+    const monte = Object.entries(recepteurs).some(([r, c]) => c.type === 'voletH' && automate.lire(r));
+    const descend = Object.entries(recepteurs).some(([r, c]) => c.type === 'voletB' && automate.lire(r));
+    const pas = dtTotal / COURSE_VOLET * 100;
+    if (monte && !descend) positionVolet = Math.max(0, positionVolet - pas);
+    if (descend && !monte) positionVolet = Math.min(100, positionVolet + pas);
+  }
+  rafraichir();
+  if (++compteurAffichage % 4 === 0) { majBlocs(); ecran(); }
+}
+
+function rafraichir() {
+  for (const r of Object.keys(capteurs)) {
+    const v = valeurCapteur(r);
+    for (const l of document.querySelectorAll(`[data-led="${r}"], [data-borne="${r}"]`)) l.classList.toggle('on', v);
+    const det = document.querySelector(`[data-det="${r}"]`); if (det) det.classList.toggle('on', v);
+  }
+  for (const [r, c] of Object.entries(recepteurs)) {
+    const v = !!(automate && enMarche && automate.lire(r));
+    for (const l of document.querySelectorAll(`[data-led="${r}"]`)) l.classList.toggle('on', v);
+    const vis = document.querySelector(`[data-vis="${r}"]`);
+    if (!vis) continue;
+    for (const x of vis.querySelectorAll('.lampe, .voyant, .moteur, .ventil, .sonnerie, .radiateur, .vanne, .fleche')) x.classList.toggle('on', v);
+    const toile = vis.querySelector('.volet b'); if (toile) toile.style.height = positionVolet + '%';
+    const pc = vis.querySelector('.volet i'); if (pc) pc.textContent = Math.round(100 - positionVolet) + '%';
+  }
+  // relais sans récepteur déclaré (au-delà des sorties du programme)
+  for (const l of document.querySelectorAll('#relais [data-led]')) if (!recepteurs[l.dataset.led]) l.classList.remove('on');
+}
+
+function demarrer(marche) {
+  enMarche = marche;
+  const b = $('#run');
+  b.textContent = marche ? '■ STOP' : '▶ RUN';
+  b.className = 'btn ' + (marche ? 'stop' : 'run');
+  b.title = marche ? 'Arrêter le LOGO! (sorties à 0)' : 'Mettre le LOGO! en marche';
+  $('#etat-run').className = 'etat-run' + (marche ? '' : ' stop');
+  $('#etat-run .led').classList.toggle('on', marche);
+  $('#etat-run span:last-child').textContent = marche ? 'RUN' : 'STOP';
+  if (automate && marche) automate.reinitialiser();
+  ecran();
+}
+
+// ---- touches du module (C▲ C► C▼ C◄ = C1 à C4, ESC, OK)
+const touchesAppuyees = new Set();
+for (const t of document.querySelectorAll('#touches button')) {
+  const k = t.dataset.k;
+  const fin = () => { t.classList.remove('appui'); touchesAppuyees.delete(k); if (automate) automate.physique[k] = false; };
+  t.addEventListener('pointerdown', e => { t.setPointerCapture(e.pointerId); t.classList.add('appui'); touchesAppuyees.add(k); });
+  t.addEventListener('pointerup', fin); t.addEventListener('pointercancel', fin);
+}
+
+// ---- ouverture de fichiers
+async function ouvrirFichier(f) {
+  if (!f) return;
+  try {
+    const octets = new Uint8Array(await f.arrayBuffer());
+    const prog = await LecteurLogo.lireProgramme(octets, f.name);
+    charger(prog);
+  } catch (e) {
+    console.error(e);
+    afficherMessages(/\.(lsc|lld|lnp)$/i.test(f.name)
+      ? 'Le fichier n\'a pas pu être lu (' + e.message + '). Vérifiez qu\'il a bien été enregistré par LOGO! Soft Comfort.'
+      : 'Choisissez un fichier .lsc, .lld ou .lnp enregistré par LOGO! Soft Comfort.');
+  }
+}
+$('#ouvrir').addEventListener('click', () => $('#choix').click());
+$('#choix').addEventListener('change', e => { ouvrirFichier(e.target.files[0]); e.target.value = ''; });
+let profondeur = 0;
+window.addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { profondeur++; $('#depot').classList.add('actif'); } });
+window.addEventListener('dragleave', () => { if (--profondeur <= 0) { profondeur = 0; $('#depot').classList.remove('actif'); } });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); profondeur = 0; $('#depot').classList.remove('actif'); ouvrirFichier(e.dataTransfer.files[0]); });
+
+// ---- barre d'outils
+$('#run').addEventListener('click', () => demarrer(!enMarche));
+$('#reinit').addEventListener('click', () => { if (automate) automate.reinitialiser(); positionVolet = 0; });
+$('#vitesse').value = String(memoire.lire('vitesse', 1));
+$('#vitesse').addEventListener('change', e => memoire.ecrire('vitesse', +e.target.value));
+const listeEx = $('#liste-ex');
+EXEMPLES.forEach((ex, i) => {
+  const b = el('button', '', `${echap(ex.nom)}<small>${echap(ex.aide)}</small>`);
+  b.addEventListener('click', () => { $('#menu-ex').classList.remove('ouvert'); charger(programmeExemple(EXEMPLES[i])); });
+  listeEx.appendChild(b);
+});
+$('#btn-ex').addEventListener('click', e => { e.stopPropagation(); $('#menu-ex').classList.toggle('ouvert'); });
+document.addEventListener('click', e => { if (!e.target.closest('#menu-ex')) $('#menu-ex').classList.remove('ouvert'); });
+
+construireEntrees(); construireSorties(); construireModule(); construireBlocs(); demarrer(true);
+setInterval(boucle, 25);
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outils électricité</title>
 <!--
-  Page d'accueil + menu. Les trois applications restent des fichiers indépendants (dossier applications/),
+  Page d'accueil + menu. Les applications restent des fichiers indépendants (dossier applications/),
   affichés sous le menu dans des cadres : on peut mettre à jour l'une sans toucher aux autres.
   Chaque cadre n'est chargé qu'à la première visite, puis gardé ouvert : changer d'onglet ne perd pas le travail en cours.
   Couleurs et police (Barlow, intégrée) : celles de la maquette KNX virtuelle.
@@ -21,7 +21,7 @@
   :root {
     --barre: #1F2529; --barre-txt: #B9C3C7; --fond: #EDF1F4; --surface: #FAFBFA; --surface-2: #F3F6F8;
     --texte: #1C2226; --texte-2: #5B666C; --ligne: #D6DEE4; --vert: #23704A; --vert-2: #2E8A5C; --accent: #E8A317;
-    --c-knx: #F29F05; --c-maq: #2F7DE1; --c-elec: #1FA35B; --h: 56px;
+    --c-knx: #F29F05; --c-logo: #0E9AA7; --c-maq: #2F7DE1; --c-elec: #1FA35B; --h: 56px;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -90,6 +90,7 @@
   <nav aria-label="Applications">
     <button data-aller="accueil" style="--c:#5B666C"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></i><span>Accueil</span></button>
     <button data-aller="knx" style="--c:var(--c-knx)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 10l9-6 9 6v10H3z"/><path d="M9 20v-6h6v6"/></svg></i><span>Maquette KNX</span></button>
+    <button data-aller="logo" style="--c:var(--c-logo)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="6" y="8" width="8" height="5"/><path d="M17 9v.01M17 12v.01M7 16h10"/></svg></i><span>Maquette LOGO!</span></button>
     <button data-aller="maquettes" style="--c:var(--c-maq)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/></svg></i><span>Schémas de maquettes</span></button>
     <button data-aller="electriques" style="--c:var(--c-elec)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7M2 12h5M17 12h5"/></svg></i><span>Schémas électriques</span></button>
   </nav>
@@ -103,7 +104,7 @@
         <div class="logo-grand" aria-hidden="true"></div>
         <div>
           <h1>Outils numériques électricité</h1>
-          <p class="intro">Trois applications pour préparer, dessiner et tester vos installations électriques.</p>
+          <p class="intro">Quatre applications pour préparer, dessiner et tester vos installations électriques.</p>
         </div>
       </div>
 
@@ -114,6 +115,13 @@
           <p>Importez votre projet ETS et testez-le comme sur la vraie box : programmation avec le bouton Prog, boutons Legrand, MINiBOX, Hager, DIMinBOX.</p>
           <ul><li>Programmation réaliste (adresse physique, application)</li><li>Moniteur de bus et télégrammes en 3D</li><li>Météo, jour / nuit, pannes à trouver</li></ul>
           <button class="bouton" data-aller="knx">Ouvrir la maquette KNX</button>
+        </article>
+        <article class="carte" style="--c:var(--c-logo)">
+          <div class="ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="6" y="8" width="8" height="5"/><path d="M17 9v.01M17 12v.01M7 16h10"/></svg></div>
+          <h2>Maquette LOGO! virtuelle</h2>
+          <p>Ouvrez le programme fait dans LOGO! Soft Comfort et testez-le sur un module virtuel, sans matériel.</p>
+          <ul><li>Fichiers .lsc (logigramme), .lld (schéma à contacts) et .lnp</li><li>Boutons, interrupteurs, détecteur ; lampes, moteur, volet</li><li>Blocs, temporisations et compteurs visibles en direct</li></ul>
+          <button class="bouton" data-aller="logo">Ouvrir la maquette LOGO!</button>
         </article>
         <article class="carte" style="--c:var(--c-maq)">
           <div class="ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/></svg></div>
@@ -145,13 +153,14 @@
     </div>
   </section>
   <section class="vue" id="knx" data-src="applications/maquette-knx.html" data-titre="Maquette KNX virtuelle"></section>
-  <section class="vue" id="maquettes" data-src="applications/schemas-maquettes.html" data-titre="Schémas de maquettes"></section>
+  <section class="vue" id="logo" data-src="applications/maquette-logo.html" data-titre="Maquette LOGO! virtuelle"></section>
+  <section class="vue" id="maquettes"data-src="applications/schemas-maquettes.html" data-titre="Schémas de maquettes"></section>
   <section class="vue" id="electriques" data-src="applications/schemas-electriques.html" data-titre="Schémas électriques"></section>
 </main>
 
 <script>
-  // navigation : #accueil, #knx, #maquettes, #electriques
-  const VUES = ['accueil', 'knx', 'maquettes', 'electriques'];
+  // navigation : #accueil, #knx, #logo, #maquettes, #electriques
+  const VUES = ['accueil', 'knx', 'logo', 'maquettes', 'electriques'];
   const seul = document.getElementById('seul');
   function afficher(id) {
     if (!VUES.includes(id)) id = 'accueil';
