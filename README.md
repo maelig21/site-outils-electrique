@@ -6,6 +6,7 @@ Site regroupant quatre applications pédagogiques pour l'électricité du bâtim
 |---|---|---|
 | Maquette KNX virtuelle | `applications/maquette-knx.html` | Simulateur 3D, import de projet ETS (.knxproj), programmation réaliste |
 | Maquette LOGO! virtuelle | `applications/maquette-logo.html` | Import de programme LOGO! Soft Comfort (.lsc, .lld, .lnp), test sur module virtuel |
+| Maquette Zelio virtuelle | `applications/maquette-zelio.html` | Import de programme Zelio Soft 2 en langage à contacts (.zm2), schéma animé |
 | Schémas de maquettes | `applications/schemas-maquettes.html` | Implantation, cotes, nomenclature, impression A4 |
 | Schémas électriques | `applications/schemas-electriques.html` | Prises, interrupteurs, voyants, va-et-vient… |
 
@@ -21,6 +22,7 @@ documents/            guides PDF à télécharger
 sources/
   maquette-knx/       sources de la maquette KNX (GÉNÈRE applications/maquette-knx.html)
   maquette-logo/      sources de la maquette LOGO! (GÉNÈRE applications/maquette-logo.html)
+  maquette-zelio/     sources de la maquette Zelio (GÉNÈRE applications/maquette-zelio.html)
   accueil/            modèle de la page d'accueil + polices (GÉNÈRE index.html)
   guides/             contenu des guides + script Word de construction
 ```
@@ -57,6 +59,17 @@ pwsh -File sources/maquette-logo/assembler.ps1
 
 Un bloc LOGO! inconnu du lecteur est signalé à l'ouverture et sa sortie reste à 0 : pour l'ajouter,
 compléter la table `TYPES` de `lecteur-lsc.js` et le `switch` de `moteur.js`.
+
+**Maquette Zelio** : même principe, `applications/maquette-zelio.html` est régénéré à partir de
+`sources/maquette-zelio/` (`maquette-modele.html`, `lecteur-zm2.js`, `moteur.js`) :
+
+```powershell
+pwsh -File sources/maquette-zelio/assembler.ps1
+```
+
+Le format `.zm2` n'est pas documenté : son décodage est décrit en tête de `lecteur-zm2.js`
+(établi sur les exemples de Zelio Soft 2 V5.4.2). Seul le langage à contacts (Ladder) est lu ;
+les programmes en blocs fonctions (FBD) sont refusés avec un message.
 
 **Page d'accueil** : modifier `sources/accueil/site-index-modele.html`, puis :
 
