@@ -1,20 +1,35 @@
-# Construit un guide Word à partir du gabarit A4 portrait du CFA et d'un fichier de contenu balisé.
+# Construit un guide Word à partir d'un fichier de contenu balisé.
+#  - par défaut : sur le gabarit A4 portrait du CFA (en-tête obligatoire, charte CFA) ;
+#  - avec -Neutre : document vierge aux couleurs du site « Outils électricité », sans charte ni nom d'établissement.
 # Le gabarit d'origine n'est jamais modifié : on travaille sur une copie.
-param([string]$Contenu, [string]$SortieDocx, [string]$SortiePdf)
+param([string]$Contenu, [string]$SortieDocx, [string]$SortiePdf, [switch]$Neutre,
+  [string]$Gabarit = 'C:\Users\maelig.oger\OneDrive - Batiment CFA Bretagne\Documents\Cours\_ressources_cfa\Gabarit A4 portrait.docx')
 
 $ErrorActionPreference = 'Stop'   # toute commande Word refusée arrête la construction (pas d'erreur silencieuse)
-$gabarit = 'C:\Users\maelig.oger\OneDrive - Batiment CFA Bretagne\Documents\Cours\_ressources_cfa\Gabarit A4 portrait.docx'
 # On construit hors de OneDrive (la synchronisation peut bloquer Word), puis on copie le résultat.
 $travail = Join-Path ([IO.Path]::GetTempPath()) ('guide-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $travail | Out-Null
 $docxTravail = Join-Path $travail 'guide.docx'; $pdfTravail = Join-Path $travail 'guide.pdf'
-Copy-Item -LiteralPath $gabarit -Destination $docxTravail -Force
+if (-not $Neutre) { Copy-Item -LiteralPath $Gabarit -Destination $docxTravail -Force }
 
-# Couleurs de la charte (format BGR de Word)
-$BLEU = 6698240; $JAUNE = 514047; $JAUNE_CLAIR = 13433087; $BLEU_CLAIR = 16511982; $INFO = 14175773
-$VERT = 4099614; $VERT_CLAIR = 15398631; $GRIS_FONCE = 5723991; $GRIS_CLAIR = 14671581; $BLANC = 16777215; $AUTO = -16777216
+# Couleurs (format BGR de Word). Les noms désignent un rôle : BLEU = couleur principale, JAUNE = soulignement / attention.
+if ($Neutre) {
+  # palette du site : anthracite #1F2529, vert #23704A, ambre #E8A317, bleu #2F7DE1
+  $BLEU = 2696479; $TITRE2 = 4878371; $JAUNE = 1549288; $JAUNE_CLAIR = 14480381; $BLEU_CLAIR = 16510691; $INFO = 14777647
+  $VERT = 4878371; $VERT_CLAIR = 15332066; $GRIS_FONCE = 7104091; $GRIS_CLAIR = 14999254; $BLANC = 16777215; $AUTO = -16777216
+  $POLICE_T1 = 'Arial'; $POLICE_T2 = 'Arial'; $GRAS_T1 = $true
+} else {
+  $BLEU = 6698240; $TITRE2 = 6698240; $JAUNE = 514047; $JAUNE_CLAIR = 13433087; $BLEU_CLAIR = 16511982; $INFO = 14175773
+  $VERT = 4099614; $VERT_CLAIR = 15398631; $GRIS_FONCE = 5723991; $GRIS_CLAIR = 14671581; $BLANC = 16777215; $AUTO = -16777216
+  $POLICE_T1 = 'Gobold'; $POLICE_T2 = 'Montserrat'; $GRAS_T1 = $false
+}
 
 $lignes = [IO.File]::ReadAllLines($Contenu, [Text.Encoding]::UTF8)
+if ($Neutre) {
+  # textes propres à un établissement remplacés par des formulations génériques
+  $lignes = $lignes | ForEach-Object { $_ -replace 'la box du CFA', 'la maquette de formation' -replace "Au CFA c'est", "En formation, c'est souvent" }
+  if ($lignes -match 'CFA') { throw "Il reste « CFA » dans le contenu : $($lignes -match 'CFA' | Select-Object -First 1)" }
+}
 $meta = @{}; $objectifs = @(); $corps = @()
 foreach ($l in $lignes) {
   if ($l -match '^@objectif (.*)$') { $objectifs += $Matches[1] }
@@ -24,7 +39,12 @@ foreach ($l in $lignes) {
 
 $w = New-Object -ComObject Word.Application
 $w.Visible = $false; $w.ScreenUpdating = $false; $w.DisplayAlerts = 0
-$d = $w.Documents.Open($docxTravail)
+if ($Neutre) {
+  $d = $w.Documents.Add()
+  $d.PageSetup.PaperSize = 7   # A4
+  foreach ($m in 'TopMargin', 'BottomMargin', 'LeftMargin', 'RightMargin') { $d.PageSetup.$m = 56.7 }   # 2 cm
+  $n = $d.Styles.Item(-1); $n.Font.Name = 'Arial'; $n.Font.Size = 11; $n.ParagraphFormat.SpaceAfter = 0; $n.LanguageID = 1036
+} else { $d = $w.Documents.Open($docxTravail) }
 $ok = $false
 try {
   # ---------- Styles du guide ----------
@@ -39,31 +59,33 @@ try {
     $s.NoProofing = 0; $s.LanguageID = 1036
     return $s
   }
-  $null = Set-GuideStyle 'Guide Titre 1' 'Gobold' 20 $false $BLEU 1 6 12
-  $s2 = Set-GuideStyle 'Guide Titre 2' 'Montserrat' 13 $true $BLEU 2 14 6
+  $null = Set-GuideStyle 'Guide Titre 1' $POLICE_T1 20 $GRAS_T1 $BLEU 1 6 12
+  $s2 = Set-GuideStyle 'Guide Titre 2' $POLICE_T2 13 $true $TITRE2 2 14 6
   $b = $s2.ParagraphFormat.Borders.Item(-3); $b.LineStyle = 1; $b.LineWidth = 12; $b.Color = $JAUNE
-  $null = Set-GuideStyle 'Guide Titre 3' 'Montserrat' 11.5 $true $GRIS_FONCE 3 10 4
+  $null = Set-GuideStyle 'Guide Titre 3' $POLICE_T2 11.5 $true $GRIS_FONCE 3 10 4
   $null = Set-GuideStyle 'Guide Texte' 'Arial' 11 $false 0 10 0 6
-  $null = Set-GuideStyle 'Guide Sommaire' 'Gobold' 20 $false $BLEU 10 6 12
+  $null = Set-GuideStyle 'Guide Sommaire' $POLICE_T1 20 $GRAS_T1 $BLEU 10 6 12
   $listePuces = $w.ListGalleries.Item(1).ListTemplates.Item(1)
   $listeNum = $w.ListGalleries.Item(2).ListTemplates.Item(1)
 
   # ---------- En-tête du gabarit ----------
-  function Add-AfterLabel([int]$i, [string]$texte) {
-    $r = $d.Paragraphs.Item($i).Range; $null = $r.MoveEnd(1, -1); $r.Collapse(0)
-    $r.InsertAfter(' ' + $texte); $r.Font.Name = 'Arial'; $r.Font.Size = 12; $r.Font.Bold = 0; $r.Font.Color = $BLEU
+  if (-not $Neutre) {
+    function Add-AfterLabel([int]$i, [string]$texte) {
+      $r = $d.Paragraphs.Item($i).Range; $null = $r.MoveEnd(1, -1); $r.Collapse(0)
+      $r.InsertAfter(' ' + $texte); $r.Font.Name = 'Arial'; $r.Font.Size = 12; $r.Font.Bold = 0; $r.Font.Color = $BLEU
+    }
+    $r = $d.Paragraphs.Item(3).Range; $null = $r.MoveEnd(1, -1); $r.Text = $meta['titre']
+    Add-AfterLabel 1 $meta['date']
+    Add-AfterLabel 5 $meta['diplome']
+    Add-AfterLabel 6 $meta['matiere']
+    Add-AfterLabel 7 $meta['annee']
+    Add-AfterLabel 8 $meta['competences']
+    # les lignes d'en-tête du gabarit ne doivent pas apparaître dans le sommaire
+    $d.Paragraphs.Item(1).OutlineLevel = 10; $d.Paragraphs.Item(3).OutlineLevel = 10
+    # on efface les paragraphes vides du gabarit après « Objectifs : »
+    $fin9 = $d.Paragraphs.Item(9).Range.End
+    $d.Range($fin9, $d.Content.End).Delete() | Out-Null
   }
-  $r = $d.Paragraphs.Item(3).Range; $null = $r.MoveEnd(1, -1); $r.Text = $meta['titre']
-  Add-AfterLabel 1 $meta['date']
-  Add-AfterLabel 5 $meta['diplome']
-  Add-AfterLabel 6 $meta['matiere']
-  Add-AfterLabel 7 $meta['annee']
-  Add-AfterLabel 8 $meta['competences']
-  # les lignes d'en-tête du gabarit ne doivent pas apparaître dans le sommaire
-  $d.Paragraphs.Item(1).OutlineLevel = 10; $d.Paragraphs.Item(3).OutlineLevel = 10
-  # on efface les paragraphes vides du gabarit après « Objectifs : »
-  $fin9 = $d.Paragraphs.Item(9).Range.End
-  $d.Range($fin9, $d.Content.End).Delete() | Out-Null
 
   $sel = $w.Selection
   $sel.EndKey(6) | Out-Null
@@ -85,20 +107,39 @@ try {
   }
   function Write-Line([string]$style, [string]$texte) { Reset-Para $style; Write-Rich $texte; $sel.TypeParagraph() }
 
-  # Objectifs (puces) puis les 3 champs obligatoires de fin d'en-tête
-  $sel.TypeParagraph()
-  $premier = $true
-  foreach ($o in $objectifs) {
-    Reset-Para 'Guide Texte'; $sel.Font.Size = 12
-    if ($premier) { $sel.ParagraphFormat.SpaceBefore = 14; $premier = $false }
-    $sel.Range.ListFormat.ApplyListTemplate($listePuces, $false)
-    $sel.TypeText($o); $sel.TypeParagraph()
-  }
-  foreach ($champ in @(@('Nom du formateur :', $meta['formateur']), @('Date de mise à jour :', $meta['date']), @('Numéro de la version :', $meta['version']))) {
-    Reset-Para 'Normal'; $sel.ParagraphFormat.SpaceBefore = 6
-    $sel.Font.Name = 'Montserrat SemiBold'; $sel.Font.Size = 14; $sel.Font.Color = 0; $sel.TypeText($champ[0])
-    $sel.Font.Name = 'Arial'; $sel.Font.Size = 12; $sel.Font.Color = $BLEU; $sel.TypeText(' ' + $champ[1])
+  if ($Neutre) {
+    # Page de garde neutre : bandeau, titre, objectifs, version (ni diplôme, ni compétences, ni nom de formateur)
+    Reset-Para 'Normal'; $sel.ParagraphFormat.SpaceBefore = 120; $sel.ParagraphFormat.SpaceAfter = 6
+    $sel.Font.Size = 11; $sel.Font.Bold = 1; $sel.Font.Color = $VERT; $sel.TypeText('OUTILS ÉLECTRICITÉ  ·  GUIDE'); $sel.TypeParagraph()
+    Reset-Para 'Normal'; $sel.ParagraphFormat.SpaceAfter = 18
+    $bt = $sel.ParagraphFormat.Borders.Item(-3); $bt.LineStyle = 1; $bt.LineWidth = 36; $bt.Color = $JAUNE
+    $sel.Font.Size = 26; $sel.Font.Bold = 1; $sel.Font.Color = $BLEU
+    $sel.TypeText(($meta['titre'] -replace '^GUIDE\s*([–-]\s*)?', '')); $sel.TypeParagraph()
+    Reset-Para 'Normal'; $sel.ParagraphFormat.SpaceBefore = 24; $sel.ParagraphFormat.SpaceAfter = 8
+    $sel.Font.Size = 13; $sel.Font.Bold = 1; $sel.Font.Color = $TITRE2; $sel.TypeText('Ce que tu vas apprendre'); $sel.TypeParagraph()
+    foreach ($o in $objectifs) {
+      Reset-Para 'Guide Texte'; $sel.Font.Size = 12
+      $sel.Range.ListFormat.ApplyListTemplate($listePuces, $false)
+      $sel.TypeText($o); $sel.TypeParagraph()
+    }
+    Reset-Para 'Normal'; $sel.ParagraphFormat.SpaceBefore = 30
+    $sel.Font.Size = 10; $sel.Font.Color = $GRIS_FONCE; $sel.TypeText("Version $($meta['version']) – mise à jour le $($meta['date'])"); $sel.TypeParagraph()
+  } else {
+    # Objectifs (puces) puis les 3 champs obligatoires de fin d'en-tête
     $sel.TypeParagraph()
+    $premier = $true
+    foreach ($o in $objectifs) {
+      Reset-Para 'Guide Texte'; $sel.Font.Size = 12
+      if ($premier) { $sel.ParagraphFormat.SpaceBefore = 14; $premier = $false }
+      $sel.Range.ListFormat.ApplyListTemplate($listePuces, $false)
+      $sel.TypeText($o); $sel.TypeParagraph()
+    }
+    foreach ($champ in @(@('Nom du formateur :', $meta['formateur']), @('Date de mise à jour :', $meta['date']), @('Numéro de la version :', $meta['version']))) {
+      Reset-Para 'Normal'; $sel.ParagraphFormat.SpaceBefore = 6
+      $sel.Font.Name = 'Montserrat SemiBold'; $sel.Font.Size = 14; $sel.Font.Color = 0; $sel.TypeText($champ[0])
+      $sel.Font.Name = 'Arial'; $sel.Font.Size = 12; $sel.Font.Color = $BLEU; $sel.TypeText(' ' + $champ[1])
+      $sel.TypeParagraph()
+    }
   }
 
   # Sommaire
@@ -175,6 +216,10 @@ try {
 
   # Numéro de page en pied de page (si absent)
   $pied = $d.Sections.Item(1).Footers.Item(1)
+  if ($Neutre) {
+    $pied.Range.Text = 'Outils électricité  ·  ' + ($meta['titre'] -replace '^GUIDE\s*([–-]\s*)?', '').ToLower() -replace 'knx', 'KNX' -replace 'ets5', 'ETS5'
+    $pied.Range.Font.Name = 'Arial'; $pied.Range.Font.Size = 8; $pied.Range.Font.Color = $GRIS_FONCE
+  }
   if ($pied.PageNumbers.Count -eq 0 -and $pied.Range.Fields.Count -eq 0) { $null = $pied.PageNumbers.Add(2, $true) }
 
   # sommaire limité aux titres du guide (pas les lignes d'en-tête du gabarit)
@@ -182,12 +227,17 @@ try {
   $d.TablesOfContents.Item(1).Update()
   $tocTxt = $d.TablesOfContents.Item(1).Range.Text
   if ($tocTxt -match 'Mise à jour') { throw 'Le sommaire contient encore les lignes du gabarit' }
-  # contrôle de l'en-tête avant d'enregistrer
-  $verif = @(1, 3, 5, 6, 7, 8) | ForEach-Object { $d.Paragraphs.Item($_).Range.Text }
-  $double = $verif | Where-Object { $deb = $_.Substring(0, [Math]::Min(12, $_.Length)); ([regex]::Matches($_, [regex]::Escape($deb))).Count -gt 1 }
-  $vide = $verif | Where-Object { $_.Trim() -match ':$' }
-  if ($verif[1] -notmatch [regex]::Escape($meta['titre'].Substring(0, 10)) -or $double -or $vide) { throw "En-tête incorrect : $($verif -join ' | ')" }
-  $d.Save()
+  if ($Neutre) {
+    if ($d.Content.Text -match 'CFA|Bretagne|formateur :') { throw 'Le document neutre contient encore une mention d''établissement' }
+    $d.SaveAs2($docxTravail, 16)
+  } else {
+    # contrôle de l'en-tête avant d'enregistrer
+    $verif = @(1, 3, 5, 6, 7, 8) | ForEach-Object { $d.Paragraphs.Item($_).Range.Text }
+    $double = $verif | Where-Object { $deb = $_.Substring(0, [Math]::Min(12, $_.Length)); ([regex]::Matches($_, [regex]::Escape($deb))).Count -gt 1 }
+    $vide = $verif | Where-Object { $_.Trim() -match ':$' }
+    if ($verif[1] -notmatch [regex]::Escape($meta['titre'].Substring(0, 10)) -or $double -or $vide) { throw "En-tête incorrect : $($verif -join ' | ')" }
+    $d.Save()
+  }
   $d.ExportAsFixedFormat($pdfTravail, 17)
   $pages = $d.ComputeStatistics(2)
   $ok = $true
