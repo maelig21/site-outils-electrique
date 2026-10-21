@@ -5,7 +5,7 @@ Site regroupant quatre applications pédagogiques pour l'électricité du bâtim
 | Application | Fichier | Rôle |
 |---|---|---|
 | Maquette KNX virtuelle | `applications/maquette-knx.html` | Simulateur 3D, import de projet ETS (.knxproj), programmation réaliste |
-| Maquette LOGO! virtuelle | `applications/maquette-logo.html` | Import de programme LOGO! Soft Comfort (.lsc, .lld, .lnp), test sur module virtuel |
+| Maquette LOGO! virtuelle | `applications/maquette-logo.html` | Import de programme LOGO! Soft Comfort (.lsc, .lld, .lnp), test sur box industrielle 3D ou module seul |
 | Maquette Zelio virtuelle | `applications/maquette-zelio.html` | Import de programme Zelio Soft 2 en langage à contacts (.zm2), schéma animé |
 | Schémas de maquettes | `applications/schemas-maquettes.html` | Implantation, cotes, nomenclature, impression A4 |
 | Schémas électriques | `applications/schemas-electriques.html` | Prises, interrupteurs, voyants, va-et-vient… |
@@ -51,7 +51,10 @@ L'historique détaillé des ajouts est dans `sources/maquette-knx/notes-de-fusio
 - `maquette-modele.html` : la page (module, entrées, sorties, exemples intégrés) ;
 - `lecteur-lsc.js` : lecture des fichiers LOGO! Soft Comfort. Les `.lsc` / `.lld` sont des flux de
   sérialisation Java (format non documenté, établi sur des programmes LOGO! 8 V8.0 à V8.2) ;
-- `moteur.js` : exécution du programme cycle par cycle (portes, temporisations, bascules, compteurs, messages).
+- `moteur.js` : exécution du programme cycle par cycle (portes, temporisations, bascules, compteurs, messages) ;
+- `box3d.js` : la box industrielle 3D (coffret, pupitre, moteur deux sens, portail, luminaires…), son câblage
+  fixe `BOX_ES` (affiché dans le « Dossier technique ») et sa simulation physique (courts-circuits, butées, obstacle) ;
+- `vendor/` : three.js r128 et OrbitControls (licence MIT), repris de la maquette KNX.
 
 ```powershell
 pwsh -File sources/maquette-logo/assembler.ps1

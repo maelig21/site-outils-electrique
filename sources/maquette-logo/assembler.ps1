@@ -1,6 +1,6 @@
 # Construit la maquette LOGO! (applications/maquette-logo.html) : un seul fichier HTML autonome.
-# Insère dans maquette-modele.html les polices Barlow (/*POLICES*/), le lecteur de fichiers (/*LECTEUR*/)
-# et le moteur de simulation (/*MOTEUR*/).
+# Insère dans maquette-modele.html les polices Barlow (/*POLICES*/), le lecteur de fichiers (/*LECTEUR*/),
+# le moteur de simulation (/*MOTEUR*/), three.js + OrbitControls et la box industrielle 3D (/*BOX3D*/).
 $d = $PSScriptRoot
 $ErrorActionPreference = 'Stop'
 $enc = New-Object System.Text.UTF8Encoding($false)
@@ -9,6 +9,9 @@ $morceaux = [ordered]@{
   '/*POLICES*/' = "$d\..\accueil\polices-barlow.css"
   '/*LECTEUR*/' = "$d\lecteur-lsc.js"
   '/*MOTEUR*/'  = "$d\moteur.js"
+  '/*THREE*/'   = "$d\vendor\three.min.js"        # three.js r128 (MIT), repris de la maquette KNX
+  '/*ORBIT*/'   = "$d\vendor\OrbitControls.js"
+  '/*BOX3D*/'   = "$d\box3d.js"
 }
 foreach ($repere in $morceaux.Keys) {
   if (-not $html.Contains($repere)) { throw "repère $repere introuvable" }
