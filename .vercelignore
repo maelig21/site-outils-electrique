@@ -1,0 +1,5 @@
+# Fichiers du dépôt à ne pas publier sur le site (sources, mode d emploi)
+sources
+README.md
+.gitignore
+.gitattributes
