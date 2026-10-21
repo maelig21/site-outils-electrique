@@ -1,0 +1,57 @@
+# Outils électricité
+
+Site regroupant trois applications pédagogiques pour l'électricité du bâtiment (nom et logo à définir) :
+
+| Application | Fichier | Rôle |
+|---|---|---|
+| Maquette KNX virtuelle | `applications/maquette-knx.html` | Simulateur 3D, import de projet ETS (.knxproj), programmation réaliste |
+| Schémas de maquettes | `applications/schemas-maquettes.html` | Implantation, cotes, nomenclature, impression A4 |
+| Schémas électriques | `applications/schemas-electriques.html` | Prises, interrupteurs, voyants, va-et-vient… |
+
+Ouvrir `index.html` dans Chrome, Edge ou Firefox : rien à installer.
+Chaque application est un fichier HTML autonome (fonctionne aussi hors ligne).
+
+## Organisation du dépôt
+
+```
+index.html            page d'accueil + menu (GÉNÉRÉE, voir sources/accueil)
+applications/         les trois applications
+documents/            guides PDF à télécharger
+sources/
+  maquette-knx/       sources de la maquette KNX (GÉNÈRE applications/maquette-knx.html)
+  accueil/            modèle de la page d'accueil + polices (GÉNÈRE index.html)
+  guides/             contenu des guides + script Word de construction
+```
+
+## Modifier une application
+
+**Schémas de maquettes / schémas électriques** : modifier directement le fichier dans `applications/`.
+
+**Maquette KNX** : ne jamais modifier `applications/maquette-knx.html` à la main, il est régénéré.
+Elle est assemblée à partir de trois fichiers :
+
+- `collegue-original.html` : simulateur d'origine du collègue, **à ne pas modifier** (sert de base) ;
+- `script6-fusion.js` : son script d'interface, avec les points d'accroche marqués `AJOUT CFA` / `CORRECTIF CFA` ;
+- `cfa.js` : le module ajouté (programmation réaliste, boutons Legrand, paramètres Zennio/Hager/DIMinBOX, ambiance, câblage…).
+
+Après modification :
+
+```powershell
+pwsh -File sources/maquette-knx/assembler.ps1
+```
+
+L'historique détaillé des ajouts est dans `sources/maquette-knx/notes-de-fusion.txt`.
+
+**Page d'accueil** : modifier `sources/accueil/site-index-modele.html`, puis :
+
+```powershell
+pwsh -File sources/accueil/construire-accueil.ps1
+```
+
+**Guides** : modifier `sources/guides/guide-*.txt`, puis lancer `construire-guide.ps1`
+(nécessite Microsoft Word ; le chemin du gabarit Word est indiqué en tête du script).
+
+## Sauvegardes des utilisateurs
+
+Le travail de chaque utilisateur est enregistré dans son navigateur, sur son poste.
+Pour le conserver ou le transmettre : boutons « Enregistrer » / « Exporter » / « Fichier » de chaque application.

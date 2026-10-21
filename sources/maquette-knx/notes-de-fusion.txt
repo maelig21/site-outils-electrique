@@ -1,0 +1,99 @@
+﻿SIMULATEUR KNX – VERSION CFA : NOTES DE FUSION
+================================================
+
+Base : « simulateur_knx_hors_ligne.html » (version du collègue), conservée telle quelle.
+Ajouts : un module séparé « CFA » + 11 points d'accroche, tous repérés dans le code
+par le commentaire « AJOUT CFA » (rechercher ce texte pour les retrouver).
+
+1. PROGRAMMATION RÉALISTE (activée automatiquement à l'import d'un .knxproj)
+   - Chaque appareil importé sort d'usine : adresse 15.15.255, aucune application.
+   - Programmer › Appareils (ou Dépanner › Ligne bus) :
+       1) « Programmer l'adresse physique », puis appuyer sur le bouton Prog de l'appareil
+          (ligne bus ou clic sur le module en 3D) ;
+       2) « Programmer l'application ».
+   - Ce qui fonctionne est ce qui a été téléchargé : une modification (liaison, flag,
+     paramètre) affiche « Modifié – à reprogrammer » et n'a aucun effet tant que
+     l'application n'est pas reprogrammée.
+   - Erreurs comme dans ETS : plusieurs appareils en mode programmation, adresse déjà
+     utilisée, mauvais appareil (bouton Prog d'un autre appareil), type d'appareil
+     différent, aucun appareil à l'adresse…
+   - Formateur : « Tout programmer », « Sortie d'usine » (un appareil ou tous).
+   - Peut être désactivée (case « activée » en haut de Programmer › Appareils).
+   - « Recharger le programme » et « Remplacer l'appareil » suivent la même logique
+     (un appareil remplacé est neuf : 15.15.255).
+
+2. COMMANDES LEGRAND FIDÈLES (programmes ETS A-02F0 : 067571, 078491, 078496 ;
+   A-039B : 067572)
+   - Les paramètres sont lus dans le projet ETS (canaux séparés / combinés, appui
+     court / long, durée d'appui long, réactions volet, variation, scène 8 bits,
+     objet « Activer ») et modifiables dans la fiche de l'appareil.
+   - Les objets sont repris par leur numéro ETS réel.
+   - Touche : clic = appui court, maintenir = appui long (même en 3D).
+   - Messages dans le moniteur de bus quand un appui n'envoie rien (canal non utilisé,
+     objet non relié, flags manquants, appareil non programmé…).
+
+3. CORRECTIF (code d'origine)
+   - Repère « CORRECTIF CFA » : après l'import d'un projet, recharger la page sur
+     l'onglet Piloter faisait planter le démarrage (scene3d.loads non initialisé).
+     Le bug existe aussi dans la version d'origine.
+   - Repère « CORRECTIF CFA » (gestionnaire de clics) : <body> porte l'attribut data-nav,
+     donc un clic dans le vide du panneau était pris pour un changement d'onglet et
+     remettait le panneau en haut. Le bug existe aussi dans la version d'origine.
+
+4. ACTIONNEURS ZENNIO (MINiBOX…) : SCÈNES, MINUTERIE, CLIGNOTEMENT
+   - Paramètres ETS lus : scènes de chaque sortie (jusqu'à 10 : numéro + action On / Off /
+     minuterie / clignotement), minuterie simple (retard ON, retard OFF, durée d'escalier),
+     clignotement (durées, répétitions, état final).
+   - Objets simulés : Scènes, On/Off, Commande commutée, Minuterie, Clignotement.
+   - Les temporisations suivent l'horloge du simulateur (×10, ×60… accélèrent aussi).
+   - Contact normalement fermé (paramètre « Type » = N.F.) : la lampe est alimentée quand
+     l'objet On/Off vaut 0 ; l'objet d'état garde la logique ETS.
+   - Action au blocage (pas de changement / Off / On).
+   - Volets : temps de montée et de descente lus dans ETS (15 s par défaut), utilisés selon
+     le sens ; scènes des volets (objet n° 341) : montée, descente ou position précise.
+     Une valeur saisie à la main dans la fiche remplace le temps lu dans ETS.
+   - Résumé affiché dans la fiche de l'actionneur (« Fonctions de l'actionneur »).
+
+5. HAGER TXA624C (4 VOLETS / STORES) ET ZENNIO DIMinBOX DX2 (VARIATEUR 2 CANAUX)
+   - Hager : temps de montée / descente de chaque sortie (secondes, 120 s par défaut),
+     scènes cochées par sortie (position % + lamelles %), objet Scène n° 11 + 19 × sortie.
+     Les paramètres Hager ont le même nom pour chaque sortie : le parseur note le canal ETS
+     de chaque paramètre (champ « c » de rawParams, AJOUT CFA dans loadApp, limité à Hager).
+   - DIMinBOX : niveau mini, mode économique (niveau maxi), mémoire du dernier niveau,
+     vitesse de variation relative (Smooth 1 / 2), scènes (niveau), minuterie, clignotement,
+     blocage. Les séquences personnalisées ne sont pas simulées.
+
+6. MINiBOX : FONCTIONS LOGIQUES [LF]
+   - 30 fonctions × 4 opérations : logique (ID, NON, ET, OU, OU exclusif, NON-ET, NON-OU,
+     NON-OU exclusif), arithmétique (+ − × ÷ max min), comparaison (= ≠ > ≥ < ≤, résultat 0/1
+     ou valeurs paramétrées), conversion (valeur recopiée).
+   - Opérandes : objets d'entrée (1 bit, 1, 2, 4 octets), constantes, variables internes.
+   - Déclencheurs (sans déclencheur la fonction ne s'exécute pas, comme dans l'appareil),
+     envoi : toujours / si changement / périodique, retard d'envoi.
+   - Non simulés (signalés dans la fiche) : condition d'exécution, restriction du résultat.
+
+7. AMBIANCE (météo et jour / nuit en 3D)
+   - Pluie qui tombe autour de la cabine (inclinée par le vent), nuages qui dérivent, ciel
+     qui grisonne et lumière réduite avec la couverture nuageuse, éclairs en cas d'orage.
+   - Soleil, lune et étoiles ; bouton Jour / Nuit, heures réelles de lever et coucher.
+   - Vent : traînées d'air (nombre et vitesse selon le vent) et manche à air à côté de la
+     cabine (pend sans vent, horizontale vers 40 km/h).
+   - Les télégrammes de la visu et du moniteur partent du tableau (interface KNX).
+   - Scénarios météo pour les tests : beau temps, couvert, pluie, orage, canicule, gel.
+   - Bandeau météo en bas à droite de la vue 3D. Les calculs (luminosité, capteurs) sont
+     ceux de la maquette d'origine : seul l'affichage est ajouté (module CFA, ambiance()).
+
+8. CÂBLAGE DES CHARGES (bouton « Câblage » sous la 3D)
+   - En 3D : aucun fil, seulement un repère sous chaque charge (L1, LV1, VR, CH…).
+   - Schéma « Tableau · repères des fils » (fenêtre sur la vue 3D, bouton Câblage) : chaque module avec
+     ses sorties S1, S2…, le fil et son repère sous chaque sortie ; fil orange quand la sortie est active. Le corrigé du câblage n'est affiché qu'en mode formateur.
+   - Cabine atelier type : câblage FIXE (Act. 1 S1-S4 → lampes 1-4, Var. 1 S1 → lampe variée, Act. 2 S1 →
+     volet, S2 → BSO, S3 → chauffage) : S.cfg.assoc est imposé, l'apprenti programme la bonne sortie.
+   - Cabine adaptée au projet : câblage selon le programme (associations existantes).
+
+POUR REPORTER CES AJOUTS DANS UNE NOUVELLE VERSION DU COLLÈGUE
+   - Copier le bloc « const CFA = (() => { … })(); » (juste avant l'interface).
+   - Refaire les points d'accroche « AJOUT CFA » :
+       parseur : rawParams + appId ; scène 3D (pointerdown) : touche Legrand ;
+       senderBlock ; viewDevice (2 endroits) ; renderPanel ; renderBus (2 endroits) ;
+       start() : CFA.attach(...).

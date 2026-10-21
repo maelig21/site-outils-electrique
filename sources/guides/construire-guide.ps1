@@ -1,0 +1,201 @@
+# Construit un guide Word à partir du gabarit A4 portrait du CFA et d'un fichier de contenu balisé.
+# Le gabarit d'origine n'est jamais modifié : on travaille sur une copie.
+param([string]$Contenu, [string]$SortieDocx, [string]$SortiePdf)
+
+$ErrorActionPreference = 'Stop'   # toute commande Word refusée arrête la construction (pas d'erreur silencieuse)
+$gabarit = 'C:\Users\maelig.oger\OneDrive - Batiment CFA Bretagne\Documents\Cours\_ressources_cfa\Gabarit A4 portrait.docx'
+# On construit hors de OneDrive (la synchronisation peut bloquer Word), puis on copie le résultat.
+$travail = Join-Path ([IO.Path]::GetTempPath()) ('guide-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $travail | Out-Null
+$docxTravail = Join-Path $travail 'guide.docx'; $pdfTravail = Join-Path $travail 'guide.pdf'
+Copy-Item -LiteralPath $gabarit -Destination $docxTravail -Force
+
+# Couleurs de la charte (format BGR de Word)
+$BLEU = 6698240; $JAUNE = 514047; $JAUNE_CLAIR = 13433087; $BLEU_CLAIR = 16511982; $INFO = 14175773
+$VERT = 4099614; $VERT_CLAIR = 15398631; $GRIS_FONCE = 5723991; $GRIS_CLAIR = 14671581; $BLANC = 16777215; $AUTO = -16777216
+
+$lignes = [IO.File]::ReadAllLines($Contenu, [Text.Encoding]::UTF8)
+$meta = @{}; $objectifs = @(); $corps = @()
+foreach ($l in $lignes) {
+  if ($l -match '^@objectif (.*)$') { $objectifs += $Matches[1] }
+  elseif ($l -match '^@(\w+) (.*)$') { $meta[$Matches[1]] = $Matches[2] }
+  else { $corps += $l }
+}
+
+$w = New-Object -ComObject Word.Application
+$w.Visible = $false; $w.ScreenUpdating = $false; $w.DisplayAlerts = 0
+$d = $w.Documents.Open($docxTravail)
+$ok = $false
+try {
+  # ---------- Styles du guide ----------
+  function Set-GuideStyle([string]$nom, [string]$police, [double]$taille, [bool]$gras, [int]$couleur, [int]$niveau, [double]$avant, [double]$apres) {
+    $s = $null; try { $s = $d.Styles.Item($nom) } catch { $s = $d.Styles.Add($nom, 1) }
+    $s.BaseStyle = ''
+    $s.Font.Name = $police; $s.Font.Size = $taille; $s.Font.Bold = [int]$gras; $s.Font.Italic = 0; $s.Font.Color = $couleur
+    $s.ParagraphFormat.SpaceBefore = $avant; $s.ParagraphFormat.SpaceAfter = $apres
+    $s.ParagraphFormat.LineSpacingRule = 5; $s.ParagraphFormat.LineSpacing = 13.8
+    $s.ParagraphFormat.OutlineLevel = $niveau
+    if ($niveau -lt 10) { $s.ParagraphFormat.KeepWithNext = -1 }
+    $s.NoProofing = 0; $s.LanguageID = 1036
+    return $s
+  }
+  $null = Set-GuideStyle 'Guide Titre 1' 'Gobold' 20 $false $BLEU 1 6 12
+  $s2 = Set-GuideStyle 'Guide Titre 2' 'Montserrat' 13 $true $BLEU 2 14 6
+  $b = $s2.ParagraphFormat.Borders.Item(-3); $b.LineStyle = 1; $b.LineWidth = 12; $b.Color = $JAUNE
+  $null = Set-GuideStyle 'Guide Titre 3' 'Montserrat' 11.5 $true $GRIS_FONCE 3 10 4
+  $null = Set-GuideStyle 'Guide Texte' 'Arial' 11 $false 0 10 0 6
+  $null = Set-GuideStyle 'Guide Sommaire' 'Gobold' 20 $false $BLEU 10 6 12
+  $listePuces = $w.ListGalleries.Item(1).ListTemplates.Item(1)
+  $listeNum = $w.ListGalleries.Item(2).ListTemplates.Item(1)
+
+  # ---------- En-tête du gabarit ----------
+  function Add-AfterLabel([int]$i, [string]$texte) {
+    $r = $d.Paragraphs.Item($i).Range; $null = $r.MoveEnd(1, -1); $r.Collapse(0)
+    $r.InsertAfter(' ' + $texte); $r.Font.Name = 'Arial'; $r.Font.Size = 12; $r.Font.Bold = 0; $r.Font.Color = $BLEU
+  }
+  $r = $d.Paragraphs.Item(3).Range; $null = $r.MoveEnd(1, -1); $r.Text = $meta['titre']
+  Add-AfterLabel 1 $meta['date']
+  Add-AfterLabel 5 $meta['diplome']
+  Add-AfterLabel 6 $meta['matiere']
+  Add-AfterLabel 7 $meta['annee']
+  Add-AfterLabel 8 $meta['competences']
+  # les lignes d'en-tête du gabarit ne doivent pas apparaître dans le sommaire
+  $d.Paragraphs.Item(1).OutlineLevel = 10; $d.Paragraphs.Item(3).OutlineLevel = 10
+  # on efface les paragraphes vides du gabarit après « Objectifs : »
+  $fin9 = $d.Paragraphs.Item(9).Range.End
+  $d.Range($fin9, $d.Content.End).Delete() | Out-Null
+
+  $sel = $w.Selection
+  $sel.EndKey(6) | Out-Null
+
+  function Reset-Para([string]$style) {
+    $sel.Style = $d.Styles.Item($style)
+    $sel.Range.ListFormat.RemoveNumbers()
+    $sel.ParagraphFormat.Shading.BackgroundPatternColor = $AUTO
+    $sel.ParagraphFormat.Borders.Enable = 0
+    $sel.ParagraphFormat.LeftIndent = 0; $sel.ParagraphFormat.FirstLineIndent = 0
+    $sel.Font.Bold = 0
+  }
+  function Write-Rich([string]$texte) {
+    $morceaux = $texte -split '\*\*'
+    for ($k = 0; $k -lt $morceaux.Count; $k++) {
+      if ($morceaux[$k] -ne '') { $sel.Font.Bold = [int]($k % 2 -eq 1); $sel.TypeText($morceaux[$k]) }
+    }
+    $sel.Font.Bold = 0
+  }
+  function Write-Line([string]$style, [string]$texte) { Reset-Para $style; Write-Rich $texte; $sel.TypeParagraph() }
+
+  # Objectifs (puces) puis les 3 champs obligatoires de fin d'en-tête
+  $sel.TypeParagraph()
+  $premier = $true
+  foreach ($o in $objectifs) {
+    Reset-Para 'Guide Texte'; $sel.Font.Size = 12
+    if ($premier) { $sel.ParagraphFormat.SpaceBefore = 14; $premier = $false }
+    $sel.Range.ListFormat.ApplyListTemplate($listePuces, $false)
+    $sel.TypeText($o); $sel.TypeParagraph()
+  }
+  foreach ($champ in @(@('Nom du formateur :', $meta['formateur']), @('Date de mise à jour :', $meta['date']), @('Numéro de la version :', $meta['version']))) {
+    Reset-Para 'Normal'; $sel.ParagraphFormat.SpaceBefore = 6
+    $sel.Font.Name = 'Montserrat SemiBold'; $sel.Font.Size = 14; $sel.Font.Color = 0; $sel.TypeText($champ[0])
+    $sel.Font.Name = 'Arial'; $sel.Font.Size = 12; $sel.Font.Color = $BLEU; $sel.TypeText(' ' + $champ[1])
+    $sel.TypeParagraph()
+  }
+
+  # Sommaire
+  Reset-Para 'Normal'; $sel.InsertBreak(7)
+  Reset-Para 'Guide Sommaire'; $sel.TypeText('SOMMAIRE'); $sel.TypeParagraph()
+  Reset-Para 'Guide Texte'
+  $sep = $w.International(17)   # séparateur de liste régional (« ; » en français)
+  $null = $d.TablesOfContents.Add($sel.Range, $false, 1, 2, $false, '', $true, $true, "Guide Titre 1${sep}1${sep}Guide Titre 2${sep}2", $true, $true, $false)
+  $sel.EndKey(6) | Out-Null
+  Reset-Para 'Normal'; $sel.InsertBreak(7)
+
+  # ---------- Corps ----------
+  $i = 0; $dansListeNum = $false
+  while ($i -lt $corps.Count) {
+    $l = $corps[$i]
+    if ($l -notmatch '^\d+\. ') { $dansListeNum = $false }
+    if ($l.Trim() -eq '') { $i++; continue }
+    if ($l -eq '---') { Reset-Para 'Normal'; $sel.InsertBreak(7); $i++; continue }
+    if ($l -match '^# (.*)$') { Write-Line 'Guide Titre 1' $Matches[1]; $i++; continue }
+    if ($l -match '^## (.*)$') { Write-Line 'Guide Titre 2' $Matches[1]; $i++; continue }
+    if ($l -match '^### (.*)$') { Write-Line 'Guide Titre 3' $Matches[1]; $i++; continue }
+    if ($l -match '^- (.*)$') {
+      Reset-Para 'Guide Texte'; $sel.ParagraphFormat.SpaceAfter = 3
+      $sel.Range.ListFormat.ApplyListTemplate($listePuces, $false); Write-Rich $Matches[1]; $sel.TypeParagraph(); $i++; continue
+    }
+    if ($l -match '^\d+\. (.*)$') {
+      Reset-Para 'Guide Texte'; $sel.ParagraphFormat.SpaceAfter = 4
+      $sel.Range.ListFormat.ApplyListTemplate($listeNum, [bool]$dansListeNum)
+      $dansListeNum = $true; Write-Rich $Matches[1]; $sel.TypeParagraph(); $i++; continue
+    }
+    if ($l -match '^(!!|ii|✅) ?(.*)$') {
+      $type = $Matches[1]; $txt = $Matches[2]; if ($type -eq '✅') { $txt = '✅ ' + $txt }
+      $fond = @{ '!!' = $JAUNE_CLAIR; 'ii' = $BLEU_CLAIR; '✅' = $VERT_CLAIR }[$type]
+      $bord = @{ '!!' = $JAUNE; 'ii' = $INFO; '✅' = $VERT }[$type]
+      Reset-Para 'Guide Texte'
+      $sel.ParagraphFormat.Shading.BackgroundPatternColor = $fond
+      $bl = $sel.ParagraphFormat.Borders.Item(-2); $bl.LineStyle = 1; $bl.LineWidth = 36; $bl.Color = $bord
+      $sel.ParagraphFormat.LeftIndent = 6; $sel.ParagraphFormat.SpaceBefore = 6; $sel.ParagraphFormat.SpaceAfter = 8
+      Write-Rich $txt; $sel.TypeParagraph(); $i++; continue
+    }
+    if ($l -match '^☐ (.*)$') {
+      Reset-Para 'Guide Texte'; $sel.ParagraphFormat.LeftIndent = 8
+      $sel.Font.Color = $BLEU; $sel.TypeText('☐  '); $sel.Font.Color = 0; Write-Rich $Matches[1]; $sel.TypeParagraph(); $i++; continue
+    }
+    if ($l -match '^\|') {
+      $rows = @(); while ($i -lt $corps.Count -and $corps[$i] -match '^\|') { $c = $corps[$i].Trim().Trim('|') -split '\s\|\s|\|'; $rows += , @($c | ForEach-Object { $_.Trim() }); $i++ }
+      $nc = ($rows | ForEach-Object { $_.Count } | Measure-Object -Maximum).Maximum
+      Reset-Para 'Guide Texte'
+      $t = $d.Tables.Add($sel.Range, $rows.Count, $nc)
+      $t.Borders.Enable = 1; $t.Borders.OutsideColor = $GRIS_FONCE; $t.Borders.InsideColor = $GRIS_CLAIR
+      $t.Range.Font.Name = 'Arial'; $t.Range.Font.Size = 10; $t.Range.ParagraphFormat.SpaceAfter = 2; $t.Range.ParagraphFormat.SpaceBefore = 2
+      $t.TopPadding = 2; $t.BottomPadding = 2
+      for ($ri = 0; $ri -lt $rows.Count; $ri++) {
+        for ($ci = 0; $ci -lt $nc; $ci++) {
+          $txt = $(if ($ci -lt $rows[$ri].Count) { $rows[$ri][$ci] } else { '' })
+          $cell = $t.Cell($ri + 1, $ci + 1)
+          $cell.Range.Text = ($txt -replace '\*\*', '')
+          if ($ri -eq 0) { $cell.Shading.BackgroundPatternColor = $BLEU; $cell.Range.Font.Color = $BLANC; $cell.Range.Font.Bold = 1 }
+          elseif ($txt -match '^☐$') { $cell.Range.ParagraphFormat.Alignment = 1; $cell.Range.Font.Size = 12 }
+          elseif ($ri % 2 -eq 0) { $cell.Shading.BackgroundPatternColor = 16316664 }
+        }
+      }
+      $t.Rows.Item(1).HeadingFormat = -1
+      $t.AutoFitBehavior(1); $t.PreferredWidthType = 2; $t.PreferredWidth = 100
+      $sel.EndKey(6) | Out-Null
+      # petit espace après le tableau
+      Reset-Para 'Guide Texte'; $sel.ParagraphFormat.SpaceAfter = 0; $sel.Font.Size = 4; $sel.TypeParagraph()
+      continue
+    }
+    Write-Line 'Guide Texte' $l; $i++
+  }
+  # dernier paragraphe vide
+  $last = $d.Paragraphs.Last.Range; if ($last.Text.Trim() -eq '') { $last.Delete() | Out-Null }
+
+  # Numéro de page en pied de page (si absent)
+  $pied = $d.Sections.Item(1).Footers.Item(1)
+  if ($pied.PageNumbers.Count -eq 0 -and $pied.Range.Fields.Count -eq 0) { $null = $pied.PageNumbers.Add(2, $true) }
+
+  # sommaire limité aux titres du guide (pas les lignes d'en-tête du gabarit)
+  foreach ($f in $d.Fields) { if ($f.Type -eq 13) { $f.Code.Text = " TOC \h \z \t `"Guide Titre 1${sep}1${sep}Guide Titre 2${sep}2`" "; $f.Update() | Out-Null } }
+  $d.TablesOfContents.Item(1).Update()
+  $tocTxt = $d.TablesOfContents.Item(1).Range.Text
+  if ($tocTxt -match 'Mise à jour') { throw 'Le sommaire contient encore les lignes du gabarit' }
+  # contrôle de l'en-tête avant d'enregistrer
+  $verif = @(1, 3, 5, 6, 7, 8) | ForEach-Object { $d.Paragraphs.Item($_).Range.Text }
+  $double = $verif | Where-Object { $deb = $_.Substring(0, [Math]::Min(12, $_.Length)); ([regex]::Matches($_, [regex]::Escape($deb))).Count -gt 1 }
+  $vide = $verif | Where-Object { $_.Trim() -match ':$' }
+  if ($verif[1] -notmatch [regex]::Escape($meta['titre'].Substring(0, 10)) -or $double -or $vide) { throw "En-tête incorrect : $($verif -join ' | ')" }
+  $d.Save()
+  $d.ExportAsFixedFormat($pdfTravail, 17)
+  $pages = $d.ComputeStatistics(2)
+  $ok = $true
+} catch { "ERREUR : $($_.Exception.Message) (ligne $($_.InvocationInfo.ScriptLineNumber), contenu n°$i : $($corps[$i]))" }
+finally { $d.Close(0); $w.Quit() }
+if ($ok) {
+  Copy-Item -LiteralPath $docxTravail -Destination $SortieDocx -Force
+  Copy-Item -LiteralPath $pdfTravail -Destination $SortiePdf -Force
+  Remove-Item -LiteralPath $travail -Recurse -Force
+  "OK : $pages pages"
+}
