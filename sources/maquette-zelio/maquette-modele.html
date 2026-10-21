@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette Zelio virtuelle</title>
+<!--
+  Maquette Zelio Logic virtuelle : on ouvre un programme fait dans Zelio Soft 2 (.zm2, langage à contacts)
+  et on le teste avec des boutons, interrupteurs, détecteurs, capteurs 0-10 V et des récepteurs.
+  FICHIER GÉNÉRÉ par sources/maquette-zelio/assembler.ps1 : modifier maquette-modele.html, lecteur-zm2.js ou moteur.js.
+-->
+<style>
+/*POLICES*/
+  :root {
+    --rail-bg: #1F2529; --rail-ink: #B9C3C7; --bg: #E6EAE8; --surface: #FAFBFA; --surface-2: #F0F3F1;
+    --text: #1C2226; --text-2: #5B666C; --line: #D3D9D6; --primary: #23704A; --on-primary: #FFFFFF;
+    --accent: #E8A317; --ok: #1E7D3A; --warn: #9A5B00; --err: #B3261E; --info: #2D5F86;
+    --ok-bg: #E2F1E6; --warn-bg: #FBF0D9; --err-bg: #F8E1DF; --info-bg: #E3ECF3;
+    --module: #ECEEEC; --module-2: #D9DDDB; --module-ink: #2A3034; --lcd: #C9E3B5; --lcd-ink: #1D3311;
+    --on: #F2B705; --on-glow: rgba(242, 183, 5, .55); --led: #3CCB5A; --off: #8C979C;
+    --fil: #A7B1AD; --fil-on: #1FA34A; --shadow: 0 1px 2px rgba(20, 30, 28, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --rail-bg: #151A1D; --rail-ink: #9CA8AD; --bg: #111517; --surface: #191F22; --surface-2: #20272B;
+      --text: #E6ECEA; --text-2: #9AA7AD; --line: #2C363B; --primary: #4CB27A; --on-primary: #0C1A12;
+      --accent: #F0B43A; --ok: #6FD08C; --warn: #F2B84B; --err: #FF8A80; --info: #8DB8E0;
+      --ok-bg: #16301F; --warn-bg: #33270F; --err-bg: #3A1A18; --info-bg: #16283A;
+      --module: #B9BFBC; --module-2: #A5ACA9; --off: #5F6B70; --fil: #4A565C; --fil-on: #4FD27A;
+    }
+  }
+  :root[data-theme="dark"] {
+    --rail-bg: #151A1D; --rail-ink: #9CA8AD; --bg: #111517; --surface: #191F22; --surface-2: #20272B;
+    --text: #E6ECEA; --text-2: #9AA7AD; --line: #2C363B; --primary: #4CB27A; --on-primary: #0C1A12;
+    --accent: #F0B43A; --ok: #6FD08C; --warn: #F2B84B; --err: #FF8A80; --info: #8DB8E0;
+    --ok-bg: #16301F; --warn-bg: #33270F; --err-bg: #3A1A18; --info-bg: #16283A;
+    --module: #B9BFBC; --module-2: #A5ACA9; --off: #5F6B70; --fil: #4A565C; --fil-on: #4FD27A;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: Barlow, Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; min-height: 100vh; }
+  button, select, input { font: inherit; color: inherit; }
+  h2, h3, .titre { font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-weight: 600; }
+
+  /* ---- barre d'outils */
+  .barre { background: var(--rail-bg); color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; position: sticky; top: 0; z-index: 5; }
+  .barre .titre { font-size: 19px; margin-right: 6px; }
+  .barre .fichier { color: var(--rail-ink); font-size: 14px; flex: 1; min-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 13px; cursor: pointer; font-weight: 600; font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-size: 15px; white-space: nowrap; }
+  .btn:hover { border-color: var(--primary); }
+  .barre .btn { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.14); color: #fff; }
+  .barre .btn:hover { background: rgba(255,255,255,.16); }
+  .barre .btn.principal { background: var(--accent); border-color: var(--accent); color: #1C2226; }
+  .barre .btn.run { background: #1E7D3A; border-color: #1E7D3A; }
+  .barre .btn.stop { background: #B3261E; border-color: #B3261E; }
+  .barre select { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #fff; border-radius: 10px; padding: 7px 8px; }
+  .barre select option { color: #1C2226; }
+  .menu { position: relative; }
+  .menu-liste { position: absolute; top: calc(100% + 6px); left: 0; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 6px; min-width: 280px; max-width: calc(100vw - 32px); display: none; z-index: 20; }
+  .menu.ouvert .menu-liste { display: block; }
+  .menu-liste button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+  .menu-liste button:hover { background: var(--surface-2); }
+  .menu-liste small { display: block; color: var(--text-2); }
+
+  /* ---- mise en page */
+  .page { max-width: 1400px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(250px, 1fr) minmax(330px, 420px) minmax(250px, 1fr); gap: 16px; align-items: start; }
+  .colonne { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .colonne > h2 { margin: 2px 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  .colonne > h2::before { content: ""; width: 4px; height: 18px; border-radius: 2px; background: var(--accent); }
+  .vide { color: var(--text-2); background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 14px; line-height: 1.45; }
+
+  /* ---- cartes entrées / sorties */
+  .carte { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow); display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; }
+  .carte .rep { font: 700 17px "Barlow Semi Condensed", Barlow, sans-serif; display: flex; align-items: center; gap: 7px; }
+  .led { width: 11px; height: 11px; border-radius: 50%; background: var(--off); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); flex: none; }
+  .led.on { background: var(--led); box-shadow: 0 0 8px var(--led); }
+  .carte input.nom { border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 3px 6px; width: 100%; min-width: 0; font-weight: 600; }
+  .carte input.nom:hover, .carte input.nom:focus { border-color: var(--line); background: var(--surface-2); outline: none; }
+  .carte select { grid-column: 1 / 3; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 5px 6px; font-size: 13.5px; min-width: 0; }
+  .carte .commande, .carte .visuel { grid-row: 1 / 3; grid-column: 3; display: flex; align-items: center; justify-content: center; }
+  .carte .curseur { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font: 600 14px "Barlow Semi Condensed", Barlow, sans-serif; }
+  .carte .curseur input { flex: 1; accent-color: var(--primary); }
+  .carte .curseur output { min-width: 52px; text-align: right; }
+
+  /* commandes */
+  .bp { width: 62px; height: 62px; border-radius: 50%; border: 0; cursor: pointer; background: radial-gradient(circle at 40% 35%, #FFFFFF, #CFD6D3); box-shadow: 0 3px 0 #9AA5A1, 0 4px 8px rgba(0,0,0,.18); display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .bp i { width: 34px; height: 34px; border-radius: 50%; background: var(--c, #2E8A5C); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); display: grid; place-items: center; color: #fff; font: 700 13px Barlow, sans-serif; font-style: normal; }
+  .bp.appui { transform: translateY(3px); box-shadow: 0 0 0 #9AA5A1, 0 1px 3px rgba(0,0,0,.2); }
+  .bp:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .inter { width: 46px; height: 66px; border-radius: 10px; border: 0; cursor: pointer; background: linear-gradient(#FFFFFF, #E2E7E5); box-shadow: 0 2px 6px rgba(0,0,0,.18), inset 0 0 0 1px rgba(0,0,0,.08); position: relative; }
+  .inter::after { content: ""; position: absolute; left: 9px; right: 9px; height: 26px; top: 8px; border-radius: 6px; background: linear-gradient(#F7F9F8, #D5DBD8); box-shadow: 0 3px 4px rgba(0,0,0,.18); transition: top .12s; }
+  .inter.on::after { top: 32px; box-shadow: 0 -3px 4px rgba(0,0,0,.18); }
+  .inter:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .detecteur { border: 0; cursor: pointer; width: 66px; height: 66px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #FFFFFF 0 28%, #E6EBE9 29% 60%, #CDD4D1 61%); box-shadow: 0 2px 6px rgba(0,0,0,.2); position: relative; }
+  .detecteur::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #B3261E; opacity: .25; }
+  .detecteur.on::after { opacity: 1; box-shadow: 0 0 10px #FF4D3D; }
+  .bascule { border: 1px solid var(--line); background: var(--surface-2); border-radius: 999px; padding: 6px 10px; cursor: pointer; font-weight: 600; font-size: 13.5px; min-width: 76px; }
+  .bascule.on { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+  .jauge { font-size: 26px; }
+
+  /* récepteurs */
+  .lampe { width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 50% 45%, #F4F6F5, #C9D0CD); box-shadow: inset 0 0 0 3px rgba(0,0,0,.08); transition: background .1s, box-shadow .1s; }
+  .lampe.on { background: radial-gradient(circle at 50% 45%, #FFFBE0, var(--on)); box-shadow: 0 0 22px 6px var(--on-glow); }
+  .voyant { width: 30px; height: 30px; border-radius: 50%; background: var(--v, #2E8A5C); opacity: .25; box-shadow: inset 0 0 0 3px rgba(0,0,0,.15); }
+  .voyant.on { opacity: 1; box-shadow: 0 0 14px var(--v, #2E8A5C); }
+  .moteur { width: 56px; height: 56px; border-radius: 50%; background: #5B666C; display: grid; place-items: center; box-shadow: inset 0 0 0 4px #3F484D; }
+  .moteur svg { width: 40px; height: 40px; }
+  .moteur.on svg, .ventil.on svg { animation: tourne .6s linear infinite; }
+  .moteur.on { background: #2E8A5C; box-shadow: inset 0 0 0 4px #1E6B43; }
+  .ventil svg { width: 52px; height: 52px; color: var(--text-2); }
+  .ventil.on svg { color: var(--info); }
+  @keyframes tourne { to { transform: rotate(360deg); } }
+  .sonnerie { font-size: 34px; filter: grayscale(1); opacity: .45; }
+  .sonnerie.on { filter: none; opacity: 1; animation: vibre .12s linear infinite; }
+  @keyframes vibre { 50% { transform: rotate(10deg); } }
+  .radiateur { width: 56px; height: 40px; border-radius: 6px; background: repeating-linear-gradient(90deg, #C9D0CD 0 8px, #AEB7B3 8px 10px); }
+  .radiateur.on { background: repeating-linear-gradient(90deg, #FF9A5C 0 8px, #E0622B 8px 10px); box-shadow: 0 0 14px rgba(224, 98, 43, .5); }
+  .vanne { font-size: 30px; opacity: .3; }
+  .vanne.on { opacity: 1; }
+  .volet { width: 56px; height: 60px; border: 3px solid #8C979C; border-radius: 4px; background: linear-gradient(#9CC9F0, #E8F3FB); position: relative; overflow: hidden; }
+  .volet b { position: absolute; left: 0; right: 0; top: 0; background: repeating-linear-gradient(#AEB7B3 0 5px, #8C979C 5px 6px); }
+  .volet i { position: absolute; right: 2px; bottom: 1px; font: 700 11px Barlow, sans-serif; font-style: normal; color: #1C2226; background: rgba(255,255,255,.8); border-radius: 3px; padding: 0 2px; }
+  .fleche { font-size: 22px; color: var(--off); }
+  .fleche.on { color: var(--ok); }
+
+  /* ---- module Zelio */
+  .module { background: linear-gradient(var(--module), var(--module-2)); border-radius: 12px; padding: 10px 14px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.18), inset 0 0 0 1px rgba(0,0,0,.1); color: var(--module-ink); }
+  .bornes { display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; }
+  .borne { width: 30px; text-align: center; font: 700 11px "Barlow Semi Condensed", Barlow, sans-serif; }
+  .borne::before { content: ""; display: block; height: 18px; margin: 0 auto 2px; width: 22px; border-radius: 4px; background: radial-gradient(circle, #6D777C 0 5px, #3F484D 6px 7px, #E8ECEB 8px); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+  .borne.on { color: var(--ok); }
+  .borne.ana { color: var(--info); }
+  .face { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; margin: 10px 0; }
+  .marque { font: 800 22px "Barlow Semi Condensed", Barlow, sans-serif; letter-spacing: .3px; }
+  .marque small { display: block; font: 600 12px Barlow, sans-serif; color: #4A5357; }
+  .ecran { background: var(--lcd); color: var(--lcd-ink); border-radius: 5px; box-shadow: inset 0 2px 6px rgba(0,0,0,.25); padding: 8px 10px; font: 600 15px/1.4 "Consolas", "Courier New", monospace; min-height: 112px; white-space: pre; overflow: hidden; }
+  .ecran.eclaire { background: #DDF5C4; box-shadow: inset 0 2px 6px rgba(0,0,0,.2), 0 0 12px rgba(160, 230, 110, .5); }
+  .ecran .inv { background: var(--lcd-ink); color: var(--lcd); }
+  .touches { display: grid; grid-template-columns: repeat(3, 36px); grid-template-rows: repeat(3, 30px); gap: 4px; }
+  .touches button { border: 0; border-radius: 6px; background: #F4F6F5; box-shadow: 0 2px 0 #8E989C; cursor: pointer; font: 700 10px Barlow, sans-serif; color: #2A3034; padding: 0; touch-action: none; line-height: 1.05; }
+  .touches button.z { background: #9AA4A8; color: #fff; }
+  .touches button.ok { background: #3C9A55; color: #fff; }
+  .touches button.appui { transform: translateY(2px); box-shadow: none; }
+  .touches .shift { grid-column: 1; grid-row: 1; } .touches .z1 { grid-column: 2; grid-row: 1; } .touches .ok { grid-column: 3; grid-row: 1; }
+  .touches .z4 { grid-column: 1; grid-row: 2; } .touches .z2 { grid-column: 3; grid-row: 2; } .touches .z3 { grid-column: 2; grid-row: 3; }
+  .etat-run { display: flex; align-items: center; gap: 6px; font: 700 12px Barlow, sans-serif; }
+  .etat-run .led { width: 9px; height: 9px; }
+  .etat-run.stop .led { background: #E8A317; box-shadow: 0 0 6px #E8A317; }
+  .sorties-relais { display: flex; gap: 8px; justify-content: center; margin-top: 4px; flex-wrap: wrap; }
+  .relais { text-align: center; font: 700 11px "Barlow Semi Condensed", Barlow, sans-serif; }
+  .relais .paire { display: flex; gap: 2px; }
+  .relais .paire::before, .relais .paire::after { content: ""; width: 20px; height: 18px; border-radius: 4px; background: radial-gradient(circle, #6D777C 0 5px, #3F484D 6px 7px, #E8ECEB 8px); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+  .relais .led { margin: 3px auto 0; width: 8px; height: 8px; }
+  .info-module { font-size: 13.5px; color: var(--text-2); line-height: 1.45; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .avert { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 9px 12px; font-size: 14px; line-height: 1.4; }
+  .erreur { background: var(--err-bg); color: var(--err); border-radius: 10px; padding: 9px 12px; font-size: 14px; line-height: 1.4; }
+  .horloge { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
+  .horloge[hidden] { display: none; }
+  .horloge select, .horloge input { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 5px 6px; }
+
+  /* ---- programme : feuille de câblage */
+  .programme { grid-column: 1 / -1; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+  .programme h2 { margin: 0 0 4px; font-size: 18px; }
+  .programme .aide { color: var(--text-2); margin: 0 0 12px; font-size: 14px; }
+  .defile { overflow-x: auto; padding-bottom: 6px; }
+  .ladder { display: grid; grid-template-columns: 34px 6px repeat(5, minmax(78px, 1fr)) minmax(92px, 1.1fr) 6px; min-width: 620px; }
+  .ladder .num { font: 600 12px "Consolas", monospace; color: var(--text-2); display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; }
+  .ladder .rail { background: var(--fil); }
+  .ladder .rail.on { background: var(--fil-on); }
+  .case { position: relative; height: 58px; }
+  .case .g, .case .d { position: absolute; top: 31px; height: 3px; background: var(--fil); }
+  .case .g { left: 0; right: 50%; } .case .d { left: 50%; right: 0; }
+  .case .g.on, .case .d.on, .case .vb.on, .case .vh.on { background: var(--fil-on); }
+  .case .vb, .case .vh { position: absolute; right: -1.5px; width: 3px; background: var(--fil); z-index: 1; }
+  .case .vb { top: 31px; bottom: -1px; } .case .vh { top: -1px; height: 34px; }
+  .case svg { position: absolute; left: 50%; top: 18px; width: 30px; height: 30px; margin-left: -15px; background: var(--surface); z-index: 2; overflow: visible; }
+  .case svg path { stroke: var(--text-2); fill: none; stroke-width: 3; }
+  .case svg text { fill: var(--text); stroke: none; font: 700 12px "Barlow Semi Condensed", Barlow, sans-serif; }
+  .case.passe svg path { stroke: var(--fil-on); }
+  .case.passe svg { background: var(--ok-bg); border-radius: 4px; }
+  .case .lib { position: absolute; left: 0; right: 0; top: 0; text-align: center; font: 700 14px "Barlow Semi Condensed", Barlow, sans-serif; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .case .nomel { position: absolute; left: 2px; right: 2px; bottom: 0; text-align: center; font-size: 11.5px; color: var(--info); line-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .case.bob .lib { color: var(--primary); }
+  .case.inconnu .lib { color: var(--err); }
+
+  .fonctions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 8px; margin-top: 14px; }
+  .fonc { border: 1px solid var(--line); border-left: 5px solid var(--off); border-radius: 10px; padding: 8px 10px; background: var(--surface-2); font-size: 14px; }
+  .fonc.on { border-left-color: var(--ok); }
+  .fonc .t { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+  .fonc .t b { font: 700 16px "Barlow Semi Condensed", Barlow, sans-serif; }
+  .fonc .t span, .fonc .val { color: var(--text-2); font-size: 13px; }
+  .fonc .val { margin-top: 4px; }
+  .barre-temps { height: 6px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
+  .barre-temps i { display: block; height: 100%; width: 0; background: var(--accent); }
+
+  .depot { position: fixed; inset: 0; background: rgba(35, 112, 74, .18); border: 4px dashed var(--primary); display: none; place-items: center; z-index: 50; font: 600 26px "Barlow Semi Condensed", Barlow, sans-serif; color: var(--primary); }
+  .depot.actif { display: grid; }
+  .depot span { background: var(--surface); padding: 18px 26px; border-radius: 14px; }
+
+  @media (max-width: 1050px) {
+    .page { grid-template-columns: 1fr 1fr; }
+    .centre { grid-column: 1 / -1; order: -1; max-width: 460px; width: 100%; justify-self: center; }
+  }
+  @media (max-width: 640px) {
+    .page { grid-template-columns: 1fr; padding: 12px 16px; }
+    .barre .fichier { order: 10; flex-basis: 100%; }
+    .ecran { font-size: 13px; }
+    .borne { width: 25px; }
+  }
+</style>
+</head>
+<body>
+<div class="barre">
+  <span class="titre">Maquette Zelio virtuelle</span>
+  <button class="btn principal" id="ouvrir" title="Ouvrir un programme Zelio Soft 2 (.zm2) en langage à contacts">📂 Ouvrir un programme</button>
+  <input type="file" id="choix" accept=".zm2" hidden>
+  <div class="menu" id="menu-ex">
+    <button class="btn" id="btn-ex" aria-haspopup="true">Exemples ▾</button>
+    <div class="menu-liste" id="liste-ex"></div>
+  </div>
+  <button class="btn run" id="run" title="Mettre le module en marche ou à l'arrêt">■ STOP</button>
+  <button class="btn" id="reinit" title="Remettre à zéro temporisateurs, compteurs et relais">⟲ Remise à zéro</button>
+  <select id="vitesse" title="Vitesse du temps (pour ne pas attendre les longues temporisations)">
+    <option value="1">Temps réel</option><option value="10">Temps × 10</option><option value="60">Temps × 60</option>
+  </select>
+  <span class="fichier" id="fichier">Aucun programme chargé</span>
+</div>
+
+<div class="page">
+  <section class="colonne" aria-labelledby="t-entrees">
+    <h2 id="t-entrees">Entrées : commandes et capteurs</h2>
+    <div id="entrees"></div>
+  </section>
+
+  <section class="colonne centre" aria-label="Module Zelio Logic">
+    <div class="module">
+      <div class="bornes" id="bornes-in"></div>
+      <div class="face">
+        <div class="marque">Zelio Logic<small id="hw">Relais intelligent</small></div>
+        <div class="etat-run" id="etat-run"><span class="led"></span><span>RUN</span></div>
+      </div>
+      <div class="face" style="margin-top:0">
+        <div class="ecran" id="ecran" aria-live="off"></div>
+        <div class="touches" id="touches">
+          <button class="shift" data-k="SHIFT" title="Shift">Shift</button><button class="z z1" data-k="Z1" title="Touche Z1">▲<br>Z1</button><button class="ok" data-k="OK" title="Menu / OK">Menu<br>OK</button>
+          <button class="z z4" data-k="Z4" title="Touche Z4">◄<br>Z4</button><button class="z z2" data-k="Z2" title="Touche Z2">►<br>Z2</button>
+          <button class="z z3" data-k="Z3" title="Touche Z3">▼<br>Z3</button>
+        </div>
+      </div>
+      <div class="sorties-relais" id="relais"></div>
+    </div>
+    <div id="messages"></div>
+    <div class="info-module horloge" id="horloge" hidden>
+      <b>Horloge du module</b>
+      <select id="h-jour" aria-label="Jour"><option value="1">Lundi</option><option value="2">Mardi</option><option value="3">Mercredi</option><option value="4">Jeudi</option><option value="5">Vendredi</option><option value="6">Samedi</option><option value="0">Dimanche</option></select>
+      <input type="time" id="h-heure" aria-label="Heure">
+    </div>
+    <div class="info-module" id="info">
+      <b>Comment faire ?</b><br>
+      1. Dans Zelio Soft 2, enregistrez votre programme en langage à contacts (fichier <b>.zm2</b>).<br>
+      2. Glissez le fichier ici, ou cliquez sur « Ouvrir un programme ».<br>
+      3. Choisissez ce qui est raccordé sur chaque entrée et chaque sortie, puis testez.
+    </div>
+  </section>
+
+  <section class="colonne" aria-labelledby="t-sorties">
+    <h2 id="t-sorties">Sorties : récepteurs</h2>
+    <div id="sorties"></div>
+  </section>
+
+  <section class="programme" aria-labelledby="t-prog">
+    <h2 id="t-prog">Feuille de câblage en fonctionnement</h2>
+    <p class="aide">Le schéma à contacts tel qu'il est dans Zelio Soft 2. En vert : là où le courant passe. Un contact surligné en vert est passant.</p>
+    <div class="defile"><div class="ladder" id="ladder"></div></div>
+    <div class="fonctions" id="fonctions"></div>
+  </section>
+</div>
+<div class="depot" id="depot"><span>Déposez votre programme Zelio ici</span></div>
+
+<script>
+/*LECTEUR*/
+</script>
+<script>
+/*MOTEUR*/
+</script>
+<script>
+'use strict';
+// ===================================================================== interface de la maquette
+const $ = s => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const echap = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const memoire = {
+  lire(k, d) { try { const v = localStorage.getItem('maquette-zelio.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  ecrire(k, v) { try { localStorage.setItem('maquette-zelio.' + k, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } },
+};
+
+// ---- appareils raccordables
+const CAPTEURS = {
+  bpNO: { nom: 'Bouton poussoir (à fermeture)', defaut: false },
+  bpNF: { nom: 'Bouton poussoir d\'arrêt (à ouverture)', defaut: true },
+  inter: { nom: 'Interrupteur', defaut: false },
+  detecteur: { nom: 'Détecteur de mouvement', defaut: false },
+  crepuscule: { nom: 'Interrupteur crépusculaire (nuit = 1)', defaut: false },
+  finCourse: { nom: 'Fin de course / contact de position', defaut: false },
+  thermostat: { nom: 'Thermostat (froid = 1)', defaut: false },
+  analogique: { nom: 'Capteur 0-10 V (température, luminosité…)', defaut: false },
+};
+const RECEPTEURS = {
+  lampe: 'Lampe', voyantV: 'Voyant vert', voyantR: 'Voyant rouge', moteur: 'Contacteur + moteur',
+  voletH: 'Volet roulant / portail : ouverture', voletB: 'Volet roulant / portail : fermeture', ventil: 'Ventilation (VMC)',
+  sonnerie: 'Sonnerie / alarme', chauffage: 'Chauffage', vanne: 'Électrovanne (arrosage)',
+};
+const DUREE_DETECTION = 5000;       // un passage devant le détecteur : 5 s à 1
+const APPUI_MINI = 150;             // durée minimale d'un appui sur bouton poussoir (ms)
+const COURSE_VOLET = 20000;         // course complète du volet : 20 s
+const SEUIL_TOR = 5;                // une entrée 0-10 V lue comme contact vaut 1 au-dessus de 5 V
+
+// ---- exemples intégrés, écrits comme dans Zelio Soft 2
+// Une ligne = 5 cases contacts + 1 case bobine. Case : repère (minuscule = contact à ouverture), « - » connexion
+// horizontale, « . » case vide ; suffixes : v liaison vers la ligne du dessous, ^ vers celle du dessus, | pas de sortie à droite.
+// Bobines : [Q1 directe, ↑Q1 impulsionnelle (télérupteur), SQ1 / RQ1 enclenchement / déclenchement,
+// TT1 / RT1 commande / remise à zéro du temporisateur, CC1 / DC1 / RC1 comptage / sens / remise à zéro du compteur.
+const EXEMPLES = [
+  { nom: 'Télérupteur (2 boutons, 1 lampe)', aide: 'Chaque appui sur I1 ou I2 allume ou éteint Q1 (bobine impulsionnelle).',
+    lignes: [['I1v', '-', '-', '-', '-', '↑Q1'], ['I2^|']],
+    es: { I1: ['bpNO', 'BP entrée'], I2: ['bpNO', 'BP chambre'], Q1: ['lampe', 'Éclairage couloir'] } },
+  { nom: 'Minuterie d\'escalier 30 s', aide: 'Un appui sur un bouton déclenche T1 (type B, impulsion de 30 s) qui allume Q1.',
+    lignes: [['I1v', '-', '-', '-', '-', 'TT1'], ['I2v^|'], ['I3^|'], ['T1', '-', '-', '-', '-', '[Q1']],
+    elements: { T1: { type: 'B', t1: 30000, valeurs: [3000, 0], unite: 2 } },
+    es: { I1: ['bpNO', 'BP rez-de-chaussée'], I2: ['bpNO', 'BP 1er étage'], I3: ['bpNO', 'BP 2e étage'], Q1: ['lampe', 'Éclairage escalier'] } },
+  { nom: 'Marche / arrêt d\'un moteur (auto-maintien)', aide: 'I1 marche, I2 arrêt (bouton à ouverture). Q1 se maintient par son propre contact. Q2 voyant de marche.',
+    lignes: [['I1v', '-', 'I2', '-', '-', '[Q1'], ['Q1^|'], ['Q1', '-', '-', '-', '-', '[Q2']],
+    es: { I1: ['bpNO', 'BP marche'], I2: ['bpNF', 'BP arrêt'], Q1: ['moteur', 'Moteur M1'], Q2: ['voyantV', 'Voyant marche'] } },
+  { nom: 'Éclairage extérieur sur détection', aide: 'La nuit (I2), un passage devant le détecteur (I1) allume Q1 ; extinction 1 min après la dernière détection (T1 type C).',
+    lignes: [['I1', '-', 'I2', '-', '-', 'TT1'], ['T1', '-', '-', '-', '-', '[Q1']],
+    elements: { T1: { type: 'C', t1: 60000, valeurs: [100, 0], unite: 3 } },
+    es: { I1: ['detecteur', 'Détecteur allée'], I2: ['crepuscule', 'Crépusculaire'], Q1: ['lampe', 'Projecteur allée'] } },
+  { nom: 'Volet roulant (montée / descente)', aide: 'I1 monte, I2 descend, I3 arrête. Verrouillage montée / descente et arrêt automatique après 25 s (T1 type A).',
+    lignes: [['I1', '-', 'q2', '-', '-', 'SQ1'], ['I2', '-', 'q1', '-', '-', 'SQ2'], ['I3v', '-', '-', '-', '-v', 'RQ1'], ['T1^|', '', '', '', '.^', 'RQ2'],
+      ['Q1v', '-', '-', '-', '-', 'TT1'], ['Q2^|']],
+    elements: { T1: { type: 'A', t1: 25000, valeurs: [250, 0], unite: 2 } },
+    es: { I1: ['bpNO', 'BP montée'], I2: ['bpNO', 'BP descente'], I3: ['bpNO', 'BP stop'], Q1: ['voletH', 'Moteur volet ▲'], Q2: ['voletB', 'Moteur volet ▼'] } },
+  { nom: 'Parking : compteur de places', aide: 'I1 voiture qui entre (+1), I2 voiture qui sort (−1), I3 remise à zéro. Q1 « complet » à 5 voitures, Q2 « libre ».',
+    lignes: [['I1v', '-', '-', '-', '-', 'CC1'], ['I2^|'], ['I2', '-', '-', '-', '-', 'DC1'], ['I3', '-', '-', '-', '-', 'RC1'],
+      ['C1', '-', '-', '-', '-', '[Q1'], ['c1', '-', '-', '-', '-', '[Q2']],
+    elements: { C1: { preselection: 5, decompte: false } },
+    es: { I1: ['finCourse', 'Barrière entrée'], I2: ['finCourse', 'Barrière sortie'], I3: ['bpNO', 'BP remise à zéro'], Q1: ['voyantR', 'Complet'], Q2: ['voyantV', 'Libre'] } },
+  { nom: 'Alarme clignotante', aide: 'I1 met l\'alarme en service (Q2), I2 l\'arrête. Le voyant Q1 clignote (T1 type D, 0,5 s) tant que l\'alarme est active.',
+    lignes: [['I1', '-', '-', '-', '-', 'SQ2'], ['I2', '-', '-', '-', '-', 'RQ2'], ['Q2', '-', '-', '-', '-', 'TT1'], ['T1', '-', '-', '-', '-', '[Q1']],
+    elements: { T1: { type: 'D', t1: 500, valeurs: [50, 0], unite: 1 } },
+    es: { I1: ['bpNO', 'BP mise en service'], I2: ['bpNO', 'BP arrêt'], Q1: ['voyantR', 'Voyant alarme'], Q2: ['sonnerie', 'Sirène'] } },
+];
+
+const FAMILLES_COURTES = { I: 1, Z: 1, M: 1, N: 1, Q: 1, T: 1, C: 1, K: 1, V: 1, A: 1, H: 1, X: 1, L: 1, W: 1 };
+function caseExemple(txt, colonne) {
+  if (!txt) return null;
+  let t = txt, bas = false, haut = false, droite = true;
+  while (/[v^|]$/.test(t)) { const s = t.slice(-1); t = t.slice(0, -1); if (s === 'v') bas = true; if (s === '^') haut = true; if (s === '|') droite = false; }
+  if (colonne === 5) {
+    const m = /^([\[↑SRTCD])([A-Z])(\w)$/.exec(t);
+    return m ? { famille: m[2], repere: m[2] + m[3], bobine: m[1] === '[' ? '[' : m[1], gauche: true } : null;
+  }
+  if (t === '-') return { fil: true, gauche: true, droite, bas, haut };
+  if (t === '.' || t === '') return { vide: true, gauche: false, droite, bas, haut };
+  const lettre = t[0].toUpperCase();
+  if (!FAMILLES_COURTES[lettre]) return null;
+  return { famille: lettre, repere: lettre + t.slice(1), inverse: t[0] !== lettre, gauche: true, droite, bas, haut };
+}
+function programmeExemple(ex) {
+  const elements = {};
+  for (const [rep, p] of Object.entries(ex.elements || {})) {
+    elements[rep] = rep[0] === 'T' ? { t2: 0, uniteNom: LecteurZelio.UNITES[(p.unite || 2) - 1], ...p } : { ...p };
+  }
+  return {
+    nomFichier: 'Exemple : ' + ex.nom, format: 'LAD', materiel: 'Exemple intégré', avertissements: [], aide: ex.aide, es: ex.es, elements,
+    lignes: ex.lignes.map(l => Array.from({ length: 6 }, (_, c) => caseExemple(l[c], c))),
+  };
+}
+
+// ---- état de la maquette
+let programme = null, automate = null, enMarche = true;
+const capteurs = {};      // 'I1' -> { type, nom, valeur, volts }
+const recepteurs = {};    // 'Q1' -> { type, nom }
+let positionVolet = 0;    // 0 = ouvert, 100 = fermé
+let horloge = performance.now();
+let dateModule = new Date();
+
+function charger(prog) {
+  programme = prog;
+  automate = new AutomateZelio(prog);
+  automate.date = dateModule;
+  const cfg = memoire.lire('es:' + prog.nomFichier, null) || {};
+  const defI = prog.es || {};
+  for (const k of Object.keys(capteurs)) delete capteurs[k];
+  for (const k of Object.keys(recepteurs)) delete recepteurs[k];
+  const analogiques = automate.entreesAnalogiques();
+  const entrees = [...new Set([...automate.reperes('I'), ...analogiques])];
+  for (const r of entrees) {
+    const [type, nom, volts] = cfg[r] || defI[r] || [analogiques.includes(r) ? 'analogique' : 'bpNO', '', 0];
+    capteurs[r] = { type, nom, valeur: CAPTEURS[type] ? CAPTEURS[type].defaut : false, volts: +volts || 0 };
+  }
+  for (const r of automate.reperes('Q')) {
+    const [type, nom] = cfg[r] || defI[r] || ['lampe', ''];
+    recepteurs[r] = { type, nom };
+  }
+  positionVolet = 0;
+  $('#fichier').textContent = prog.nomFichier + ' · langage à contacts · ' + prog.materiel;
+  $('#hw').textContent = /^SR/.test(prog.materiel) ? prog.materiel : 'Relais intelligent';
+  $('#horloge').hidden = !automate.reperes('H').length;
+  afficherMessages();
+  construireEntrees(); construireSorties(); construireModule(); construireLadder(); construireFonctions();
+  $('#info').hidden = true;
+  demarrer(true);
+}
+
+function sauverConfig() {
+  if (!programme) return;
+  const cfg = {};
+  for (const [r, c] of Object.entries(capteurs)) cfg[r] = [c.type, c.nom, c.volts];
+  for (const [r, c] of Object.entries(recepteurs)) cfg[r] = [c.type, c.nom];
+  memoire.ecrire('es:' + programme.nomFichier, cfg);
+}
+
+function afficherMessages(erreur) {
+  const zone = $('#messages'); zone.innerHTML = '';
+  if (erreur) { zone.appendChild(el('div', 'erreur', '<b>Impossible d\'ouvrir ce fichier.</b> ' + echap(erreur))); return; }
+  if (programme && programme.aide) zone.appendChild(el('div', 'info-module', '<b>Exemple.</b> ' + echap(programme.aide)));
+  if (programme && programme.avertissements.length) zone.appendChild(el('div', 'avert', programme.avertissements.map(echap).join('<br>')));
+}
+
+// ---- entrées
+function construireEntrees() {
+  const zone = $('#entrees'); zone.innerHTML = '';
+  const reps = Object.keys(capteurs);
+  if (!reps.length) { zone.appendChild(el('div', 'vide', programme ? 'Ce programme n\'utilise aucune entrée I.' : 'Ouvrez un programme pour voir ses entrées.')); return; }
+  for (const r of reps) {
+    const c = capteurs[r];
+    const carte = el('div', 'carte');
+    carte.innerHTML = `<span class="rep"><span class="led" data-led="${r}"></span>${r}</span>
+      <input class="nom" value="${echap(c.nom)}" placeholder="Nom (ex. BP marche)" aria-label="Nom de ${r}">
+      <div class="commande"></div>
+      <select aria-label="Appareil raccordé sur ${r}">${Object.entries(CAPTEURS).map(([k, v]) => `<option value="${k}"${k === c.type ? ' selected' : ''}>${v.nom}</option>`).join('')}</select>`;
+    carte.querySelector('input').addEventListener('input', e => { c.nom = e.target.value; sauverConfig(); nomsLadder(); });
+    carte.querySelector('select').addEventListener('change', e => {
+      c.type = e.target.value; c.valeur = CAPTEURS[c.type].defaut; c.finDetection = 0; sauverConfig(); commande(carte, r, c);
+    });
+    commande(carte, r, c);
+    zone.appendChild(carte);
+  }
+}
+
+function commande(carte, r, c) {
+  const zone = carte.querySelector('.commande');
+  zone.innerHTML = '';
+  const ancien = carte.querySelector('.curseur'); if (ancien) ancien.remove();
+  if (c.type === 'bpNO' || c.type === 'bpNF') {
+    const b = el('button', 'bp', `<i style="--c:${c.type === 'bpNF' ? '#B3261E' : '#2E8A5C'}">${c.type === 'bpNF' ? 'O' : 'I'}</i>`);
+    b.title = 'Maintenir appuyé'; b.setAttribute('aria-label', 'Bouton ' + r);
+    // un clic très bref reste pris en compte : l'appui dure au moins APPUI_MINI
+    const appui = v => { b.classList.toggle('appui', v); c.enfonce = v; if (v) c.finAppui = performance.now() + APPUI_MINI; };
+    b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); appui(true); });
+    for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => appui(false));
+    b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); appui(true); } });
+    b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') appui(false); });
+    zone.appendChild(b);
+  } else if (c.type === 'inter') {
+    const b = el('button', 'inter' + (c.valeur ? ' on' : '')); b.setAttribute('aria-label', 'Interrupteur ' + r); b.setAttribute('aria-pressed', c.valeur);
+    b.addEventListener('click', () => { c.valeur = !c.valeur; b.classList.toggle('on', c.valeur); b.setAttribute('aria-pressed', c.valeur); });
+    zone.appendChild(b);
+  } else if (c.type === 'detecteur') {
+    const b = el('button', 'detecteur'); b.title = 'Cliquer = une personne passe devant (5 s)'; b.setAttribute('aria-label', 'Détecteur ' + r);
+    b.addEventListener('click', () => { c.finDetection = performance.now() + DUREE_DETECTION; });
+    b.dataset.det = r;
+    zone.appendChild(b);
+  } else if (c.type === 'analogique') {
+    zone.appendChild(el('span', 'jauge', '🌡️'));
+    const curseur = el('label', 'curseur', `<span>0 V</span><input type="range" min="0" max="10" step="0.1" value="${c.volts}" aria-label="Tension sur ${r}"><output>${c.volts.toFixed(1).replace('.', ',')} V</output>`);
+    const sortie = curseur.querySelector('output');
+    curseur.querySelector('input').addEventListener('input', e => { c.volts = +e.target.value; sortie.textContent = c.volts.toFixed(1).replace('.', ',') + ' V'; sauverConfig(); });
+    carte.appendChild(curseur);
+  } else {
+    const libelles = { crepuscule: ['Jour', 'Nuit'], finCourse: ['Libre', 'Actionné'], thermostat: ['Chaud', 'Froid'] }[c.type];
+    const b = el('button', 'bascule' + (c.valeur ? ' on' : ''), libelles[c.valeur ? 1 : 0]);
+    b.addEventListener('click', () => { c.valeur = !c.valeur; b.classList.toggle('on', c.valeur); b.textContent = libelles[c.valeur ? 1 : 0]; });
+    zone.appendChild(b);
+  }
+}
+
+// ---- sorties
+function construireSorties() {
+  const zone = $('#sorties'); zone.innerHTML = '';
+  const reps = Object.keys(recepteurs);
+  if (!reps.length) { zone.appendChild(el('div', 'vide', programme ? 'Ce programme n\'utilise aucune sortie Q.' : 'Ouvrez un programme pour voir ses sorties.')); return; }
+  for (const r of reps) {
+    const c = recepteurs[r];
+    const carte = el('div', 'carte');
+    carte.innerHTML = `<span class="rep"><span class="led" data-led="${r}"></span>${r}</span>
+      <input class="nom" value="${echap(c.nom)}" placeholder="Nom (ex. Lampe salon)" aria-label="Nom de ${r}">
+      <div class="visuel" data-vis="${r}"></div>
+      <select aria-label="Récepteur raccordé sur ${r}">${Object.entries(RECEPTEURS).map(([k, v]) => `<option value="${k}"${k === c.type ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
+    carte.querySelector('input').addEventListener('input', e => { c.nom = e.target.value; sauverConfig(); nomsLadder(); });
+    carte.querySelector('select').addEventListener('change', e => { c.type = e.target.value; sauverConfig(); visuel(carte.querySelector('.visuel'), c); });
+    visuel(carte.querySelector('.visuel'), c);
+    zone.appendChild(carte);
+  }
+}
+const HELICE = '<svg viewBox="0 0 40 40" fill="currentColor"><circle cx="20" cy="20" r="4"/><path d="M20 16C18 8 22 3 26 5s1 9-6 11zM24 20c8-2 13 2 11 6s-9 1-11-6zM20 24c2 8-2 13-6 11s-1-9 6-11zM16 20c-8 2-13-2-11-6s9-1 11 6z"/></svg>';
+function visuel(zone, c) {
+  const html = {
+    lampe: '<div class="lampe"></div>', voyantV: '<div class="voyant" style="--v:#2EB85C"></div>', voyantR: '<div class="voyant" style="--v:#E5372B"></div>',
+    moteur: `<div class="moteur" style="color:#fff">${HELICE}</div>`, ventil: `<div class="ventil">${HELICE}</div>`,
+    voletH: '<div style="display:flex;align-items:center;gap:4px"><span class="fleche">▲</span><div class="volet"><b></b><i></i></div></div>',
+    voletB: '<div style="display:flex;align-items:center;gap:4px"><span class="fleche">▼</span><div class="volet"><b></b><i></i></div></div>',
+    sonnerie: '<div class="sonnerie">🔔</div>', chauffage: '<div class="radiateur"></div>', vanne: '<div class="vanne">💧</div>',
+  }[c.type];
+  zone.innerHTML = html || '';
+}
+
+// ---- module Zelio (bornes, relais, écran)
+function nbBornes() {
+  const fam = programme && programme.familles;
+  if (fam) {
+    const I = fam.filter(f => f.lettre === 'I'), Q = fam.find(f => f.lettre === 'Q');
+    const entrees = [];
+    for (const f of I) for (let k = 0; k < f.nb; k++) entrees.push(f.premier === '1' ? 'I' + LecteurZelio.CHIFFRES[k] : 'I' + String.fromCharCode(f.premier.charCodeAt(0) + k));
+    return { entrees, sorties: Array.from({ length: Q ? Q.nb : 4 }, (_, k) => 'Q' + LecteurZelio.CHIFFRES[k]) };
+  }
+  const util = [...Object.keys(capteurs)];
+  const base = ['I1', 'I2', 'I3', 'I4', 'IB', 'IC', 'ID', 'IE'];
+  for (const r of util) if (!base.includes(r)) base.push(r);
+  const nQ = Math.max(4, ...Object.keys(recepteurs).map(r => LecteurZelio.CHIFFRES.indexOf(r.slice(1)) + 1));
+  return { entrees: base, sorties: Array.from({ length: nQ }, (_, k) => 'Q' + LecteurZelio.CHIFFRES[k]) };
+}
+function construireModule() {
+  const { entrees, sorties } = nbBornes();
+  $('#bornes-in').innerHTML = '<span class="borne">+</span><span class="borne">−</span>' +
+    entrees.map(r => `<span class="borne${capteurs[r] && capteurs[r].type === 'analogique' ? ' ana' : ''}" data-borne="${r}">${r}</span>`).join('');
+  $('#relais').innerHTML = sorties.map(r => `<div class="relais"><div class="paire"></div>${r}<div class="led" data-led="${r}"></div></div>`).join('');
+}
+
+function ecran() {
+  const e = $('#ecran');
+  const eclaire = !!(automate && enMarche && automate.bits.L1);
+  e.classList.toggle('eclaire', eclaire);
+  const { entrees, sorties } = nbBornes();
+  const jours = ['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
+  const d = dateModule;
+  const ligne = (reps, lire) => reps.map(r => { const n = r.slice(1); return lire(r) ? '<span class="inv">' + n + '</span>' : n; }).join('');
+  const l1 = ligne(entrees, r => !!(capteurs[r] && valeurCapteur(r)));
+  const l3 = jours[d.getDay()] + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const l4 = ligne(sorties, r => !!(automate && enMarche && automate.lire(r)));
+  e.innerHTML = l1 + '\n\n' + (enMarche ? 'RUN' : 'STOP') + '  LD  ' + l3 + '\n\n' + l4;
+}
+
+// ---- feuille de câblage
+const SVG_CONTACT = inv => `<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M9 5v20M21 5v20"/>${inv ? '<path d="M6 25L24 5"/>' : ''}</svg>`;
+const SVG_BOBINE = lettre => `<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M10 4C3 9 3 21 10 26M20 4c7 5 7 17 0 22"/>${lettre ? `<text x="15" y="19.5" text-anchor="middle">${lettre}</text>` : ''}</svg>`;
+const SIGNE_BOBINE = { '[': '', '↑': '↑', S: 'S', R: 'R' };
+function libelleBobine(b) {
+  if (b.famille === 'T') return (b.bobine === 'T' ? 'TT' : 'RT') + b.repere.slice(1);
+  if (b.famille === 'C' || b.famille === 'K') return b.bobine + b.famille + b.repere.slice(1);
+  if (b.famille === 'X' || b.famille === 'L') return (b.bobine === 'T' ? '' : b.bobine) + b.repere;
+  return (b.bobine === '[' ? '' : b.bobine) + b.repere;
+}
+function signeBobine(b) {
+  if (b.famille === 'T') return b.bobine === 'T' ? 'T' : 'R';
+  if (b.famille === 'C' || b.famille === 'K') return b.bobine;
+  return SIGNE_BOBINE[b.bobine] || '';
+}
+const nomElement = rep => (capteurs[rep] && capteurs[rep].nom) || (recepteurs[rep] && recepteurs[rep].nom) || '';
+
+function construireLadder() {
+  const zone = $('#ladder'); zone.innerHTML = '';
+  if (!programme) { zone.style.display = 'block'; zone.appendChild(el('div', 'vide', 'Aucun programme chargé.')); return; }
+  zone.style.display = '';
+  programme.lignes.forEach((ligne, r) => {
+    zone.appendChild(el('div', 'num', String(r + 1).padStart(3, '0')));
+    zone.appendChild(el('div', 'rail', ''));
+    for (let c = 0; c < 6; c++) {
+      const x = ligne[c];
+      const d = el('div', 'case');
+      d.dataset.r = r; d.dataset.c = c;
+      if (x) {
+        let html = '';
+        if (c < 5 ? x.gauche : true) html += '<i class="g"></i>';
+        if (c < 5 && x.droite && !x.vide) html += '<i class="d"></i>';    // case vide : la liaison part de son bord droit
+        if (x.bas) html += '<i class="vb"></i>';
+        if (x.haut) html += '<i class="vh"></i>';
+        if (c === 5 && x.repere) { d.classList.add('bob'); html += `<span class="lib">${echap(libelleBobine(x))}</span>${SVG_BOBINE(signeBobine(x))}<span class="nomel" data-nom="${x.repere}"></span>`; }
+        else if (x.repere) { html += `<span class="lib">${echap(x.inverse ? x.repere[0].toLowerCase() + x.repere.slice(1) : x.repere)}</span>${SVG_CONTACT(x.inverse)}<span class="nomel" data-nom="${x.repere}"></span>`; }
+        else if (x.inconnu) { d.classList.add('inconnu'); html += '<span class="lib">?</span>'; }
+        d.innerHTML = html;
+        if (c === 5 && x.repere) d.title = 'Bobine ' + libelleBobine(x);
+        else if (x.repere) d.title = (LecteurZelio.FAMILLES[x.famille] || '') + ' ' + x.repere + (x.inverse ? ' (contact à ouverture)' : ' (contact à fermeture)');
+      }
+      zone.appendChild(d);
+    }
+    zone.appendChild(el('div', 'rail', ''));
+  });
+  nomsLadder();
+}
+function nomsLadder() { for (const n of document.querySelectorAll('[data-nom]')) n.textContent = nomElement(n.dataset.nom); }
+
+function majLadder() {
+  if (!programme) return;
+  const actif = !!(automate && enMarche);
+  for (const rail of document.querySelectorAll('#ladder .rail')) rail.classList.toggle('on', actif);
+  for (const d of document.querySelectorAll('#ladder .case')) {
+    const r = +d.dataset.r, c = +d.dataset.c;
+    const x = programme.lignes[r][c]; if (!x) continue;
+    const gauche = actif && automate.entreeCase[r][c], droite = actif && automate.puissance[r][c];
+    const g = d.querySelector('.g'), dr = d.querySelector('.d');
+    if (g) g.classList.toggle('on', c === 5 ? gauche : gauche && x.gauche);
+    if (dr) dr.classList.toggle('on', droite);
+    for (const v of d.querySelectorAll('.vb, .vh')) v.classList.toggle('on', droite);
+    if (c < 5 && x.repere) d.classList.toggle('passe', actif && automate.passe(x));
+    if (c === 5 && x.repere) d.classList.toggle('passe', gauche);
+  }
+}
+
+// ---- fonctions utilisées (temporisateurs, compteurs, comparateurs, horloges)
+const OPERATEURS = ['', '>', '≥', '=', '≠', '≤', '<', 'hystérésis'];
+const JOURS = ['Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di'];
+function texteTempo(p) {
+  const f = ms => {
+    if (p.unite === 3) { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s'; }
+    if (p.unite === 4) { const m = Math.round(ms / 60000); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); }
+    if (p.unite === 5) return Math.round(ms / 3600000) + ' h';
+    return (ms / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' s';
+  };
+  return ['AC', 'L', 'l'].includes(p.type) ? f(p.t1) + ' / ' + f(p.t2) : f(p.t1);
+}
+const NOMS_TEMPO = { A: 'travail', a: 'travail, départ par impulsion', C: 'repos', B: 'impulsion sur front montant', W: 'impulsion sur front descendant',
+  D: 'clignoteur', PD: 'clignoteur, départ par impulsion', T: 'totalisateur', AC: 'travail + repos', L: 'clignoteur asymétrique', l: 'clignoteur asymétrique, départ par impulsion' };
+function construireFonctions() {
+  const zone = $('#fonctions'); zone.innerHTML = '';
+  if (!automate) return;
+  const ajouter = (rep, titre, detail, vivant) => {
+    const d = el('div', 'fonc');
+    d.dataset.fonc = rep;
+    d.innerHTML = `<div class="t"><b>${echap(rep)}</b><span>${echap(titre)}</span></div>${detail ? `<div class="val">${echap(detail)}</div>` : ''}${vivant ? '<div class="val" data-vivant></div>' : ''}${rep[0] === 'T' ? '<div class="barre-temps"><i></i></div>' : ''}`;
+    zone.appendChild(d);
+  };
+  const p = rep => automate.elements[rep];
+  for (const rep of automate.reperes('T')) {
+    const x = p(rep);
+    ajouter(rep, 'Temporisateur' + (x ? ' type ' + x.type : ''), x ? NOMS_TEMPO[x.type] + ' · ' + texteTempo(x) : 'paramètres introuvables', true);
+  }
+  for (const rep of automate.reperes('C')) {
+    const x = p(rep);
+    ajouter(rep, 'Compteur', x ? 'présélection ' + x.preselection + (x.decompte ? ' (décomptage)' : '') : '', true);
+  }
+  for (const rep of automate.reperes('A')) {
+    const x = p(rep); if (!x) { ajouter(rep, 'Comparateur analogique', ''); continue; }
+    const voie = v => AutomateZelio.VOIES_ANALOGIQUES[v] || ('R = ' + (x.reference * 10 / 255).toFixed(1).replace('.', ',') + ' V');
+    ajouter(rep, 'Comparateur analogique', voie(x.x1) + ' ' + OPERATEURS[x.comparaison] + ' ' + voie(x.x2), true);
+  }
+  for (const rep of automate.reperes('H')) {
+    const x = p(rep);
+    const plages = x ? x.plages.map(pl => {
+      const j = m => JOURS.filter((_, k) => m & (1 << k)).join(' ');
+      const h = e => String(e.heure).padStart(2, '0') + ':' + String(e.minute).padStart(2, '0');
+      return 'marche ' + h(pl.marche) + ' (' + j(pl.marche.jours) + ') → arrêt ' + h(pl.arret) + ' (' + j(pl.arret.jours) + ')';
+    }).join(' · ') : '';
+    ajouter(rep, 'Horloge', plages || 'aucune plage', false);
+  }
+  for (const f of ['M', 'N', 'Z', 'V', 'K', 'X', 'L', 'W']) for (const rep of automate.reperes(f)) ajouter(rep, LecteurZelio.FAMILLES[f], '', false);
+}
+function majFonctions() {
+  if (!automate) return;
+  for (const d of document.querySelectorAll('[data-fonc]')) {
+    const rep = d.dataset.fonc;
+    d.classList.toggle('on', enMarche && automate.lire(rep));
+    const vivant = d.querySelector('[data-vivant]');
+    if (rep[0] === 'T') {
+      const s = automate.tempos[rep] || {};
+      const ecoule = s.horsTension || s.ecoule || 0;
+      if (vivant) vivant.textContent = 'Temps écoulé : ' + (Math.min(ecoule, s.total || Infinity) / 1000).toFixed(1).replace('.', ',') + ' s';
+      const barre = d.querySelector('.barre-temps i');
+      if (barre) barre.style.width = s.total ? Math.min(100, 100 * ecoule / s.total) + '%' : '0';
+    } else if (rep[0] === 'C' && vivant) vivant.textContent = 'Valeur actuelle : ' + (automate.compteurs[rep] ? automate.compteurs[rep].valeur : 0);
+    else if (rep[0] === 'A' && vivant) {
+      const x = automate.elements[rep];
+      if (x) vivant.textContent = [x.x1, x.x2].filter(v => AutomateZelio.VOIES_ANALOGIQUES[v]).map(v => AutomateZelio.VOIES_ANALOGIQUES[v] + ' = ' + (automate.analogique[AutomateZelio.VOIES_ANALOGIQUES[v]] || 0).toFixed(1).replace('.', ',') + ' V').join(' · ');
+    }
+  }
+}
+
+// ---- boucle de simulation
+const valeurCapteur = r => {
+  const c = capteurs[r]; if (!c) return false;
+  if (c.type === 'detecteur') return performance.now() < (c.finDetection || 0);
+  if (c.type === 'bpNO' || c.type === 'bpNF') { const appuye = c.enfonce || performance.now() < (c.finAppui || 0); return c.type === 'bpNF' ? !appuye : appuye; }
+  if (c.type === 'analogique') return c.volts >= SEUIL_TOR;
+  return !!c.valeur;
+};
+let compteurAffichage = 0;
+function boucle() {
+  const maintenant = performance.now();
+  let dt = Math.min(250, maintenant - horloge) * (+$('#vitesse').value || 1);
+  horloge = maintenant;
+  const dtTotal = dt;
+  dateModule = new Date(dateModule.getTime() + dtTotal);
+  if (automate && enMarche) {
+    automate.date = dateModule;
+    for (const r of Object.keys(capteurs)) { automate.physique[r] = valeurCapteur(r); automate.analogique[r] = capteurs[r].type === 'analogique' ? capteurs[r].volts : (valeurCapteur(r) ? 10 : 0); }
+    for (const k of ['Z1', 'Z2', 'Z3', 'Z4']) automate.physique[k] = touchesAppuyees.has(k);
+    while (dt > 0) { const pas = Math.min(10, dt); automate.cycle(pas); dt -= pas; }
+    // volet : une seule toile pour toutes les sorties montée / descente
+    const monte = Object.entries(recepteurs).some(([r, c]) => c.type === 'voletH' && automate.lire(r));
+    const descend = Object.entries(recepteurs).some(([r, c]) => c.type === 'voletB' && automate.lire(r));
+    const pas = dtTotal / COURSE_VOLET * 100;
+    if (monte && !descend) positionVolet = Math.max(0, positionVolet - pas);
+    if (descend && !monte) positionVolet = Math.min(100, positionVolet + pas);
+  }
+  rafraichir();
+  majLadder();
+  if (++compteurAffichage % 4 === 0) { majFonctions(); ecran(); majHorloge(); }
+}
+
+function rafraichir() {
+  for (const r of Object.keys(capteurs)) {
+    const v = valeurCapteur(r);
+    for (const l of document.querySelectorAll(`[data-led="${r}"], [data-borne="${r}"]`)) l.classList.toggle('on', v);
+    const det = document.querySelector(`[data-det="${r}"]`); if (det) det.classList.toggle('on', v);
+  }
+  for (const [r, c] of Object.entries(recepteurs)) {
+    const v = !!(automate && enMarche && automate.lire(r));
+    for (const l of document.querySelectorAll(`[data-led="${r}"]`)) l.classList.toggle('on', v);
+    const vis = document.querySelector(`[data-vis="${r}"]`);
+    if (!vis) continue;
+    for (const x of vis.querySelectorAll('.lampe, .voyant, .moteur, .ventil, .sonnerie, .radiateur, .vanne, .fleche')) x.classList.toggle('on', v);
+    const toile = vis.querySelector('.volet b'); if (toile) toile.style.height = positionVolet + '%';
+    const pc = vis.querySelector('.volet i'); if (pc) pc.textContent = Math.round(100 - positionVolet) + '%';
+  }
+  for (const l of document.querySelectorAll('#relais [data-led]')) if (!recepteurs[l.dataset.led]) l.classList.remove('on');
+}
+
+function demarrer(marche) {
+  enMarche = marche;
+  const b = $('#run');
+  b.textContent = marche ? '■ STOP' : '▶ RUN';
+  b.className = 'btn ' + (marche ? 'stop' : 'run');
+  b.title = marche ? 'Arrêter le module (sorties à 0)' : 'Mettre le module en marche';
+  $('#etat-run').className = 'etat-run' + (marche ? '' : ' stop');
+  $('#etat-run .led').classList.toggle('on', marche);
+  $('#etat-run span:last-child').textContent = marche ? 'RUN' : 'STOP';
+  if (automate && marche) automate.reinitialiser();
+  ecran(); majLadder();
+}
+
+// ---- horloge du module (jour + heure réglables, avance avec la vitesse du temps)
+let saisieHeure = false;
+function majHorloge() {
+  if ($('#horloge').hidden || saisieHeure) return;
+  $('#h-jour').value = String(dateModule.getDay());
+  $('#h-heure').value = String(dateModule.getHours()).padStart(2, '0') + ':' + String(dateModule.getMinutes()).padStart(2, '0');
+}
+function reglerHorloge() {
+  const jour = +$('#h-jour').value, [h, m] = ($('#h-heure').value || '00:00').split(':').map(Number);
+  const d = new Date(dateModule);
+  d.setDate(d.getDate() + (jour - d.getDay()));
+  d.setHours(h || 0, m || 0, 0, 0);
+  dateModule = d;
+}
+$('#h-jour').addEventListener('change', reglerHorloge);
+$('#h-heure').addEventListener('focus', () => { saisieHeure = true; });
+$('#h-heure').addEventListener('blur', () => { saisieHeure = false; });
+$('#h-heure').addEventListener('change', reglerHorloge);
+
+// ---- touches du module (Z1 à Z4 utilisables dans le programme)
+const touchesAppuyees = new Set();
+for (const t of document.querySelectorAll('#touches button')) {
+  const k = t.dataset.k;
+  const fin = () => { t.classList.remove('appui'); touchesAppuyees.delete(k); };
+  t.addEventListener('pointerdown', e => { t.setPointerCapture(e.pointerId); t.classList.add('appui'); touchesAppuyees.add(k); });
+  t.addEventListener('pointerup', fin); t.addEventListener('pointercancel', fin);
+}
+
+// ---- ouverture de fichiers
+async function ouvrirFichier(f) {
+  if (!f) return;
+  try {
+    const octets = new Uint8Array(await f.arrayBuffer());
+    const prog = await LecteurZelio.lireProgramme(octets, f.name);
+    charger(prog);
+  } catch (e) {
+    console.error(e);
+    afficherMessages(/\.zm2$/i.test(f.name)
+      ? 'Le fichier n\'a pas pu être lu : ' + e.message + '.'
+      : 'Choisissez un fichier .zm2 enregistré par Zelio Soft 2.');
+  }
+}
+$('#ouvrir').addEventListener('click', () => $('#choix').click());
+$('#choix').addEventListener('change', e => { ouvrirFichier(e.target.files[0]); e.target.value = ''; });
+let profondeur = 0;
+window.addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { profondeur++; $('#depot').classList.add('actif'); } });
+window.addEventListener('dragleave', () => { if (--profondeur <= 0) { profondeur = 0; $('#depot').classList.remove('actif'); } });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); profondeur = 0; $('#depot').classList.remove('actif'); ouvrirFichier(e.dataTransfer.files[0]); });
+
+// ---- barre d'outils
+$('#run').addEventListener('click', () => demarrer(!enMarche));
+$('#reinit').addEventListener('click', () => { if (automate) automate.reinitialiser(); positionVolet = 0; });
+$('#vitesse').value = String(memoire.lire('vitesse', 1));
+$('#vitesse').addEventListener('change', e => memoire.ecrire('vitesse', +e.target.value));
+const listeEx = $('#liste-ex');
+EXEMPLES.forEach((ex, i) => {
+  const b = el('button', '', `${echap(ex.nom)}<small>${echap(ex.aide)}</small>`);
+  b.addEventListener('click', () => { $('#menu-ex').classList.remove('ouvert'); charger(programmeExemple(EXEMPLES[i])); });
+  listeEx.appendChild(b);
+});
+$('#btn-ex').addEventListener('click', e => { e.stopPropagation(); $('#menu-ex').classList.toggle('ouvert'); });
+document.addEventListener('click', e => { if (!e.target.closest('#menu-ex')) $('#menu-ex').classList.remove('ouvert'); });
+
+construireEntrees(); construireSorties(); construireModule(); construireLadder(); demarrer(true);
+setInterval(boucle, 25);
+</script>
+</body>
+</html>
