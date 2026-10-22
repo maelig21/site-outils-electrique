@@ -184,6 +184,28 @@
   .case.bob .lib { color: var(--primary); }
   .case.inconnu .lib { color: var(--err); }
 
+  /* ---- éditeur de programme */
+  .entete-prog { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .outils-prog { display: flex; flex-wrap: wrap; gap: 6px; }
+  .outils-prog .btn { padding: 6px 10px; font-size: 14px; }
+  .outils-prog .btn[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .ladder.edition .case { cursor: pointer; outline: 1px dashed var(--line); outline-offset: -3px; border-radius: 6px; }
+  .ladder.edition .case:hover { background: var(--info-bg); }
+  .ladder.edition .case.choisie { background: var(--warn-bg); outline: 2px solid var(--accent); }
+  .ladder .ajout-ligne { grid-column: 1 / -1; margin: 8px 0 2px 40px; justify-self: start; }
+  .pop-case { position: absolute; z-index: 30; width: 290px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 34px rgba(0,0,0,.22); padding: 12px 14px; font-size: 14px; }
+  .pop-case[hidden] { display: none; }
+  .pop-case h4 { margin: 0 0 8px; font: 600 16px "Barlow Semi Condensed", Barlow, sans-serif; display: flex; justify-content: space-between; align-items: center; }
+  .pop-case h4 button { border: 0; background: none; cursor: pointer; font-size: 16px; color: var(--text-2); }
+  .pop-case label { display: block; font-size: 12.5px; color: var(--text-2); font-weight: 600; margin: 8px 0 3px; }
+  .pop-case label.coche { display: flex; gap: 6px; align-items: center; color: var(--text); font-size: 13.5px; font-weight: 500; }
+  .pop-case select, .pop-case input[type=number] { width: 100%; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 5px 7px; }
+  .pop-case .ligne2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pop-case .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .pop-case .actions .btn { padding: 4px 8px; font-size: 13px; }
+  .fonc .reglage { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; }
+  .fonc .reglage select, .fonc .reglage input { border: 1px solid var(--line); background: var(--surface); border-radius: 7px; padding: 3px 5px; font-size: 13px; }
+  .fonc .reglage input[type=number] { width: 76px; }
   .fonctions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 8px; margin-top: 14px; }
   .fonc { border: 1px solid var(--line); border-left: 5px solid var(--off); border-radius: 10px; padding: 8px 10px; background: var(--surface-2); font-size: 14px; }
   .fonc.on { border-left-color: var(--ok); }
@@ -274,8 +296,8 @@
     <button id="mode-projet" aria-pressed="false" title="Box construite d'après la fiche de câblage de votre projet (ou un schéma SchemaPlic)">Box du projet</button>
     <button id="mode-2d" aria-pressed="false" title="Module Zelio seul, raccordements au choix">Module seul</button>
   </div>
-  <button class="btn principal" id="ouvrir" title="Ouvrir un programme Zelio Soft 2 (.zm2) en langage à contacts">📂 Ouvrir un programme</button>
-  <input type="file" id="choix" accept=".zm2" hidden>
+  <button class="btn principal" id="ouvrir" title="Ouvrir un programme Zelio Soft 2 (.zm2) en langage à contacts, ou un programme écrit dans la maquette (.zelio.json)">📂 Ouvrir un programme</button>
+  <input type="file" id="choix" accept=".zm2,.json" hidden>
   <div class="menu" id="menu-ex">
     <button class="btn" id="btn-ex" aria-haspopup="true">Exemples ▾</button>
     <div class="menu-liste" id="liste-ex"></div>
@@ -380,8 +402,15 @@
 
 <div class="page page-prog">
   <section class="programme" aria-labelledby="t-prog">
-    <h2 id="t-prog">Feuille de câblage en fonctionnement</h2>
-    <p class="aide">Le schéma à contacts tel qu'il est dans Zelio Soft 2. En vert : là où le courant passe. Un contact surligné en vert est passant.</p>
+    <div class="entete-prog">
+      <h2 id="t-prog">Feuille de câblage en fonctionnement</h2>
+      <div class="outils-prog">
+        <button class="btn" id="prog-modifier" aria-pressed="false" title="Modifier le programme directement ici (sans Zelio Soft)">✏️ Modifier le programme</button>
+        <button class="btn" id="prog-nouveau" title="Écrire un nouveau programme en langage à contacts">🗋 Nouveau programme</button>
+        <button class="btn" id="prog-enregistrer" title="Enregistrer le programme (.zelio.json) pour le rouvrir plus tard">💾 Enregistrer le programme</button>
+      </div>
+    </div>
+    <p class="aide" id="aide-prog">Le schéma à contacts tel qu'il est dans Zelio Soft 2. En vert : là où le courant passe. Un contact surligné en vert est passant.</p>
     <div class="defile"><div class="ladder" id="ladder"></div></div>
     <div class="fonctions" id="fonctions"></div>
   </section>
@@ -763,6 +792,12 @@ function construireLadder() {
     }
     zone.appendChild(el('div', 'rail', ''));
   });
+  zone.classList.toggle('edition', edition);
+  if (edition) {
+    const b = el('button', 'btn ajout-ligne', '+ Ajouter une ligne');
+    b.addEventListener('click', () => { programme.lignes.push(ligneVide()); appliquerEdition(); });
+    zone.appendChild(b);
+  }
   nomsLadder();
 }
 function nomsLadder() { for (const n of document.querySelectorAll('[data-nom]')) n.textContent = nomElement(n.dataset.nom); }
@@ -831,6 +866,7 @@ function construireFonctions() {
     ajouter(rep, 'Horloge', plages || 'aucune plage', false);
   }
   for (const f of ['M', 'N', 'Z', 'V', 'K', 'X', 'L', 'W']) for (const rep of automate.reperes(f)) ajouter(rep, LecteurZelio.FAMILLES[f], '', false);
+  if (edition) ajouterReglages();
 }
 function majFonctions() {
   if (!automate) return;
@@ -849,6 +885,205 @@ function majFonctions() {
       const x = automate.elements[rep];
       if (x) vivant.textContent = [x.x1, x.x2].filter(v => AutomateZelio.VOIES_ANALOGIQUES[v]).map(v => AutomateZelio.VOIES_ANALOGIQUES[v] + ' = ' + (automate.analogique[AutomateZelio.VOIES_ANALOGIQUES[v]] || 0).toFixed(1).replace('.', ',') + ' V').join(' · ');
     }
+  }
+}
+
+// ===================================================================== éditeur de programme (langage à contacts)
+// Le programme édité garde le format du lecteur .zm2 : lignes de 6 cases (5 contacts + 1 bobine) et éléments (T, C).
+// Case contact : { famille, repere, inverse, gauche, droite, bas, haut } ; liaison : { fil: true, … } ;
+// case vide portant une liaison verticale : { vide: true, gauche: false, … } ; bobine : { famille, repere, bobine, gauche }.
+let edition = false;
+let caseChoisie = null;                 // { r, c }
+const FAMILLES_CONTACT = { I: 'Entrée', Z: 'Touche du module', Q: 'Sortie', M: 'Relais auxiliaire', T: 'Temporisateur', C: 'Compteur' };
+const NOMBRE = { I: 16, Z: 4, Q: 10, M: 16, T: 16, C: 16 };
+const ACTIONS_BOBINE = {
+  Q: [['[', 'directe'], ['↑', 'impulsionnelle (télérupteur)'], ['S', 'enclenchement (S)'], ['R', 'déclenchement (R)']],
+  M: [['[', 'directe'], ['↑', 'impulsionnelle (télérupteur)'], ['S', 'enclenchement (S)'], ['R', 'déclenchement (R)']],
+  T: [['T', 'commande (TT)'], ['R', 'remise à zéro (RT)']],
+  C: [['C', 'comptage (CC)'], ['D', 'sens : décomptage (DC)'], ['R', 'remise à zéro (RC)']],
+};
+const ligneVide = () => Array.from({ length: 6 }, () => null);
+const numeros = f => [...LecteurZelio.CHIFFRES.slice(0, NOMBRE[f])];
+
+// cases à compléter après chaque modification : liaisons jusqu'à la bobine, liaisons verticales cohérentes, éléments par défaut
+function completerLignes(prog) {
+  const L = prog.lignes;
+  for (let r = 0; r < L.length; r++) {
+    const row = L[r];
+    for (let c = 0; c < 5; c++) {
+      const x = row[c];
+      if (x && x.bas) { if (r + 1 >= L.length) x.bas = false; else { L[r + 1][c] = L[r + 1][c] || { vide: true, gauche: false, droite: true }; L[r + 1][c].haut = true; } }
+      if (x && x.haut && !(r > 0 && L[r - 1][c] && L[r - 1][c].bas)) x.haut = false;
+      if (x && x.vide && !x.bas && !x.haut) row[c] = null;
+    }
+    const bob = row[5];
+    if (bob && bob.repere) {
+      let k = -1;
+      for (let c = 0; c < 5; c++) if (row[c] && !row[c].vide) k = c;
+      if (k >= 0) for (let c = k + 1; c < 5; c++) row[c] = Object.assign({ fil: true, gauche: true, droite: true }, row[c] ? { bas: row[c].bas, haut: row[c].haut } : {});
+    }
+    for (let c = 0; c < 5; c++) {
+      const x = row[c]; if (!x || x.vide) continue;
+      const suivante = c < 4 ? row[c + 1] : (bob && bob.repere ? bob : null);
+      x.gauche = true;
+      x.droite = !(x.haut && !suivante);              // fin de branche parallèle : rien à droite
+    }
+  }
+  prog.elements = prog.elements || {};
+  for (const l of L) for (const x of l) {
+    if (!x || !x.repere) continue;
+    if (x.famille === 'T' && !prog.elements[x.repere]) prog.elements[x.repere] = { type: 'A', t1: 3000, t2: 0, unite: 2, uniteNom: LecteurZelio.UNITES[1], valeurs: [300, 0] };
+    if (x.famille === 'C' && !prog.elements[x.repere]) prog.elements[x.repere] = { preselection: 5, decompte: false };
+  }
+}
+function memoriserProgramme() { try { localStorage.setItem('maquette-zelio.programme-edite', JSON.stringify({ nomFichier: programme.nomFichier, lignes: programme.lignes, elements: programme.elements })); } catch (e) { /* stockage indisponible */ } }
+// après une modification : on garde les appareils raccordés et on relance le module
+function appliquerEdition() {
+  completerLignes(programme);
+  sauverConfig();
+  const garde = caseChoisie;
+  charger(programme);
+  caseChoisie = garde;
+  memoriserProgramme();
+  if (caseChoisie) { const d = document.querySelector(`#ladder .case[data-r="${caseChoisie.r}"][data-c="${caseChoisie.c}"]`); if (d) d.classList.add('choisie'); }
+}
+function programmeVide() {
+  return { nomFichier: 'Nouveau programme', format: 'LAD', materiel: 'Programme écrit dans la maquette', avertissements: [], lignes: [ligneVide(), ligneVide(), ligneVide(), ligneVide()], elements: {} };
+}
+function basculerEdition(v) {
+  edition = v;
+  $('#prog-modifier').setAttribute('aria-pressed', v);
+  $('#aide-prog').innerHTML = v
+    ? '<b>Mode modification.</b> Cliquez une case pour y mettre un contact, une liaison ou une bobine (colonne de droite). Les liaisons jusqu\'à la bobine sont ajoutées toutes seules. Pour une branche en parallèle (OU), cochez « relier à la ligne du dessous ».'
+    : 'Le schéma à contacts tel qu\'il est dans Zelio Soft 2. En vert : là où le courant passe. Un contact surligné en vert est passant.';
+  fermerPop();
+  if (v && !programme) { charger(programmeVide()); }
+  if (programme) { construireLadder(); construireFonctions(); }
+}
+$('#prog-modifier').addEventListener('click', () => basculerEdition(!edition));
+$('#prog-nouveau').addEventListener('click', () => {
+  if (programme && programme.lignes.some(l => l.some(Boolean)) && !confirm('Commencer un nouveau programme ? Le programme affiché sera remplacé (enregistrez-le d\'abord si besoin).')) return;
+  charger(programmeVide()); memoriserProgramme(); basculerEdition(true);
+});
+$('#prog-enregistrer').addEventListener('click', () => {
+  if (!programme) return;
+  sauverConfig();
+  const es = {};
+  for (const [r, c] of Object.entries(capteurs)) es[r] = [c.type, c.nom, c.volts];
+  for (const [r, c] of Object.entries(recepteurs)) es[r] = [c.type, c.nom];
+  const contenu = { format: 'programme-zelio', version: 1, nomFichier: programme.nomFichier.replace(/^Exemple : /, ''), lignes: programme.lignes, elements: programme.elements, es };
+  const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(contenu)], { type: 'application/json' }));
+  a.download = contenu.nomFichier.replace(/\.zm2$/i, '').replace(/[\\/:*?"<>|]+/g, '-') + '.zelio.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+
+// ---- fenêtre d'édition d'une case
+const pop = el('div', 'pop-case'); pop.hidden = true; document.body.appendChild(pop);
+function fermerPop() { pop.hidden = true; caseChoisie = null; for (const d of document.querySelectorAll('#ladder .case.choisie')) d.classList.remove('choisie'); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) fermerPop(); });
+document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('#ladder .case')) fermerPop(); });
+$('#ladder').addEventListener('click', e => {
+  if (!edition) return;
+  const d = e.target.closest('.case'); if (!d) return;
+  ouvrirPop(+d.dataset.r, +d.dataset.c, d);
+});
+function ouvrirPop(r, c, d) {
+  fermerPop();
+  caseChoisie = { r, c }; d.classList.add('choisie');
+  const x = programme.lignes[r][c];
+  const opt = (liste, v) => liste.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
+  let html = `<h4>Ligne ${r + 1} · ${c === 5 ? 'bobine' : 'colonne ' + (c + 1)}<button class="fermer" aria-label="Fermer">✕</button></h4>`;
+  if (c < 5) {
+    const genre = !x || x.vide ? 'vide' : x.fil ? 'fil' : 'contact';
+    const fam = x && x.famille ? x.famille : 'I';
+    html += `<label>Contenu</label><select data-k="genre">${opt([['vide', 'Vide'], ['fil', 'Liaison (fil)'], ['contact', 'Contact']], genre)}</select>`;
+    if (genre === 'contact') {
+      html += `<div class="ligne2"><div><label>Élément</label><select data-k="famille">${opt(Object.entries(FAMILLES_CONTACT), fam)}</select></div>
+        <div><label>Numéro</label><select data-k="num">${opt(numeros(fam).map(n => [n, fam + n]), x.repere ? x.repere.slice(1) : '1')}</select></div></div>
+        <label class="coche"><input type="checkbox" data-k="inverse"${x.inverse ? ' checked' : ''}> Contact à ouverture (inversé)</label>`;
+    }
+    html += `<label class="coche"><input type="checkbox" data-k="bas"${x && x.bas ? ' checked' : ''}${r === programme.lignes.length - 1 ? ' disabled' : ''}> Relier à la ligne du dessous (branche en parallèle)</label>`;
+  } else {
+    const fam = x && x.famille ? x.famille : 'Q';
+    html += `<label>Contenu</label><select data-k="genre">${opt([['vide', 'Vide'], ['bobine', 'Bobine']], x && x.repere ? 'bobine' : 'vide')}</select>`;
+    if (x && x.repere) {
+      html += `<div class="ligne2"><div><label>Élément</label><select data-k="famille">${opt([['Q', 'Sortie'], ['M', 'Relais auxiliaire'], ['T', 'Temporisateur'], ['C', 'Compteur']], fam)}</select></div>
+        <div><label>Numéro</label><select data-k="num">${opt(numeros(fam).map(n => [n, fam + n]), x.repere.slice(1))}</select></div></div>
+        <label>Action</label><select data-k="action">${opt(ACTIONS_BOBINE[fam], x.bobine)}</select>`;
+    }
+  }
+  html += `<div class="actions"><button class="btn" data-a="inserer">Insérer une ligne au-dessus</button><button class="btn" data-a="supprimer">Supprimer la ligne</button></div>`;
+  pop.innerHTML = html;
+  const rect = d.getBoundingClientRect();
+  pop.hidden = false;
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  let left = rect.left + window.scrollX, top = rect.bottom + window.scrollY + 6;
+  if (left + w > window.scrollX + document.documentElement.clientWidth - 8) left = window.scrollX + document.documentElement.clientWidth - w - 8;
+  if (rect.bottom + h + 6 > window.innerHeight) top = rect.top + window.scrollY - h - 6;
+  pop.style.left = Math.max(8, left) + 'px'; pop.style.top = top + 'px';
+  pop.querySelector('.fermer').addEventListener('click', fermerPop);
+  const val = k => { const i = pop.querySelector(`[data-k="${k}"]`); return i ? (i.type === 'checkbox' ? i.checked : i.value) : undefined; };
+  for (const i of pop.querySelectorAll('[data-k]')) i.addEventListener('change', () => {
+    const L = programme.lignes, ancien = L[r][c];
+    const liens = { bas: !!val('bas'), haut: !!(ancien && ancien.haut) };
+    if (c < 5) {
+      const genre = val('genre');
+      if (genre === 'vide') L[r][c] = liens.bas || liens.haut ? Object.assign({ vide: true, gauche: false, droite: true }, liens) : null;
+      else if (genre === 'fil') L[r][c] = Object.assign({ fil: true, gauche: true, droite: true }, liens);
+      else {
+        const f = val('famille') || 'I';
+        let n = val('num') || '1'; if (!numeros(f).includes(n)) n = '1';
+        L[r][c] = Object.assign({ famille: f, repere: f + n, inverse: !!val('inverse'), gauche: true, droite: true }, liens);
+      }
+      if (!liens.bas && ancien && ancien.bas && L[r + 1] && L[r + 1][c]) L[r + 1][c].haut = false;
+    } else {
+      if (val('genre') === 'vide') L[r][c] = null;
+      else {
+        const f = val('famille') || 'Q';
+        let n = val('num') || '1'; if (!numeros(f).includes(n)) n = '1';
+        const actions = ACTIONS_BOBINE[f].map(a => a[0]);
+        const action = actions.includes(val('action')) ? val('action') : actions[0];
+        L[r][c] = { famille: f, repere: f + n, bobine: action, gauche: true };
+      }
+    }
+    appliquerEdition();
+    const d2 = document.querySelector(`#ladder .case[data-r="${r}"][data-c="${c}"]`);
+    if (d2) ouvrirPop(r, c, d2);
+  });
+  for (const b of pop.querySelectorAll('[data-a]')) b.addEventListener('click', () => {
+    const L = programme.lignes;
+    if (b.dataset.a === 'inserer') {
+      L.splice(r, 0, ligneVide());
+      if (r > 0) for (let k = 0; k < 5; k++) if (L[r - 1][k] && L[r - 1][k].bas) L[r - 1][k].bas = false;    // une liaison verticale ne traverse pas la ligne insérée
+    } else {
+      if (L.length <= 1) L[0] = ligneVide(); else L.splice(r, 1);
+      if (r > 0) for (let k = 0; k < 5; k++) if (L[r - 1][k] && L[r - 1][k].bas && !(L[r] && L[r][k])) L[r - 1][k].bas = false;
+    }
+    fermerPop(); appliquerEdition();
+  });
+}
+// réglage des temporisateurs et des compteurs (mode modification)
+function ajouterReglages() {
+  for (const d of document.querySelectorAll('[data-fonc]')) {
+    const rep = d.dataset.fonc, p = programme.elements[rep];
+    if (!p || !/^[TC]/.test(rep)) continue;
+    const z = el('div', 'reglage');
+    if (rep[0] === 'T') {
+      const deux = t => ['AC', 'L', 'l'].includes(t);
+      z.innerHTML = `<select aria-label="Type de ${rep}">${Object.entries(NOMS_TEMPO).map(([k, v]) => `<option value="${k}"${k === p.type ? ' selected' : ''}>${k} : ${v}</option>`).join('')}</select>
+        <label>t = <input type="number" min="0.1" step="0.1" value="${p.t1 / 1000}" aria-label="Durée de ${rep}"> s</label>
+        ${deux(p.type) ? `<label>t2 = <input type="number" min="0.1" step="0.1" value="${(p.t2 || 1000) / 1000}" aria-label="Seconde durée de ${rep}"> s</label>` : ''}`;
+      const [sel, t1, t2] = [z.querySelector('select'), ...z.querySelectorAll('input')];
+      const maj = () => { p.type = sel.value; p.t1 = Math.max(100, Math.round(+t1.value * 1000) || 1000); p.t2 = t2 ? Math.max(100, Math.round(+t2.value * 1000) || 1000) : (deux(p.type) ? p.t2 || 1000 : 0); p.unite = 2; p.uniteNom = LecteurZelio.UNITES[1]; appliquerEdition(); };
+      sel.addEventListener('change', maj); t1.addEventListener('change', maj); if (t2) t2.addEventListener('change', maj);
+    } else {
+      z.innerHTML = `<label>présélection <input type="number" min="0" max="32767" step="1" value="${p.preselection}" aria-label="Présélection de ${rep}"></label>
+        <label><input type="checkbox"${p.decompte ? ' checked' : ''} aria-label="Décomptage"> décomptage</label>`;
+      const [n, dec] = z.querySelectorAll('input');
+      const maj = () => { p.preselection = Math.max(0, Math.min(32767, Math.round(+n.value) || 0)); p.decompte = dec.checked; appliquerEdition(); };
+      n.addEventListener('change', maj); dec.addEventListener('change', maj);
+    }
+    d.appendChild(z);
   }
 }
 
@@ -1164,14 +1399,22 @@ for (const t of document.querySelectorAll('#touches button')) {
 async function ouvrirFichier(f) {
   if (!f) return;
   try {
+    if (/\.json$/i.test(f.name)) {                          // programme écrit dans la maquette (.zelio.json)
+      const j = JSON.parse(await f.text());
+      if (!j || j.format !== 'programme-zelio' || !Array.isArray(j.lignes)) throw new Error('ce n\'est pas un programme enregistré par la maquette Zelio');
+      const prog = Object.assign(programmeVide(), { nomFichier: j.nomFichier || f.name.replace(/\.zelio\.json$/i, ''), lignes: j.lignes.map(l => Array.from({ length: 6 }, (_, c) => l[c] || null)), elements: j.elements || {}, es: j.es || {} });
+      completerLignes(prog);
+      charger(prog); memoriserProgramme();
+      return;
+    }
     const octets = new Uint8Array(await f.arrayBuffer());
     const prog = await LecteurZelio.lireProgramme(octets, f.name);
     charger(prog);
   } catch (e) {
     console.error(e);
-    afficherMessages(/\.zm2$/i.test(f.name)
+    afficherMessages(/\.(zm2|json)$/i.test(f.name)
       ? 'Le fichier n\'a pas pu être lu : ' + e.message + '.'
-      : 'Choisissez un fichier .zm2 enregistré par Zelio Soft 2.');
+      : 'Choisissez un fichier .zm2 enregistré par Zelio Soft 2, ou un programme .zelio.json.');
   }
 }
 $('#ouvrir').addEventListener('click', () => $('#choix').click());
@@ -1206,6 +1449,8 @@ $('#btn-ex').addEventListener('click', e => { e.stopPropagation(); $('#menu-ex')
 document.addEventListener('click', e => { if (!e.target.closest('#menu-ex')) $('#menu-ex').classList.remove('ouvert'); });
 
 construireEntrees(); construireSorties(); construireModule(); construireLadder(); demarrer(true);
+// reprise du dernier programme écrit dans la maquette
+try { const p = JSON.parse(localStorage.getItem('maquette-zelio.programme-edite') || 'null'); if (p && Array.isArray(p.lignes)) { const prog = Object.assign(programmeVide(), p); completerLignes(prog); charger(prog); } } catch (e) { /* stockage indisponible */ }
 changerMode(mode);
 reprendreTransfert();
 setInterval(boucle, 25);

@@ -336,6 +336,7 @@ const svg = $('#dessin');
 let vue = { x: -10, y: -10, w: FOLIO.w + 20, h: FOLIO.h + 20 };
 function appliquerVue() { svg.setAttribute('viewBox', `${vue.x} ${vue.y} ${vue.w} ${vue.h}`); }
 function ajuster() {
+  if (!$('#zone').getBoundingClientRect().width) return;
   const r = $('#zone').getBoundingClientRect();
   const k = Math.max((FOLIO.w + 20) / r.width, (FOLIO.h + 20) / r.height);
   vue = { w: r.width * k, h: r.height * k }; vue.x = FOLIO.w / 2 - vue.w / 2; vue.y = FOLIO.h / 2 - vue.h / 2;
