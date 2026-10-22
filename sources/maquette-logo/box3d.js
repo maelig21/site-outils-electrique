@@ -210,34 +210,56 @@
     boite(2.64, 0.04, 0.04, acier, 0, 2.33, 0.4);
     plaque(modele === 'zelio' ? 'BOX AUTOMATISME — ZELIO' : 'BOX AUTOMATISME — LOGO!', 0.7, 0.07, 0, 2.27, 0.002, scene, '#ffffff', '#23704A');
 
+    // ---------------------------------------------------------------- pièces modélisées dans Blender (sources/maquette-logo/blender/atelier.glb)
+    // coffret et appareillage, pupitre, détecteurs, luminaires, moteur et portail : mêmes cotes que les versions en boîtes,
+    // qui servent de repli si le modèle est absent. Les matériaux que la page anime (voyants, feu, LED, diffuseurs, dôme) restent à elle.
+    const mFeu = new T.MeshStandardMaterial({ color: 0xf5a623, emissive: 0xff8c00, emissiveIntensity: 0, transparent: true, opacity: 0.9, roughness: 0.3 });
+    const mDomeH1 = new T.MeshStandardMaterial({ color: 0x2eb85c, roughness: 0.3, emissive: 0x2eb85c, emissiveIntensity: 0.05, transparent: true, opacity: 0.85 });
+    const mDomeH2 = new T.MeshStandardMaterial({ color: 0xe5372b, roughness: 0.3, emissive: 0xe5372b, emissiveIntensity: 0.05, transparent: true, opacity: 0.85 });
+    const ledDet = new T.MeshStandardMaterial({ color: 0x661111, emissive: 0xff2a1a, emissiveIntensity: 0 });
+    const mDomeCrep = new T.MeshStandardMaterial({ color: 0xcfe6f5, transparent: true, opacity: 0.7, roughness: 0.1 });
+    const mDiff = new T.MeshStandardMaterial({ color: 0xf6f6f0, emissive: 0xfff4d6, emissiveIntensity: 0, roughness: 0.4 });
+    const matsPage = { feu_orange: mFeu, dome_H1: mDomeH1, dome_H2: mDomeH2, led_detecteur: ledDet, dome_crep: mDomeCrep, diffuseur: mDiff };
+    const atelier = global.LecteurGLB && global.ATELIER_GLB ? global.LecteurGLB.lire(global.ATELIER_GLB, T, { surMatiere: nom => matsPage[nom] }) : null;
+    const pieces = {};                                                          // nœuds du modèle par nom (ils restent trouvables une fois déplacés dans la scène)
+    if (atelier) atelier.traverse(o => { if (o.name && !(o.name in pieces)) pieces[o.name] = o; });
+    const piece = nom => pieces[nom];
+
     // ---------------------------------------------------------------- coffret industriel
     const tole = mat(0xc9cccc, { roughness: 0.55, metalness: 0.15 });
     const coffret = groupe(-0.82, 1.38, 0.0);
     const CW = 0.62, CH = 0.84, CD = 0.24;
-    boite(CW, CH, 0.01, tole, 0, 0, 0.005, coffret);
-    boite(0.01, CH, CD, tole, -CW / 2, 0, CD / 2, coffret); boite(0.01, CH, CD, tole, CW / 2, 0, CD / 2, coffret);
-    boite(CW, 0.01, CD, tole, 0, CH / 2, CD / 2, coffret); boite(CW, 0.01, CD, tole, 0, -CH / 2, CD / 2, coffret);
-    boite(CW - 0.05, CH - 0.05, 0.004, mat(0xd8a24a, { metalness: 0.3, roughness: 0.5 }), 0, 0, 0.012, coffret);   // plaque de montage
-    // porte ouverte (charnière à gauche)
-    const charniere = groupe(-CW / 2, 0, CD, coffret);
-    const porte = boite(CW, CH, 0.015, tole, CW / 2, 0, 0, charniere);
-    boite(0.02, 0.1, 0.02, 0x2a3034, CW - 0.04, 0, 0.015, charniere);
-    charniere.rotation.y = -1.95;
-    // goulottes
-    const goul = mat(0x9aa1a5, { roughness: 0.7 });
-    for (const y of [0.34, 0.125, -0.095, -0.30]) boite(CW - 0.08, 0.045, 0.06, goul, 0, y, 0.044, coffret);
-    for (const x of [-CW / 2 + 0.045, CW / 2 - 0.045]) boite(0.045, CH - 0.12, 0.06, goul, x, 0.02, 0.044, coffret);
-    // rails DIN
     const rails = [0.232, 0.015, -0.198];
-    for (const y of rails) boite(CW - 0.16, 0.035, 0.008, mat(0xc0c5c8, { metalness: 0.7, roughness: 0.35 }), 0, y, 0.018, coffret);
+    if (atelier) {
+      coffret.add(piece('coffret_coque'));       // coque, plaque de montage, porte ouverte, goulottes, rails DIN et bornier X1
+    } else {
+      boite(CW, CH, 0.01, tole, 0, 0, 0.005, coffret);
+      boite(0.01, CH, CD, tole, -CW / 2, 0, CD / 2, coffret); boite(0.01, CH, CD, tole, CW / 2, 0, CD / 2, coffret);
+      boite(CW, 0.01, CD, tole, 0, CH / 2, CD / 2, coffret); boite(CW, 0.01, CD, tole, 0, -CH / 2, CD / 2, coffret);
+      boite(CW - 0.05, CH - 0.05, 0.004, mat(0xd8a24a, { metalness: 0.3, roughness: 0.5 }), 0, 0, 0.012, coffret);   // plaque de montage
+      // porte ouverte (charnière à gauche)
+      const charniere = groupe(-CW / 2, 0, CD, coffret);
+      boite(CW, CH, 0.015, tole, CW / 2, 0, 0, charniere);
+      boite(0.02, 0.1, 0.02, 0x2a3034, CW - 0.04, 0, 0.015, charniere);
+      charniere.rotation.y = -1.95;
+      // goulottes
+      const goul = mat(0x9aa1a5, { roughness: 0.7 });
+      for (const y of [0.34, 0.125, -0.095, -0.30]) boite(CW - 0.08, 0.045, 0.06, goul, 0, y, 0.044, coffret);
+      for (const x of [-CW / 2 + 0.045, CW / 2 - 0.045]) boite(0.045, CH - 0.12, 0.06, goul, x, 0.02, 0.044, coffret);
+      // rails DIN
+      for (const y of rails) boite(CW - 0.16, 0.035, 0.008, mat(0xc0c5c8, { metalness: 0.7, roughness: 0.35 }), 0, y, 0.018, coffret);
+    }
 
     const modulaire = mat(0xeeeeea, { roughness: 0.5 });
     function appareilModulaire(x, y, w, h, nom, parent = coffret) {
       const g = groupe(x, y, 0.022, parent);
-      boite(w, h, 0.05, modulaire, 0, 0, 0.025, g);
-      boite(w * 0.9, h * 0.35, 0.018, modulaire, 0, 0, 0.059, g);
-      for (const yy of [h / 2 - 0.008, -h / 2 + 0.008]) for (let k = 0; k < Math.max(1, Math.round(w / 0.018)); k++)
-        cylindre(0.0035, 0.004, 0x9a9a9a, -w / 2 + 0.009 + k * 0.018, yy, 0.052, g, 'z', 8);
+      if (atelier && piece('app_' + nom)) g.add(piece('app_' + nom));          // boîtier, bornes, leviers et boutons modélisés dans Blender
+      else {
+        boite(w, h, 0.05, modulaire, 0, 0, 0.025, g);
+        boite(w * 0.9, h * 0.35, 0.018, modulaire, 0, 0, 0.059, g);
+        for (const yy of [h / 2 - 0.008, -h / 2 + 0.008]) for (let k = 0; k < Math.max(1, Math.round(w / 0.018)); k++)
+          cylindre(0.0035, 0.004, 0x9a9a9a, -w / 2 + 0.009 + k * 0.018, yy, 0.052, g, 'z', 8);
+      }
       if (nom) etiquette(nom, 0, h / 2 + 0.018, 0.07, g, 0.022);
       return g;
     }
@@ -254,21 +276,27 @@
     // rail 1 : disjoncteurs, LOGO!, DM8
     const r1 = rails[0];
     const Q0 = appareilModulaire(-0.19, r1, 0.036, 0.085, 'Q0');
-    const levierQ0 = boite(0.012, 0.022, 0.012, 0x2a3034, 0, 0.012, 0.074, Q0);
+    if (!atelier) boite(0.012, 0.022, 0.012, 0x2a3034, 0, 0.012, 0.074, Q0);                     // manette
     filsVersGoulotte(Q0, 0.036, 0.085, 0.34, 0.125, ['marron', 'bleu']);
     function disjMoteur(x, nom) {
       const g = appareilModulaire(x, r1, 0.045, 0.09, nom);
-      const bouton = groupe(0, 0.008, 0.07, g);
-      cylindre(0.014, 0.012, 0x222222, 0, 0, 0, bouton, 'z');
-      boite(0.02, 0.005, 0.006, 0x222222, 0, 0, 0.008, bouton);
-      const drapeau = boite(0.01, 0.006, 0.004, 0xd32f2f, 0, -0.03, 0.06, g); drapeau.visible = false;
+      let bouton, drapeau;
+      if (atelier) {
+        bouton = piece('bouton_' + nom); drapeau = piece('drapeau_' + nom);
+      } else {
+        bouton = groupe(0, 0.008, 0.07, g);
+        cylindre(0.014, 0.012, 0x222222, 0, 0, 0, bouton, 'z');
+        boite(0.02, 0.005, 0.006, 0x222222, 0, 0, 0.008, bouton);
+        drapeau = boite(0.01, 0.006, 0.004, 0xd32f2f, 0, -0.03, 0.06, g);
+      }
+      drapeau.visible = false;
       filsVersGoulotte(g, 0.045, 0.09, 0.34, 0.125, ['marron', 'noir', 'gris']);
       return { g, bouton, drapeau };
     }
     const Q1M = disjMoteur(-0.135, 'Q1M'), Q2M = disjMoteur(-0.078, 'Q2M');
     cliquable(Q1M.g, 'Q1M'); cliquable(Q2M.g, 'Q2M');
     const F1 = appareilModulaire(-0.038, r1, 0.018, 0.085, 'F1');
-    boite(0.008, 0.018, 0.012, 0x2a3034, 0, 0.012, 0.074, F1);
+    if (!atelier) boite(0.008, 0.018, 0.012, 0x2a3034, 0, 0.012, 0.074, F1);
     filsVersGoulotte(F1, 0.018, 0.085, 0.34, 0.125, ['rouge']);
     const canvasEcran = document.createElement('canvas'); canvasEcran.width = 256; canvasEcran.height = 160;
     const texEcran = new T.CanvasTexture(canvasEcran); texEcran.encoding = T.sRGBEncoding;
@@ -316,21 +344,34 @@
     const r2 = rails[1];
     function contacteur(x, nom) {
       const g = groupe(x, r2, 0.022, coffret);
-      boite(0.045, 0.08, 0.075, mat(0x5b6266), 0, 0, 0.0375, g);
-      boite(0.04, 0.05, 0.012, mat(0x4a5054), 0, 0, 0.081, g);
-      const temoin = boite(0.012, 0.012, 0.006, mat(0xf2f2ee), 0, 0.006, 0.089, g);
-      boite(0.016, 0.03, 0.002, mat(0x222222), 0, 0, 0.0875, g);
+      let temoin;
+      if (atelier) {
+        const c = piece('contacteur').clone(true); g.add(c);                      // un modèle, cloné pour chaque contacteur
+        temoin = c.getObjectByName('temoin');
+      } else {
+        boite(0.045, 0.08, 0.075, mat(0x5b6266), 0, 0, 0.0375, g);
+        boite(0.04, 0.05, 0.012, mat(0x4a5054), 0, 0, 0.081, g);
+        temoin = boite(0.012, 0.012, 0.006, mat(0xf2f2ee), 0, 0.006, 0.089, g);
+        boite(0.016, 0.03, 0.002, mat(0x222222), 0, 0, 0.0875, g);
+        for (const yy of [0.034, -0.034]) for (let k = 0; k < 3; k++) cylindre(0.004, 0.004, 0x9a9a9a, -0.014 + k * 0.014, yy, 0.077, g, 'z', 8);
+      }
       etiquette(nom, 0, 0.058, 0.09, g, 0.022);
-      for (const yy of [0.034, -0.034]) for (let k = 0; k < 3; k++) cylindre(0.004, 0.004, 0x9a9a9a, -0.014 + k * 0.014, yy, 0.077, g, 'z', 8);
       filsVersGoulotte(g, 0.045, 0.08, 0.125, -0.095, ['noir', 'noir', 'noir']);
       return { g, temoin };
     }
     const KM1 = contacteur(-0.17, 'KM1'), KM2 = contacteur(-0.112, 'KM2');
     boite(0.012, 0.012, 0.03, 0x4a5054, -0.141, r2, 0.04, coffret);           // verrouillage mécanique
     const F2 = groupe(-0.055, r2 - 0.012, 0.022, coffret);
-    boite(0.045, 0.055, 0.06, mat(0x5b6266), 0, 0, 0.03, F2);
-    const boutonF2 = cylindre(0.006, 0.01, 0x1f5fbf, 0.01, 0.01, 0.065, F2, 'z');
-    const drapeauF2 = boite(0.012, 0.008, 0.004, 0xd32f2f, -0.01, -0.012, 0.062, F2); drapeauF2.visible = false;
+    let boutonF2, drapeauF2;
+    if (atelier) {
+      F2.add(piece('relais_f2'));
+      boutonF2 = piece('bouton_F2'); drapeauF2 = piece('drapeau_F2');
+    } else {
+      boite(0.045, 0.055, 0.06, mat(0x5b6266), 0, 0, 0.03, F2);
+      boutonF2 = cylindre(0.006, 0.01, 0x1f5fbf, 0.01, 0.01, 0.065, F2, 'z');
+      drapeauF2 = boite(0.012, 0.008, 0.004, 0xd32f2f, -0.01, -0.012, 0.062, F2);
+    }
+    drapeauF2.visible = false;
     etiquette('F2', 0, 0.045, 0.07, F2, 0.022);
     cliquable(F2, 'I5');
     const KM3 = contacteur(0.02, 'KM3'), KM4 = contacteur(0.078, 'KM4');
@@ -340,7 +381,7 @@
     const r3 = rails[2];
     for (let k = 0; k < 30; k++) {
       const c = k === 0 || k === 15 ? 0x3fa34d : (k === 1 || k === 16 ? 0x1f5fbf : 0x8a8f93);
-      boite(0.0075, 0.05, 0.045, mat(c), -0.12 + k * 0.0082, r3, 0.044, coffret);
+      if (!atelier) boite(0.0075, 0.05, 0.045, mat(c), -0.12 + k * 0.0082, r3, 0.044, coffret);   // (avec le modèle Blender, les bornes sont dans la coque du coffret)
       chemin([[-0.12 + k * 0.0082, r3 + 0.02, 0.06], [-0.12 + k * 0.0082, -0.095 - 0.01, 0.06]], 0.0015, [fils.gris, fils.bleu, fils.noir, fils.marron][k % 4], 0.01, coffret);
     }
     etiquette('X1', -0.135, r3 + 0.04, 0.08, coffret, 0.022);
@@ -348,22 +389,37 @@
 
     // ---------------------------------------------------------------- pupitre de commande
     const pupitre = groupe(-0.12, 1.22, 0.0);
-    boite(0.32, 0.25, 0.1, mat(0xc9cccc, { roughness: 0.5 }), 0, 0, 0.05, pupitre);
+    if (atelier) pupitre.add(piece('pupitre_coque'));
+    else boite(0.32, 0.25, 0.1, mat(0xc9cccc, { roughness: 0.5 }), 0, 0, 0.05, pupitre);
     const facePup = 0.101;
     function bouton(x, y, couleur, texte, cmd) {
       const g = groupe(x, y, facePup, pupitre);
-      cylindre(0.024, 0.008, mat(0xb0b5b7, { metalness: 0.6, roughness: 0.3 }), 0, 0, 0.004, g, 'z');
-      const tete = cylindre(0.017, 0.016, mat(couleur, { roughness: 0.35 }), 0, 0, 0.014, g, 'z');
+      let tete;
+      if (atelier) {
+        const rouge = couleur === 0xc62828;
+        const b = piece(rouge ? 'bouton_rouge' : 'bouton_vert').clone(true); g.add(b);       // bague + poussoir mobile
+        tete = b.getObjectByName(rouge ? 'tete_rouge' : 'tete_vert');
+      } else {
+        cylindre(0.024, 0.008, mat(0xb0b5b7, { metalness: 0.6, roughness: 0.3 }), 0, 0, 0.004, g, 'z');
+        tete = cylindre(0.017, 0.016, mat(couleur, { roughness: 0.35 }), 0, 0, 0.014, g, 'z');
+      }
       plaque(texte, 0.056, 0.024, 0, -0.04, 0.001, g);
       cliquable(g, cmd);
       return tete;
     }
     function voyant(x, y, couleur, texte) {
       const g = groupe(x, y, facePup, pupitre);
-      cylindre(0.022, 0.008, mat(0xb0b5b7, { metalness: 0.6, roughness: 0.3 }), 0, 0, 0.004, g, 'z');
-      const m = new T.MeshStandardMaterial({ color: couleur, roughness: 0.3, emissive: couleur, emissiveIntensity: 0.05, transparent: true, opacity: 0.85 });
-      const dome = new T.Mesh(new T.SphereGeometry(0.016, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), m);
-      dome.rotation.x = Math.PI / 2; dome.position.z = 0.008; g.add(dome);
+      let m;
+      if (atelier) {
+        const vert = couleur === 0x2eb85c;
+        g.add(piece(vert ? 'voyant_H1' : 'voyant_H2').clone(true));
+        m = vert ? mDomeH1 : mDomeH2;                                                        // matériau animé (allumé / éteint)
+      } else {
+        cylindre(0.022, 0.008, mat(0xb0b5b7, { metalness: 0.6, roughness: 0.3 }), 0, 0, 0.004, g, 'z');
+        m = new T.MeshStandardMaterial({ color: couleur, roughness: 0.3, emissive: couleur, emissiveIntensity: 0.05, transparent: true, opacity: 0.85 });
+        const dome = new T.Mesh(new T.SphereGeometry(0.016, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), m);
+        dome.rotation.x = Math.PI / 2; dome.position.z = 0.008; g.add(dome);
+      }
       plaque(texte, 0.056, 0.024, 0, -0.04, 0.001, g);
       return m;
     }
@@ -374,36 +430,53 @@
     const teteS3 = bouton(0.1, -0.05, 0xc62828, 'S3 ARRÊT\nI3', 'I3');
     // arrêt d'urgence coup de poing
     const au = groupe(0.1, 0.06, facePup, pupitre);
-    cylindre(0.034, 0.003, mat(0xf2c200), 0, 0, 0.002, au, 'z');
-    const champignon = groupe(0, 0, 0, au);
-    cylindre(0.009, 0.022, mat(0x8a1c1c), 0, 0, 0.012, champignon, 'z');
-    const tetAU = new T.Mesh(new T.SphereGeometry(0.024, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2.4), mat(0xd32f2f, { roughness: 0.3 }));
-    tetAU.rotation.x = Math.PI / 2; tetAU.position.z = 0.018; tetAU.scale.set(1, 0.6, 1); champignon.add(tetAU);
+    let champignon;
+    if (atelier) {
+      au.add(piece('arret_urgence'));                                                        // collerette jaune + coup de poing mobile
+      champignon = piece('champignon');
+    } else {
+      cylindre(0.034, 0.003, mat(0xf2c200), 0, 0, 0.002, au, 'z');
+      champignon = groupe(0, 0, 0, au);
+      cylindre(0.009, 0.022, mat(0x8a1c1c), 0, 0, 0.012, champignon, 'z');
+      const tetAU = new T.Mesh(new T.SphereGeometry(0.024, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2.4), mat(0xd32f2f, { roughness: 0.3 }));
+      tetAU.rotation.x = Math.PI / 2; tetAU.position.z = 0.018; tetAU.scale.set(1, 0.6, 1); champignon.add(tetAU);
+    }
     plaque('S0 AU\nI4', 0.056, 0.024, 0, -0.045, 0.001, au);
     cliquable(au, 'I4');
     etiquette('Pupitre', 0, 0.16, 0.11, pupitre, 0.04);
 
     // ---------------------------------------------------------------- détecteur, crépusculaire, BP éclairage
     const det = groupe(0.3, 2.31, 0.4);
-    cylindre(0.045, 0.02, mat(0xf4f4f2), 0, -0.03, 0, det);
-    const domeDet = new T.Mesh(new T.SphereGeometry(0.035, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xf7f7f5, { roughness: 0.25 }));
-    domeDet.position.y = -0.04; det.add(domeDet);
-    const ledDet = new T.MeshStandardMaterial({ color: 0x661111, emissive: 0xff2a1a, emissiveIntensity: 0 });
-    const led = new T.Mesh(new T.SphereGeometry(0.005, 8, 6), ledDet); led.position.set(0, -0.06, 0.028); det.add(led);
+    if (atelier) det.add(piece('detecteur'));                                                // plateau, dôme et LED (matériau animé par la page)
+    else {
+      cylindre(0.045, 0.02, mat(0xf4f4f2), 0, -0.03, 0, det);
+      const domeDet = new T.Mesh(new T.SphereGeometry(0.035, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xf7f7f5, { roughness: 0.25 }));
+      domeDet.position.y = -0.04; det.add(domeDet);
+      const led = new T.Mesh(new T.SphereGeometry(0.005, 8, 6), ledDet); led.position.set(0, -0.06, 0.028); det.add(led);
+    }
     cliquable(det, 'I10');
     etiquette('B2 · ' + R('I10'), 0, 0.04, 0, det, 0.035);
 
     const crep = groupe(1.12, 1.98, 0);
-    boite(0.07, 0.1, 0.05, mat(0xe9ebea), 0, 0, 0.025, crep);
-    const domeCrep = new T.Mesh(new T.SphereGeometry(0.02, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshStandardMaterial({ color: 0xcfe6f5, transparent: true, opacity: 0.7, roughness: 0.1 }));
-    domeCrep.position.set(0, 0.05, 0.025); crep.add(domeCrep);
+    if (atelier) crep.add(piece('crepusculaire'));
+    else {
+      boite(0.07, 0.1, 0.05, mat(0xe9ebea), 0, 0, 0.025, crep);
+      const domeCrep = new T.Mesh(new T.SphereGeometry(0.02, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mDomeCrep);
+      domeCrep.position.set(0, 0.05, 0.025); crep.add(domeCrep);
+    }
     cliquable(crep, 'I11');
     etiquette('B3 · ' + R('I11'), 0, 0.1, 0.03, crep, 0.035);
 
     const s5 = groupe(1.12, 1.45, 0);
-    boite(0.085, 0.085, 0.055, mat(0x8f969c), 0, 0, 0.0275, s5);
-    boite(0.065, 0.065, 0.006, mat(0xa9b0b5), 0, 0, 0.058, s5);
-    const teteS5 = boite(0.04, 0.04, 0.008, mat(0xe9ebea), 0, 0, 0.064, s5);
+    let teteS5;
+    if (atelier) {
+      s5.add(piece('s5'));
+      teteS5 = piece('s5_tete');
+    } else {
+      boite(0.085, 0.085, 0.055, mat(0x8f969c), 0, 0, 0.0275, s5);
+      boite(0.065, 0.065, 0.006, mat(0xa9b0b5), 0, 0, 0.058, s5);
+      teteS5 = boite(0.04, 0.04, 0.008, mat(0xe9ebea), 0, 0, 0.064, s5);
+    }
     cliquable(s5, 'I12');
     etiquette('S5 · ' + R('I12'), 0, 0.075, 0.03, s5, 0.035);
 
@@ -412,21 +485,15 @@
     for (const x of [-0.45, 0.6]) {
       const g = groupe(x, 2.08, 0.4);
       for (const dx of [-0.25, 0.25]) chemin([[dx, 0.02, 0], [dx, 0.23, 0]], 0.002, mat(0x777777), 0.01, g);
-      boite(0.62, 0.035, 0.08, mat(0xeeeeec), 0, 0.01, 0, g);
-      const mDiff = new T.MeshStandardMaterial({ color: 0xf6f6f0, emissive: 0xfff4d6, emissiveIntensity: 0, roughness: 0.4 });
-      boite(0.6, 0.012, 0.07, mDiff, 0, -0.012, 0, g);
+      if (atelier) g.add(piece('luminaire').clone(true));                                  // boîtier, embouts et diffuseur (matériau partagé, allumé par Q8)
+      else {
+        boite(0.62, 0.035, 0.08, mat(0xeeeeec), 0, 0.01, 0, g);
+        boite(0.6, 0.012, 0.07, mDiff, 0, -0.012, 0, g);
+      }
       const lum = new T.PointLight(0xfff1d0, 0, 3.2, 1.6); lum.position.set(0, -0.15, 0.05); g.add(lum);
       luminaires.push({ mDiff, lum });
     }
     etiquette('E1-E2 · Q8', 0.08, 2.15, 0.4, scene, 0.04);
-
-    // ---------------------------------------------------------------- pièces modélisées dans Blender (sources/maquette-logo/blender/atelier.glb)
-    // table + moteur et portail : mêmes cotes que les versions en boîtes, qui servent de repli si le modèle est absent
-    const mFeu = new T.MeshStandardMaterial({ color: 0xf5a623, emissive: 0xff8c00, emissiveIntensity: 0, transparent: true, opacity: 0.9, roughness: 0.3 });
-    const atelier = global.LecteurGLB && global.ATELIER_GLB
-      ? global.LecteurGLB.lire(global.ATELIER_GLB, T, { surMatiere: nom => nom === 'feu_orange' ? mFeu : undefined })   // le clignotement pilote ce matériau
-      : null;
-    const piece = nom => atelier.getObjectByName(nom);
 
     // ---------------------------------------------------------------- moteur M1 deux sens
     const table = groupe(0.5, 0, 0.32);
@@ -633,7 +700,6 @@
       for (const [k, c] of [['KM1', KM1], ['KM2', KM2], ['KM3', KM3], ['KM4', KM4]]) c.temoin.position.y = etat.km[k] ? -0.008 : 0.006;
       for (const [d, ok] of [[Q1M, etat.q1m], [Q2M, etat.q2m]]) { d.bouton.rotation.z = ok ? 0 : -Math.PI / 4; d.drapeau.visible = !ok; }
       drapeauF2.visible = etat.f2; boutonF2.position.z = etat.f2 ? 0.072 : 0.065;
-      levierQ0.position.y = 0.012;
       disque.rotation.x = -etat.angle;                          // rotation autour de l'arbre (axe x) ; vu depuis le disque : avant = sens horaire ↻
       flecheRot.visible = Math.abs(etat.vitesse) > 0.05;
       plan.scale.x = etat.vitesse < 0 ? -1 : 1;
@@ -654,7 +720,7 @@
       ledDet.emissiveIntensity = performance.now() < etat.presenceFin ? 2.5 : 0;
       ambiance.intensity = etat.nuit ? 0.22 : 0.85; soleil.intensity = etat.nuit ? 0.12 : 0.75; contre.intensity = etat.nuit ? 0.05 : 0.25;
       scene.background = new T.Color(etat.nuit ? 0x1a2230 : 0xdfe5e8);
-      domeCrep.material.color.set(etat.nuit ? 0x3a4a66 : 0xcfe6f5);
+      mDomeCrep.color.set(etat.nuit ? 0x3a4a66 : 0xcfe6f5);
     }
 
     // écran du module dans le coffret : lignes = [[texte, inversé], …] par ligne

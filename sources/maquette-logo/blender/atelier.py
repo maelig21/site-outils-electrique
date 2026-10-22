@@ -1,4 +1,5 @@
-"""Moteur M1 + table, portail coulissant : maquette 3D pour le site (cotes de la scène Three.js, en mètres).
+"""Box 3D du site : moteur M1 + table, portail coulissant, coffret et appareillage, pupitre, détecteur,
+crépusculaire, bouton S5 et luminaires (cotes de la scène Three.js, en mètres).
 
 Repère de la scène : x droite, y haut, z vers l'observateur. Blender est en Z-haut / face avant vers -Y :
 on passe par p(x, y, z) -> (x, -z, y).
@@ -12,6 +13,13 @@ Nœuds exportés (la page les retrouve par leur nom) :
     cellule_1 / cellule_2          cellules photoélectriques (cliquables)
     s4 > s4_tete         bouton d'ouverture (la tête s'enfonce en z)
     feu                  matériau « feu_orange » remplacé par celui de la page (clignotement)
+  coffret_coque          coque, porte ouverte, goulottes, rails DIN, bornier X1 (origine = centre du coffret)
+  app_Q0 / app_Q1M / app_Q2M / app_F1 / app_DM8   appareils modulaires (origine = repère de l'appareil sur le rail)
+    bouton_Q1M, drapeau_Q1M, bouton_Q2M, drapeau_Q2M   bouton rotatif et indicateur de déclenchement
+  contacteur > temoin    modèle cloné 4 fois (KM1 à KM4) ; relais_f2 > bouton_F2, drapeau_F2
+  pupitre_coque, bouton_vert > tete_vert, bouton_rouge > tete_rouge, voyant_H1, voyant_H2, arret_urgence > champignon
+  detecteur, crepusculaire, s5 > s5_tete, luminaire (cloné 2 fois)
+  matériaux remplacés par ceux de la page : feu_orange, dome_H1, dome_H2, led_detecteur, dome_crep, diffuseur
 
 Usage : blender -b -P atelier.py -- <dossier de sortie>      (SANS_RENDU=1 : export seul)
 """
@@ -69,6 +77,39 @@ M = {
     'lentille': matiere('lentille_cellule', 0x5a0d0a, 0.15),
     'feu': matiere('feu_orange', 0xf5a623, 0.3, emis=0xff8c00, force=0.0),
     'vert': matiere('bouton_vert', 0x2e8a5c, 0.4),
+    # coffret, appareillage, pupitre, luminaires
+    'modulaire': matiere('appareil_modulaire', 0xeeeeea, 0.5),
+    'vis_grise': matiere('vis_borne', 0x9a9a9a, 0.4, 0.5),
+    'bornier_gris': matiere('bloc_borne', 0x777b7d, 0.5),
+    'cont_corps': matiere('contacteur_corps', 0x5b6266, 0.5),
+    'cont_cache': matiere('contacteur_cache', 0x4a5054, 0.5),
+    'blanc_t': matiere('curseur_blanc', 0xf2f2ee, 0.4),
+    'bleu_b': matiere('bouton_bleu', 0x1f5fbf, 0.4),
+    'tole': matiere('tole_coffret', 0xc9cccc, 0.55, 0.15),
+    'plaque_montage': matiere('plaque_de_montage', 0xd8a24a, 0.5, 0.3),
+    'goulotte': matiere('goulotte', 0x9aa1a5, 0.7),
+    'rail_din': matiere('rail_din', 0xc0c5c8, 0.35, 0.7),
+    'born_vert': matiere('borne_terre', 0x3fa34d, 0.5),
+    'born_bleu': matiere('borne_neutre', 0x1f5fbf, 0.5),
+    'born_gris': matiere('borne_grise', 0x8a8f93, 0.5),
+    'pupitre': matiere('pupitre', 0xc9cccc, 0.5),
+    'chrome': matiere('bague_chrome', 0xb0b5b7, 0.3, 0.6),
+    'bt_vert': matiere('bouton_poussoir_vert', 0x2e8a5c, 0.35),
+    'bt_rouge': matiere('bouton_poussoir_rouge', 0xc62828, 0.35),
+    'dome_h1': matiere('dome_H1', 0x2eb85c, 0.3),
+    'dome_h2': matiere('dome_H2', 0xe5372b, 0.3),
+    'au_jaune': matiere('collerette_au', 0xf2c200, 0.5),
+    'au_tige': matiere('tige_au', 0x8a1c1c, 0.5),
+    'au_tete': matiere('tete_au', 0xd32f2f, 0.3),
+    'det_blanc': matiere('detecteur_blanc', 0xf4f4f2, 0.5),
+    'dome_det': matiere('dome_detecteur', 0xf7f7f5, 0.25),
+    'led_det': matiere('led_detecteur', 0x661111, 0.4, emis=0xff2a1a, force=0.0),
+    'crep': matiere('crepusculaire', 0xe9ebea, 0.5),
+    'dome_crep': matiere('dome_crep', 0xcfe6f5, 0.1),
+    's5_plaque': matiere('s5_plaque', 0xa9b0b5, 0.5),
+    'lum': matiere('luminaire', 0xeeeeec, 0.5),
+    'diffuseur': matiere('diffuseur', 0xf6f6f0, 0.4, emis=0xfff4d6, force=0.0),
+    'suspente': matiere('suspente', 0x777777, 0.5, 0.5),
 }
 
 coll = bpy.data.collections.new('atelier'); scene.collection.children.link(coll)
@@ -113,7 +154,7 @@ def boite(nom, w, h, d, ctr, mat, parent=None, bev=0.001, seg=1, rx=0.0, ry=0.0,
     bpy.ops.mesh.primitive_cube_add(size=1, location=p(*ctr))
     o = bpy.context.active_object; o.name = nom
     o.scale = (w, d, h); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    bev = min(bev, 0.45 * min(w, h, d)) if min(w, h, d) >= 0.02 else 0.0   # petites pièces : arêtes vives (économise des sommets)
+    bev = min(bev, 0.45 * min(w, h, d)) if min(w, h, d) >= 0.03 else 0.0   # petites pièces : arêtes vives (économise des sommets)
     if bev > 0.0002:
         md = o.modifiers.new('bev', 'BEVEL'); md.width = bev; md.segments = seg; md.limit_method = 'ANGLE'
         bpy.ops.object.modifier_apply(modifier='bev')
@@ -169,6 +210,25 @@ def texte(nom, s, taille, pos, mat, parent=None, align='CENTER'):
     o.data.materials.append(mat)
     if parent: rat(o, parent)
     return o
+
+
+def demi_sphere(nom, r, ctr, mat, parent, garde=(0, 0, 1), echelle=(1, 1, 1), seg=16, anneaux=8):
+    """Demi-sphère : `garde` = direction (repère scène) du côté conservé, `echelle` = étirement (repère scène)."""
+    me = bpy.data.meshes.new(nom); bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=anneaux, radius=r)
+    sx, sy, sz = echelle
+    for v in bm.verts: v.co = Vector((v.co.x * sx, v.co.y * sz, v.co.z * sy))
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0),
+                           plane_no=Vector(p(*garde)), clear_inner=True)
+    bords = [e for e in bm.edges if e.is_boundary]
+    if bords:
+        try: bmesh.ops.edgeloop_fill(bm, edges=bords)
+        except Exception: pass
+    bmesh.ops.translate(bm, vec=Vector(p(*ctr)), verts=bm.verts[:])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(nom, me); coll.objects.link(o)
+    return fini(o, mat, parent)
 
 
 # ================================================================== TABLE + MOTEUR M1
@@ -329,6 +389,164 @@ boite('boitier_s4', 0.055, 0.07, 0.03, (SX_, SY_, SZ_), M['mot_gris'], t_s4, bev
 cyl('collerette_s4', 0.0175, 0.004, (SX_, SY_, SZ_ + 0.0165), M['inox'], 'z', 20, t_s4)
 t_tete = vide('s4_tete', (SX_, SY_, SZ_ + 0.018), t_s4)
 cyl('tete_s4', 0.012, 0.012, (SX_, SY_, SZ_ + 0.018), M['vert'], 'z', 20, t_tete)
+
+# ================================================================== COFFRET : coque, porte ouverte, goulottes, rails, bornier X1
+CW, CH, CD = 0.62, 0.84, 0.24
+t_coffret = vide('coffret_coque', (0, 0, 0))
+boite('fond', CW, CH, 0.01, (0, 0, 0.005), M['tole'], t_coffret, bev=0.002)
+for sx in (-CW / 2, CW / 2): boite('flanc', 0.01, CH, CD, (sx, 0, CD / 2), M['tole'], t_coffret, bev=0.002)
+for sy in (-CH / 2, CH / 2): boite('traverse_coffret', CW, 0.01, CD, (0, sy, CD / 2), M['tole'], t_coffret, bev=0.002)
+boite('plaque_montage', CW - 0.05, CH - 0.05, 0.004, (0, 0, 0.012), M['plaque_montage'], t_coffret, bev=0.0)
+# rebord de la face avant
+boite('rebord_haut', CW, 0.02, 0.006, (0, CH / 2 - 0.01, CD - 0.003), M['tole'], t_coffret, bev=0.0)
+boite('rebord_bas', CW, 0.02, 0.006, (0, -CH / 2 + 0.01, CD - 0.003), M['tole'], t_coffret, bev=0.0)
+for sx in (-CW / 2 + 0.01, CW / 2 - 0.01): boite('rebord_cote', 0.02, CH, 0.006, (sx, 0, CD - 0.003), M['tole'], t_coffret, bev=0.0)
+
+# goulottes : couvercle et fente de fermeture (les verticales sont plus profondes que les horizontales)
+GOUL_Y = [0.34, 0.125, -0.095, -0.30]
+for y in GOUL_Y:
+    boite('goulotte_h', CW - 0.08, 0.045, 0.056, (0, y, 0.04), M['goulotte'], t_coffret, bev=0.002)
+    boite('couvercle_goulotte_h', CW - 0.09, 0.0015, 0.0008, (0, y, 0.0688), M['noir2'], t_coffret, bev=0.0)
+for sx in (-CW / 2 + 0.045, CW / 2 - 0.045):
+    boite('goulotte_v', 0.045, CH - 0.12, 0.06, (sx, 0.02, 0.044), M['goulotte'], t_coffret, bev=0.002)
+    boite('couvercle_goulotte_v', 0.0015, CH - 0.13, 0.0008, (sx, 0.02, 0.0745), M['noir2'], t_coffret, bev=0.0)
+
+# rails DIN : semelle, âme et deux lèvres
+for y in (0.232, 0.015, -0.198):
+    boite('rail_ame', CW - 0.16, 0.015, 0.008, (0, y, 0.018), M['rail_din'], t_coffret, bev=0.0)
+    for dy in (-0.0125, 0.0125): boite('rail_levre', CW - 0.16, 0.008, 0.003, (0, y + dy, 0.0155), M['rail_din'], t_coffret, bev=0.0)
+
+# bornier X1 : 30 bornes (terre, neutre, puis grises) + plaques d'extrémité
+for k in range(30):
+    cle = 'born_vert' if k in (0, 15) else ('born_bleu' if k in (1, 16) else 'born_gris')
+    boite('borne', 0.0075, 0.05, 0.045, (-0.12 + k * 0.0082, -0.198, 0.044), M[cle], t_coffret, bev=0.0)
+for x in (-0.1275, -0.12 + 29 * 0.0082 + 0.0045): boite('plaque_extremite', 0.003, 0.052, 0.047, (x, -0.198, 0.044), M['bornier_gris'], t_coffret, bev=0.0)
+
+# porte ouverte, charnière à gauche (tournée de -1,95 rad autour de y, comme dans la scène)
+t_char = vide('charniere', (-CW / 2, 0, CD), t_coffret)
+def L(x, y, z): return (-CW / 2 + x, y, CD + z)     # repère de la porte -> repère du coffret (avant rotation)
+boite('porte', CW, CH, 0.015, L(CW / 2, 0, 0), M['tole'], t_char, bev=0.002)
+boite('poignee', 0.02, 0.1, 0.02, L(CW - 0.04, 0, 0.015), M['noir2'], t_char, bev=0.002)
+boite('serrure', 0.03, 0.03, 0.006, L(CW - 0.04, 0.07, 0.0105), M['chrome'], t_char, bev=0.0)
+for dy in (-0.3, 0.0, 0.3): cyl('charniere_axe', 0.007, 0.07, L(0.0, dy, 0.0), M['inox'], 'y', 12, t_char)
+boite('nervure_porte', CW - 0.06, 0.012, 0.01, L(CW / 2, CH / 2 - 0.05, -0.0125), M['tole'], t_char, bev=0.0)
+boite('nervure_porte2', CW - 0.06, 0.012, 0.01, L(CW / 2, -CH / 2 + 0.05, -0.0125), M['tole'], t_char, bev=0.0)
+t_char.rotation_euler = (0, 0, -1.95)
+
+# ================================================================== APPAREILS MODULAIRES (disjoncteurs, module d'extension)
+def modulaire(nom, w, h):
+    r = vide('app_' + nom, (0, 0, 0))
+    boite('corps_' + nom, w, h, 0.05, (0, 0, 0.025), M['modulaire'], r, bev=0.0015)
+    boite('marche_' + nom, w * 0.9, h * 0.35, 0.018, (0, 0, 0.059), M['modulaire'], r, bev=0.0012)
+    boite('bandeau_' + nom, w * 0.7, 0.004, 0.0006, (0, h * 0.1, 0.0683), M['noir2'], r, bev=0.0)
+    for yy in (h / 2 - 0.008, -h / 2 + 0.008):
+        for k in range(max(1, round(w / 0.018))):
+            x = -w / 2 + 0.009 + k * 0.018
+            boite('bloc_' + nom, 0.012, 0.01, 0.003, (x, yy, 0.0515), M['bornier_gris'], r, bev=0.0)
+            cyl('vis_' + nom, 0.0035, 0.004, (x, yy, 0.052), M['vis_grise'], 'z', 8, r)
+    return r
+
+q0 = modulaire('Q0', 0.036, 0.085)
+boite('levier_Q0', 0.012, 0.022, 0.012, (0, 0.012, 0.074), M['noir2'], q0, bev=0.0)
+boite('fente_Q0', 0.016, 0.03, 0.0008, (0, 0.008, 0.0686), M['noir'], q0, bev=0.0)
+
+for nom in ('Q1M', 'Q2M'):                     # disjoncteurs moteur : bouton rotatif + indicateur de déclenchement
+    r = modulaire(nom, 0.045, 0.09)
+    cyl('collerette_' + nom, 0.019, 0.003, (0, 0.008, 0.0695), M['chrome'], 'z', 20, r)
+    b = vide('bouton_' + nom, (0, 0.008, 0.07), r)
+    cyl('manette_' + nom, 0.014, 0.012, (0, 0.008, 0.07), M['noir'], 'z', 24, b)
+    boite('poignee_' + nom, 0.02, 0.005, 0.006, (0, 0.008, 0.078), M['noir'], b, bev=0.0)
+    boite('repere_' + nom, 0.0025, 0.007, 0.0006, (0, 0.0135, 0.0763), M['blanc_t'], b, bev=0.0)
+    d = vide('drapeau_' + nom, (0, -0.037, 0.055), r)
+    boite('indicateur_' + nom, 0.01, 0.006, 0.004, (0, -0.037, 0.055), M['rouge'], d, bev=0.0)
+
+r = modulaire('F1', 0.018, 0.085)
+boite('levier_F1', 0.008, 0.018, 0.012, (0, 0.012, 0.074), M['noir2'], r, bev=0.0)
+modulaire('DM8', 0.036, 0.09)
+
+# ================================================================== CONTACTEUR (cloné 4 fois par la page) + RELAIS THERMIQUE F2
+r = vide('contacteur', (0, 0, 0))
+boite('corps_cont', 0.045, 0.08, 0.075, (0, 0, 0.0375), M['cont_corps'], r, bev=0.002)
+boite('cache_cont', 0.04, 0.05, 0.012, (0, 0, 0.081), M['cont_cache'], r, bev=0.0015)
+boite('fenetre_cont', 0.016, 0.03, 0.002, (0, 0, 0.0875), M['noir'], r, bev=0.0)
+t = vide('temoin', (0, 0.006, 0.089), r)
+boite('curseur', 0.012, 0.012, 0.006, (0, 0.006, 0.089), M['blanc_t'], t, bev=0.0)
+for yy in (0.034, -0.034):
+    for k in range(3):
+        x = -0.014 + k * 0.014
+        boite('bloc_cont', 0.012, 0.012, 0.002, (x, yy, 0.076), M['cont_cache'], r, bev=0.0)
+        cyl('vis_cont', 0.004, 0.004, (x, yy, 0.077), M['vis_grise'], 'z', 8, r)
+
+r = vide('relais_f2', (0, 0, 0))
+boite('corps_f2', 0.045, 0.055, 0.06, (0, 0, 0.03), M['cont_corps'], r, bev=0.002)
+cyl('cadran_f2', 0.009, 0.004, (-0.009, 0.009, 0.062), M['noir2'], 'z', 16, r)
+boite('repere_cadran', 0.0025, 0.008, 0.0006, (-0.009, 0.013, 0.0642), M['blanc_t'], r, bev=0.0)
+cyl('test_f2', 0.004, 0.006, (0.012, -0.012, 0.063), M['vis_grise'], 'z', 8, r)
+b = vide('bouton_F2', (0.01, 0.01, 0.065), r)
+cyl('tete_bouton_f2', 0.006, 0.01, (0.01, 0.01, 0.065), M['bleu_b'], 'z', 12, b)
+d = vide('drapeau_F2', (-0.01, -0.012, 0.062), r)
+boite('drapeau_f2_pastille', 0.012, 0.008, 0.004, (-0.01, -0.012, 0.062), M['rouge'], d, bev=0.0)
+for yy in (0.0245, -0.0245):
+    for k in range(3): cyl('vis_f2', 0.003, 0.003, (-0.014 + k * 0.014, yy, 0.0615), M['vis_grise'], 'z', 8, r)
+
+# ================================================================== PUPITRE : coque, boutons, voyants, arrêt d'urgence
+r = vide('pupitre_coque', (0, 0, 0))
+boite('coffret_pupitre', 0.32, 0.25, 0.1, (0, 0, 0.05), M['pupitre'], r, bev=0.004)
+for sx in (-0.145, 0.145):
+    for sy in (-0.11, 0.11): cyl('vis_pupitre', 0.005, 0.003, (sx, sy, 0.1015), M['inox'], 'z', 8, r)
+cyl('presse_etoupe_pupitre', 0.011, 0.015, (0, 0.1325, 0.03), M['noir2'], 'y', 16, r)
+
+def bouton_poussoir(nom, mat_tete):
+    g = vide('bouton_' + nom, (0, 0, 0))
+    cyl('bague_' + nom, 0.024, 0.008, (0, 0, 0.004), M['chrome'], 'z', 20, g)
+    cyl('collerette_' + nom, 0.0195, 0.004, (0, 0, 0.008), M['noir2'], 'z', 20, g)
+    t = vide('tete_' + nom, (0, 0, 0.014), g)
+    cyl('poussoir_' + nom, 0.017, 0.016, (0, 0, 0.014), mat_tete, 'z', 20, t, r2=0.0155)
+bouton_poussoir('vert', M['bt_vert'])
+bouton_poussoir('rouge', M['bt_rouge'])
+
+for nom, cle in (('H1', 'dome_h1'), ('H2', 'dome_h2')):
+    g = vide('voyant_' + nom, (0, 0, 0))
+    cyl('bague_voyant_' + nom, 0.022, 0.008, (0, 0, 0.004), M['chrome'], 'z', 20, g)
+    demi_sphere('dome_' + nom, 0.016, (0, 0, 0.008), M[cle], g, garde=(0, 0, 1), seg=16, anneaux=6)
+
+g = vide('arret_urgence', (0, 0, 0))
+cyl('collerette_jaune', 0.034, 0.003, (0, 0, 0.002), M['au_jaune'], 'z', 24, g)
+cyl('socle_au', 0.027, 0.006, (0, 0, 0.006), M['noir2'], 'z', 20, g)
+ch = vide('champignon', (0, 0, 0), g)
+cyl('tige_au', 0.009, 0.022, (0, 0, 0.012), M['au_tige'], 'z', 16, ch)
+demi_sphere('tete_au', 0.024, (0, 0, 0.018), M['au_tete'], ch, garde=(0, 0, 1), echelle=(1, 1, 0.6), seg=20, anneaux=6)
+
+# ================================================================== DÉTECTEUR, CRÉPUSCULAIRE, BOUTON S5
+r = vide('detecteur', (0, 0, 0))
+cyl('plateau_det', 0.05, 0.006, (0, -0.017, 0), M['det_blanc'], 'y', 24, r)
+cyl('base_det', 0.045, 0.02, (0, -0.03, 0), M['det_blanc'], 'y', 24, r)
+demi_sphere('dome_det', 0.035, (0, -0.04, 0), M['dome_det'], r, garde=(0, -1, 0), seg=16, anneaux=6)
+demi_sphere('led_det', 0.005, (0, -0.06, 0.028), M['led_det'], r, garde=(0, 0, 1), seg=6, anneaux=3)
+
+r = vide('crepusculaire', (0, 0, 0))
+boite('boitier_crep', 0.07, 0.1, 0.05, (0, 0, 0.025), M['crep'], r, bev=0.003)
+boite('patte_crep', 0.09, 0.012, 0.004, (0, -0.056, 0.002), M['crep'], r, bev=0.0)
+for sx in (-0.036, 0.036): cyl('vis_crep', 0.003, 0.003, (sx, -0.056, 0.0055), M['inox'], 'z', 8, r)
+cyl('presse_etoupe_crep', 0.007, 0.012, (0, -0.056, 0.025), M['noir2'], 'y', 12, r)
+demi_sphere('dome_crep', 0.02, (0, 0.05, 0.025), M['dome_crep'], r, garde=(0, 1, 0), seg=16, anneaux=8)
+
+r = vide('s5', (0, 0, 0))
+boite('boitier_s5', 0.085, 0.085, 0.055, (0, 0, 0.0275), M['mot_gris'], r, bev=0.003)
+boite('plaque_s5', 0.065, 0.065, 0.006, (0, 0, 0.058), M['s5_plaque'], r, bev=0.002)
+for sx in (-0.027, 0.027):
+    for sy in (-0.027, 0.027): cyl('vis_s5', 0.003, 0.003, (sx, sy, 0.0615), M['inox'], 'z', 8, r)
+t = vide('s5_tete', (0, 0, 0.064), r)
+boite('pad_s5', 0.04, 0.04, 0.008, (0, 0, 0.064), M['blanc_t'], t, bev=0.0015)
+
+# ================================================================== LUMINAIRE (cloné 2 fois par la page)
+r = vide('luminaire', (0, 0, 0))
+boite('boitier_lum', 0.62, 0.035, 0.08, (0, 0.01, 0), M['lum'], r, bev=0.003)
+for sx in (-0.313, 0.313): boite('embout_lum', 0.006, 0.04, 0.085, (sx, 0.01, 0), M['rail_din'], r, bev=0.0)
+boite('diffuseur', 0.6, 0.012, 0.07, (0, -0.012, 0), M['diffuseur'], r, bev=0.0)
+for sx in (-0.25, 0.25):
+    boite('suspente_lum', 0.03, 0.012, 0.024, (sx, 0.0325, 0), M['suspente'], r, bev=0.0)
+    cyl('vis_suspente', 0.003, 0.004, (sx, 0.04, 0), M['inox'], 'y', 8, r)
 
 # ------------------------------------------------------------------ fusion : un maillage par (nœud parent, matériau)
 # (les nœuds animés ou cliquables - disque, vantail, leviers, cellules, bouton - gardent leurs pièces ensemble)
