@@ -2347,6 +2347,20 @@
     const roue = new T.Mesh(new T.CylinderGeometry(0.075, 0.075, 0.012, 40), [mat(0x888888), new T.MeshStandardMaterial({ map: texDisque }), new T.MeshStandardMaterial({ map: texDisque })]);
     roue.rotation.z = Math.PI / 2; disque.add(roue);
     plaque('M1 3~', 0.05, 0.016, 0.01, 0, 0.0855, moteur, '#ffffff', '#2f5a80');
+    // flèche courbe au-dessus du disque, dans son plan : indique le sens de rotation (visible quand le moteur tourne)
+    // repère local : x vers la droite, y vers le haut vu depuis le disque ; marche avant = sens horaire
+    const flecheRot = groupe(0.19, 0, 0, moteur);
+    flecheRot.rotation.y = Math.PI / 2;
+    const plan = groupe(0, 0, 0, flecheRot);                         // miroir (scale.x = -1) pour la marche arrière
+    const mFleche = new T.MeshStandardMaterial({ color: 0x1e9e4a, emissive: 0x1e9e4a, emissiveIntensity: 0.5, roughness: 0.4, side: T.DoubleSide });
+    const R_FL = 0.1, A0 = Math.PI / 6, A1 = Math.PI * 5 / 6;             // arc de 30° à 150° (haut du disque)
+    const arc = new T.Mesh(new T.TorusGeometry(R_FL, 0.006, 8, 32, A1 - A0), mFleche);
+    arc.rotation.z = A0; plan.add(arc);
+    const pointe = new T.Mesh(new T.ConeGeometry(0.016, 0.034, 16), mFleche);
+    pointe.position.set(R_FL * Math.cos(A0), R_FL * Math.sin(A0), 0);
+    pointe.rotation.z = A0 + Math.PI;                                // pointe tangente, tournée vers le sens horaire
+    plan.add(pointe);
+    flecheRot.visible = false;
     let fleche = etiquette('M1 · arrêt', 0, 0.2, 0, moteur, 0.04);
     fleche.userData.texte = 'arrêt';
 
@@ -2496,6 +2510,8 @@
       drapeauF2.visible = etat.f2; boutonF2.position.z = etat.f2 ? 0.072 : 0.065;
       levierQ0.position.y = 0.012;
       disque.rotation.x = -etat.angle;                          // rotation autour de l'arbre (axe x) ; vu depuis le disque : avant = sens horaire ↻
+      flecheRot.visible = Math.abs(etat.vitesse) > 0.05;
+      plan.scale.x = etat.vitesse < 0 ? -1 : 1;
       const sens = etat.vitesse > 0.05 ? 'AVANT ↻' : etat.vitesse < -0.05 ? 'ARRIÈRE ↺' : 'arrêt';
       if (fleche.userData.texte !== sens) {                     // étiquette du sens de rotation, refaite à chaque changement
         const neuf = etiquette('M1 · ' + sens, 0, 0.2, 0, moteur, 0.04, sens === 'arrêt' ? 'rgba(28,34,38,.82)' : 'rgba(30,125,58,.9)');
@@ -2574,7 +2590,7 @@
       ensemble: [[0.45, 1.5, 4.5], [0.1, 0.98, 0.4]],
       coffret: [[-0.74, 1.42, 1.15], [-0.82, 1.37, 0.05]],
       pupitre: [[-0.08, 1.26, 0.72], [-0.12, 1.2, 0.08]],
-      moteur: [[1.05, 0.88, 1.2], [0.5, 0.5, 0.32]],
+      moteur: [[1.3, 0.78, 0.9], [0.56, 0.52, 0.32]],          // de trois quarts, côté disque : on voit le sens de rotation
       portail: [[0.75, 0.75, 1.95], [0.75, 0.12, 0.78]],
     };
     let anim = null;
