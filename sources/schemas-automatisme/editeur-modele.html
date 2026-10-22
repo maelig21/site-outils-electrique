@@ -46,6 +46,10 @@
   .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 13px; cursor: pointer; font-weight: 600; font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-size: 15px; white-space: nowrap; }
   .btn:hover { border-color: var(--primary); }
   .btn[hidden] { display: none; }
+  .simulation { flex: 1; min-height: 0; display: flex; }
+  .simulation[hidden], .travail[hidden] { display: none; }
+  .simulation > * { flex: 1; min-width: 0; }
+  body.mode-sim .barre .ed { display: none; }
   .barre .btn { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.14); color: #fff; }
   .barre .btn:hover { background: rgba(255,255,255,.16); }
   .barre .btn.principal { background: var(--accent); border-color: var(--accent); color: #1C2226; }
@@ -140,13 +144,14 @@
 <body>
 <div class="barre">
   <span class="titre">Schémas d'automatisme</span>
-  <button class="btn" id="nouveau" title="Commencer un nouveau schéma">🗋 Nouveau</button>
-  <button class="btn" id="ouvrir" title="Ouvrir un schéma enregistré (.schema.json)">📂 Ouvrir</button>
-  <input type="file" id="choix" accept=".json" hidden>
-  <button class="btn" id="enregistrer" title="Enregistrer le schéma dans un fichier (.schema.json)">💾 Enregistrer</button>
-  <button class="btn" id="exemple" title="Ouvrir un schéma d'exemple (moteur deux sens, LOGO!)">Exemple</button>
-  <button class="btn" id="imprimer" title="Imprimer le folio (A3 paysage)">🖨 Imprimer</button>
-  <button class="btn principal" id="tester" title="Analyser le schéma et le tester dans la maquette LOGO! ou Zelio">▶ Tester dans la maquette</button>
+  <button class="btn ed" id="nouveau" title="Commencer un nouveau schéma">🗋 Nouveau</button>
+  <button class="btn" id="ouvrir" title="Ouvrir un schéma : enregistré ici (.schema.json) ou SchemaPlic (.sch, ouvert dans la simulation)">📂 Ouvrir</button>
+  <input type="file" id="choix" accept=".json,.sch" hidden>
+  <button class="btn ed" id="enregistrer" title="Enregistrer le schéma dans un fichier (.schema.json)">💾 Enregistrer</button>
+  <button class="btn ed" id="exemple" title="Ouvrir un schéma d'exemple (moteur deux sens, LOGO!)">Exemple</button>
+  <button class="btn ed" id="imprimer" title="Imprimer le folio (A3 paysage)">🖨 Imprimer</button>
+  <button class="btn principal ed" id="tester" title="Analyser le schéma et le tester dans la maquette LOGO! ou Zelio">▶ Tester dans la maquette</button>
+  <button class="btn" id="mode-sim" title="Simuler un montage en logique câblée (schémas SchemaPlic .sch)">⚡ Simulation logique câblée</button>
   <span class="info" id="info">Brouillon enregistré automatiquement dans ce navigateur</span>
 </div>
 
@@ -159,6 +164,8 @@
   </div>
   <aside class="proprietes" id="proprietes"></aside>
 </div>
+
+<div class="simulation" id="simulation" hidden></div>
 
 <dialog class="fen" id="fen-test" aria-labelledby="t-test">
   <h2 id="t-test">Fiche de câblage tirée du schéma</h2>
@@ -174,6 +181,9 @@
 
 <script>
 /*LECTEURSCH*/
+</script>
+<script>
+/*SIMSCH*/
 </script>
 <script>
 'use strict';
@@ -759,9 +769,22 @@ $('#enregistrer').addEventListener('click', () => telecharger(JSON.stringify(doc
 $('#ouvrir').addEventListener('click', () => $('#choix').click());
 $('#choix').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { memoriser(); charger(JSON.parse(await f.text())); ajuster(); }
-  catch (err) { alert('Impossible d\'ouvrir ce fichier : ' + err.message + '.\nLes schémas SchemaPlic (.sch) s\'ouvrent directement dans les maquettes LOGO! et Zelio (bouton « Câblage du projet »).'); }
+  if (/\.sch$/i.test(f.name)) { modeSimulation(true); simulation.ouvrirTexte(await f.text(), f.name); return; }
+  try { memoriser(); charger(JSON.parse(await f.text())); modeSimulation(false); ajuster(); }
+  catch (err) { alert('Impossible d\'ouvrir ce fichier : ' + err.message + '.'); }
 });
+
+// ---------------------------------------------------------------- simulation des montages en logique câblée (SchemaPlic .sch)
+let simulation = null;
+function modeSimulation(oui) {
+  if (oui && !simulation) simulation = SimulateurSch.panneau($('#simulation'), { base: 'schemas-moteurs/' });
+  document.body.classList.toggle('mode-sim', oui);
+  $('#simulation').hidden = !oui; $('.travail').hidden = oui;
+  $('#mode-sim').textContent = oui ? '✏ Retour à l\'éditeur' : '⚡ Simulation logique câblée';
+  $('#info').textContent = oui ? 'Cliquez sur les boutons, interrupteurs et protections du schéma pour le faire fonctionner' : 'Brouillon enregistré automatiquement dans ce navigateur';
+  requestAnimationFrame(oui ? simulation.ajuster : ajuster);
+}
+$('#mode-sim').addEventListener('click', () => modeSimulation(!document.body.classList.contains('mode-sim')));
 $('#imprimer').addEventListener('click', () => { selection = null; tout(); ajuster(); setTimeout(() => window.print(), 100); });
 $('#exemple').addEventListener('click', () => { if (doc.symboles.length && !confirm('Remplacer le schéma actuel par l\'exemple ?')) return; memoriser(); charger(exemple()); ajuster(); });
 
