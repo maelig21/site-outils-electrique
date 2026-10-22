@@ -161,6 +161,27 @@
   .programme { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
   .programme h2 { margin: 0 0 4px; font-size: 18px; }
   .programme .aide { color: var(--text-2); margin: 0 0 12px; font-size: 14px; }
+  /* ---- éditeur de programme (logigramme en tableau) */
+  .entete-prog { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .outils-prog { display: flex; flex-wrap: wrap; gap: 6px; }
+  .outils-prog .btn { padding: 6px 10px; font-size: 14px; }
+  .outils-prog .btn[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .editeur-fbd { margin: 4px 0 16px; }
+  .editeur-fbd[hidden] { display: none; }
+  .editeur-fbd h3 { margin: 12px 0 6px; font-size: 16px; }
+  .editeur-fbd .lignes { display: flex; flex-direction: column; gap: 6px; }
+  .editeur-fbd .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; }
+  .editeur-fbd .rep { font: 700 16px "Barlow Semi Condensed", Barlow, sans-serif; min-width: 34px; }
+  .editeur-fbd select, .editeur-fbd input[type=number] { border: 1px solid var(--line); background: var(--surface); border-radius: 7px; padding: 4px 6px; font-size: 13.5px; }
+  .editeur-fbd input[type=number] { width: 72px; }
+  .editeur-fbd .connecteur { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 2px 5px; }
+  .editeur-fbd .connecteur b { font-size: 12px; color: var(--text-2); }
+  .editeur-fbd .connecteur label { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--text-2); }
+  .editeur-fbd .param { font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+  .editeur-fbd .suppr { margin-left: auto; border: 0; background: none; cursor: pointer; color: var(--text-2); font-size: 16px; }
+  .editeur-fbd .ajout { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .editeur-fbd .ajout .btn { padding: 5px 10px; font-size: 14px; }
+  .editeur-fbd .erreur-ed { margin-top: 8px; }
   .blocs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 8px; }
   .bloc { border: 1px solid var(--line); border-left: 5px solid var(--off); border-radius: 10px; padding: 8px 10px; background: var(--surface-2); font-size: 14px; }
   .bloc.on { border-left-color: var(--ok); }
@@ -255,7 +276,7 @@
     <button id="mode-2d" aria-pressed="false" title="Module LOGO! seul, raccordements au choix">Module seul</button>
   </div>
   <button class="btn principal" id="ouvrir" title="Ouvrir un programme LOGO! Soft Comfort (.lsc, .lld ou .lnp)">📂 Ouvrir un programme</button>
-  <input type="file" id="choix" accept=".lsc,.lld,.lnp" hidden>
+  <input type="file" id="choix" accept=".lsc,.lld,.lnp,.json" hidden>
   <div class="menu" id="menu-ex">
     <button class="btn" id="btn-ex" aria-haspopup="true">Exemples ▾</button>
     <div class="menu-liste" id="liste-ex"></div>
@@ -358,8 +379,16 @@
 
 <div class="prog-zone">
   <section class="programme" aria-labelledby="t-prog">
-    <h2 id="t-prog">Programme en fonctionnement</h2>
-    <p class="aide">Chaque bloc du programme, avec l'état de ses entrées (vert = 1) et de sa sortie (barre verte à gauche). Les temporisations et compteurs avancent en direct.</p>
+    <div class="entete-prog">
+      <h2 id="t-prog">Programme en fonctionnement</h2>
+      <div class="outils-prog">
+        <button class="btn" id="prog-modifier" aria-pressed="false" title="Écrire ou modifier le programme ici, sans LOGO! Soft Comfort">✏️ Modifier le programme</button>
+        <button class="btn" id="prog-nouveau" title="Écrire un nouveau programme (logigramme)">🗋 Nouveau programme</button>
+        <button class="btn" id="prog-enregistrer" title="Enregistrer le programme (.logo.json) pour le rouvrir plus tard">💾 Enregistrer le programme</button>
+      </div>
+    </div>
+    <p class="aide" id="aide-prog">Chaque bloc du programme, avec l'état de ses entrées (vert = 1) et de sa sortie (barre verte à gauche). Les temporisations et compteurs avancent en direct.</p>
+    <div class="editeur-fbd" id="editeur-fbd" hidden></div>
     <div class="blocs" id="blocs"></div>
   </section>
 </div>
@@ -4754,18 +4783,207 @@ for (const t of document.querySelectorAll('#touches button')) {
   t.addEventListener('pointerup', fin); t.addEventListener('pointercancel', fin);
 }
 
+// ===================================================================== éditeur de programme (logigramme en tableau)
+// Le programme édité est décrit comme les exemples intégrés (« source ») : une liste de blocs B1, B2… avec, pour chaque
+// connecteur, le repère de ce qui y est raccordé (I1, Q2, M1, B3, « ! » devant = entrée inversée), et la liste des sorties
+// Q / mémentos M avec le bloc qui les commande. programmeExemple() le transforme en programme exécutable.
+const FONCTIONS = {
+  et: { e: ['1', '2', '3', '4'] }, nonEt: { e: ['1', '2', '3', '4'] }, ou: { e: ['1', '2', '3', '4'] }, nonOu: { e: ['1', '2', '3', '4'] },
+  ouX: { e: ['1', '2'] }, non: { e: ['1'] },
+  rs: { e: ['S', 'R'] }, telerupteur: { e: ['Trg', 'R'] },
+  retardEnc: { e: ['Trg'], t: ['T'] }, retardDec: { e: ['Trg', 'R'], t: ['T'] }, retardEncMem: { e: ['Trg', 'R'], t: ['T'] },
+  relaisPassage: { e: ['Trg'], t: ['T'] }, relaisFront: { e: ['Trg', 'R'], t: ['T'] },
+  escalier: { e: ['Trg'], t: ['T'] }, confort: { e: ['Trg', 'R'], t: ['T'] },
+  clignoteur: { e: ['En', 'Inv'], t: ['TH', 'TL'] }, compteur: { e: ['Cnt', 'Dir', 'R'], compteur: true },
+};
+const LIB_CONNECTEUR = { Trg: 'Trg', R: 'R (raz)', S: 'S', En: 'En', Inv: 'Inv', Cnt: 'Cnt', Dir: 'Dir (décompte)' };
+let editionFbd = false;
+let source = null;                     // { nom, blocs: [[rep, type, ins, params]], sorties: [[rep, src]] }
+const nbE = 24, nbQ = 16, nbM = 27;
+
+function sourceVide() { return { nom: 'Nouveau programme', blocs: [], sorties: [] }; }
+// programme existant (logigramme) -> source modifiable ; null si des blocs ne sont pas pris en charge ici
+function versSource(prog) {
+  const parId = new Map(prog.blocs.map(b => [b.id, b]));
+  const nomDe = id => { const b = parId.get(id); return b ? b.repere || null : null; };
+  const src = { nom: prog.nomFichier.replace(/^Exemple : /, '').replace(/\.(lsc|lld|lnp)$/i, ''), blocs: [], sorties: [] };
+  for (const b of prog.blocs) {
+    if (['entree', 'touche', 'hi', 'lo', 'rail', 'sortieVirtuelle'].includes(b.type)) continue;
+    const ins = {};
+    for (const e of b.entrees) { const n = e.sources.length ? nomDe(e.sources[0]) : null; if (n) ins[e.nom] = (e.inverse ? '!' : '') + n; }
+    if (b.type === 'sortie' || b.type === 'memoire') { const s = Object.values(ins)[0]; src.sorties.push([b.repere, s || '']); continue; }
+    if (!FONCTIONS[b.type] || !b.repere) return null;
+    src.blocs.push([b.repere, b.type, ins, JSON.parse(JSON.stringify(b.params || {}))]);
+  }
+  return src;
+}
+function depuisSource(src) {
+  const utilises = new Set();
+  const noter = s => { if (s) { const r = s.replace('!', ''); if (/^I\d+$/.test(r)) utilises.add(r); } };
+  for (const [, , ins] of src.blocs) Object.values(ins).forEach(noter);
+  for (const [, s] of src.sorties) noter(s);
+  const entrees = [...utilises].sort((a, b) => +a.slice(1) - +b.slice(1)).map(r => [r, 'entree']);
+  const existants = new Set([...entrees.map(e => e[0]), ...src.blocs.map(b => b[0]), ...src.sorties.map(s => s[0])]);
+  const propre = ins => Object.fromEntries(Object.entries(ins).filter(([, s]) => s && existants.has(s.replace('!', ''))));
+  const blocs = [...entrees,
+    ...src.blocs.map(([r, t, ins, p]) => [r, t, propre(ins), p]),
+    ...src.sorties.map(([r, s]) => [r, r[0] === 'M' ? 'memoire' : 'sortie', propre(s ? { 1: s } : {})])];
+  const prog = programmeExemple({ nom: src.nom, aide: '', blocs });
+  prog.nomFichier = src.nom; prog.materiel = 'Programme écrit dans la maquette';
+  return prog;
+}
+function memoriserSource() { memoire.ecrire('programme-edite', source); }
+function appliquerSource() {
+  if (programme) sauverConfig();
+  charger(depuisSource(source));
+  memoriserSource();
+  dessinerEditeur();
+}
+function paramsParDefaut(type) {
+  const f = FONCTIONS[type];
+  if (f.compteur) return { on: 5, off: 0 };
+  if (f.t && f.t.length === 2) return { temps: { TH: 1000, TL: 1000 } };
+  if (f.t) return { temps: { fTimer: 5000 } };
+  return {};
+}
+function basculerEditionFbd(v) {
+  if (v) {
+    if (!programme) { source = sourceVide(); appliquerSource(); }
+    else if (!source || source.nom !== programme.nomFichier.replace(/^Exemple : /, '').replace(/\.(lsc|lld|lnp)$/i, '')) {
+      const s = versSource(programme);
+      if (!s) { afficherMessages(); for (const z of document.querySelectorAll('.zone-messages')) z.appendChild(el('div', 'avert', 'Ce programme contient des éléments (schéma à contacts, messages, blocs spéciaux) qui ne se modifient pas ici. Modifiez-le dans LOGO! Soft Comfort, ou écrivez un nouveau programme.')); return; }
+      source = s; appliquerSource();
+    }
+  }
+  editionFbd = v;
+  $('#prog-modifier').setAttribute('aria-pressed', v);
+  $('#editeur-fbd').hidden = !v;
+  $('#aide-prog').innerHTML = v
+    ? '<b>Mode modification.</b> Ajoutez des blocs (ET, OU, RS, télérupteur, temporisations…), choisissez ce qui est raccordé sur chaque entrée (I1, B2…, coche ¬ = entrée inversée), puis reliez les sorties Q aux blocs. Le programme tourne aussitôt.'
+    : 'Chaque bloc du programme, avec l\'état de ses entrées (vert = 1) et de sa sortie (barre verte à gauche). Les temporisations et compteurs avancent en direct.';
+  if (v) dessinerEditeur();
+}
+function choixSources(courant, sauf) {
+  const opts = ['<option value="">—</option>'];
+  const groupe = (titre, reps) => { opts.push(`<optgroup label="${titre}">` + reps.map(r => `<option${r === courant ? ' selected' : ''}>${r}</option>`).join('') + '</optgroup>'); };
+  groupe('Entrées', Array.from({ length: nbE }, (_, k) => 'I' + (k + 1)));
+  groupe('Blocs', source.blocs.map(b => b[0]).filter(r => r !== sauf));
+  groupe('Sorties', Array.from({ length: nbQ }, (_, k) => 'Q' + (k + 1)));
+  groupe('Mémentos', Array.from({ length: nbM }, (_, k) => 'M' + (k + 1)));
+  return opts.join('');
+}
+function dessinerEditeur() {
+  const z = $('#editeur-fbd'); if (!editionFbd || !source) return;
+  z.innerHTML = '';
+  z.appendChild(el('h3', '', 'Blocs'));
+  const lb = el('div', 'lignes'); z.appendChild(lb);
+  if (!source.blocs.length) lb.appendChild(el('div', 'vide', 'Aucun bloc : ajoutez-en un ci-dessous. Une sortie peut aussi être reliée directement à une entrée.'));
+  source.blocs.forEach((b, i) => {
+    const [rep, type, ins, params] = b;
+    const f = FONCTIONS[type];
+    const ligne = el('div', 'ligne');
+    ligne.innerHTML = `<span class="rep">${rep}</span><select aria-label="Fonction de ${rep}">${Object.keys(FONCTIONS).map(t => `<option value="${t}"${t === type ? ' selected' : ''}>${echap(LecteurLogo.NOMS[t] || t)}</option>`).join('')}</select>`;
+    ligne.querySelector('select').addEventListener('change', e => { b[1] = e.target.value; b[2] = {}; b[3] = paramsParDefaut(b[1]); appliquerSource(); });
+    for (const c of f.e) {
+      const s = ins[c] || '';
+      const k = el('span', 'connecteur', `<b>${LIB_CONNECTEUR[c] || 'E' + c}</b><select aria-label="Entrée ${c} de ${rep}">${choixSources(s.replace('!', ''), rep)}</select><label title="Entrée inversée"><input type="checkbox"${s[0] === '!' ? ' checked' : ''}>¬</label>`);
+      const [sel, inv] = [k.querySelector('select'), k.querySelector('input')];
+      const maj = () => { if (sel.value) ins[c] = (inv.checked ? '!' : '') + sel.value; else delete ins[c]; appliquerSource(); };
+      sel.addEventListener('change', maj); inv.addEventListener('change', maj);
+      ligne.appendChild(k);
+    }
+    if (f.t) for (const t of f.t) {
+      const cle = f.t.length === 2 ? t : 'fTimer';
+      params.temps = params.temps || {};
+      const p = el('label', 'param', `${t} = <input type="number" min="0.1" step="0.1" value="${(params.temps[cle] || 1000) / 1000}"> s`);
+      p.querySelector('input').addEventListener('change', e => { params.temps[cle] = Math.max(100, Math.round(+e.target.value * 1000) || 1000); appliquerSource(); });
+      ligne.appendChild(p);
+    }
+    if (f.compteur) for (const [cle, lib] of [['on', 'seuil marche'], ['off', 'seuil arrêt']]) {
+      const p = el('label', 'param', `${lib} <input type="number" min="0" step="1" value="${params[cle] || 0}">`);
+      p.querySelector('input').addEventListener('change', e => { params[cle] = Math.max(0, Math.round(+e.target.value) || 0); appliquerSource(); });
+      ligne.appendChild(p);
+    }
+    const sup = el('button', 'suppr', '✕'); sup.title = 'Supprimer ' + rep;
+    sup.addEventListener('click', () => { source.blocs.splice(i, 1); appliquerSource(); });
+    ligne.appendChild(sup);
+    lb.appendChild(ligne);
+  });
+  const aj = el('div', 'ajout');
+  for (const [t, lib] of [['et', '+ ET'], ['ou', '+ OU'], ['non', '+ NON'], ['rs', '+ RS (auto-maintien)'], ['telerupteur', '+ Télérupteur'], ['retardEnc', '+ Retard enclenchement'], ['retardDec', '+ Retard déclenchement'], ['escalier', '+ Minuterie escalier'], ['clignoteur', '+ Clignoteur'], ['compteur', '+ Compteur']]) {
+    const bt = el('button', 'btn', lib);
+    bt.addEventListener('click', () => {
+      const pris = new Set(source.blocs.map(b => b[0]));
+      let n = 1; while (pris.has('B' + n)) n++;
+      source.blocs.push(['B' + n, t, {}, paramsParDefaut(t)]); appliquerSource();
+    });
+    aj.appendChild(bt);
+  }
+  z.appendChild(aj);
+  z.appendChild(el('h3', '', 'Sorties et mémentos'));
+  const ls = el('div', 'lignes'); z.appendChild(ls);
+  source.sorties.forEach((s, i) => {
+    const ligne = el('div', 'ligne');
+    const reps = [...Array.from({ length: nbQ }, (_, k) => 'Q' + (k + 1)), ...Array.from({ length: nbM }, (_, k) => 'M' + (k + 1))];
+    ligne.innerHTML = `<select aria-label="Sortie">${reps.map(r => `<option${r === s[0] ? ' selected' : ''}>${r}</option>`).join('')}</select><span>commandé(e) par</span>`;
+    ligne.querySelector('select').addEventListener('change', e => { s[0] = e.target.value; appliquerSource(); });
+    const k = el('span', 'connecteur', `<select aria-label="Source de ${s[0]}">${choixSources((s[1] || '').replace('!', ''), s[0])}</select><label title="Inversé"><input type="checkbox"${(s[1] || '')[0] === '!' ? ' checked' : ''}>¬</label>`);
+    const [sel, inv] = [k.querySelector('select'), k.querySelector('input')];
+    const maj = () => { s[1] = sel.value ? (inv.checked ? '!' : '') + sel.value : ''; appliquerSource(); };
+    sel.addEventListener('change', maj); inv.addEventListener('change', maj);
+    ligne.appendChild(k);
+    const sup = el('button', 'suppr', '✕'); sup.title = 'Supprimer ' + s[0];
+    sup.addEventListener('click', () => { source.sorties.splice(i, 1); appliquerSource(); });
+    ligne.appendChild(sup);
+    ls.appendChild(ligne);
+  });
+  const aj2 = el('div', 'ajout');
+  const bq = el('button', 'btn', '+ Sortie Q'), bm = el('button', 'btn', '+ Mémento M');
+  const ajouter = p => { const pris = new Set(source.sorties.map(s => s[0])); let n = 1; while (pris.has(p + n)) n++; source.sorties.push([p + n, '']); appliquerSource(); };
+  bq.addEventListener('click', () => ajouter('Q')); bm.addEventListener('click', () => ajouter('M'));
+  aj2.append(bq, bm); z.appendChild(aj2);
+  const doublons = source.sorties.map(s => s[0]).filter((r, i, t) => t.indexOf(r) !== i);
+  if (doublons.length) z.appendChild(el('div', 'avert erreur-ed', 'Attention : ' + [...new Set(doublons)].join(', ') + ' est commandé(e) par plusieurs lignes (OU entre elles).'));
+}
+$('#prog-modifier').addEventListener('click', () => basculerEditionFbd(!editionFbd));
+$('#prog-nouveau').addEventListener('click', () => {
+  if (source && (source.blocs.length || source.sorties.length) && editionFbd && !confirm('Commencer un nouveau programme ? Le programme affiché sera remplacé (enregistrez-le d\'abord si besoin).')) return;
+  source = sourceVide(); appliquerSource(); basculerEditionFbd(true);
+});
+$('#prog-enregistrer').addEventListener('click', () => {
+  if (!programme) return;
+  const src = source && source.nom === programme.nomFichier ? source : versSource(programme);
+  if (!src) { alert('Ce programme vient de LOGO! Soft Comfort et contient des éléments qui ne s\'enregistrent pas ici : gardez le fichier d\'origine.'); return; }
+  sauverConfig();
+  const es = {};
+  for (const [r, c] of Object.entries(capteurs)) es[r] = [c.type, c.nom];
+  for (const [r, c] of Object.entries(recepteurs)) es[r] = [c.type, c.nom];
+  const contenu = Object.assign({ format: 'programme-logo', version: 1, es }, src);
+  const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(contenu)], { type: 'application/json' }));
+  a.download = src.nom.replace(/[\\/:*?"<>|]+/g, '-') + '.logo.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+
 // ---- ouverture de fichiers
 async function ouvrirFichier(f) {
   if (!f) return;
   try {
+    if (/\.json$/i.test(f.name)) {                          // programme écrit dans la maquette (.logo.json)
+      const j = JSON.parse(await f.text());
+      if (!j || j.format !== 'programme-logo' || !Array.isArray(j.blocs)) throw new Error('ce n\'est pas un programme enregistré par la maquette LOGO!');
+      source = { nom: j.nom || f.name.replace(/\.logo\.json$/i, ''), blocs: j.blocs, sorties: j.sorties || [] };
+      const prog = depuisSource(source); prog.es = j.es || {};
+      charger(prog); memoriserSource(); dessinerEditeur();
+      return;
+    }
     const octets = new Uint8Array(await f.arrayBuffer());
     const prog = await LecteurLogo.lireProgramme(octets, f.name);
     charger(prog);
   } catch (e) {
     console.error(e);
-    afficherMessages(/\.(lsc|lld|lnp)$/i.test(f.name)
+    afficherMessages(/\.(lsc|lld|lnp|json)$/i.test(f.name)
       ? 'Le fichier n\'a pas pu être lu (' + e.message + '). Vérifiez qu\'il a bien été enregistré par LOGO! Soft Comfort.'
-      : 'Choisissez un fichier .lsc, .lld ou .lnp enregistré par LOGO! Soft Comfort.');
+      : 'Choisissez un fichier .lsc, .lld ou .lnp enregistré par LOGO! Soft Comfort, ou un programme .logo.json.');
   }
 }
 $('#ouvrir').addEventListener('click', () => $('#choix').click());
@@ -4799,6 +5017,8 @@ $('#btn-ex').addEventListener('click', e => { e.stopPropagation(); $('#menu-ex')
 document.addEventListener('click', e => { if (!e.target.closest('#menu-ex')) $('#menu-ex').classList.remove('ouvert'); });
 
 construireEntrees(); construireSorties(); construireModule(); construireBlocs(); demarrer(true);
+// reprise du dernier programme écrit dans la maquette
+try { const s = memoire.lire('programme-edite', null); if (s && Array.isArray(s.blocs)) { source = s; charger(depuisSource(source)); } } catch (e) { /* programme illisible */ }
 changerMode(mode);
 reprendreTransfert();
 setInterval(boucle, 25);
