@@ -420,32 +420,46 @@
     }
     etiquette('E1-E2 · Q8', 0.08, 2.15, 0.4, scene, 0.04);
 
+    // ---------------------------------------------------------------- pièces modélisées dans Blender (sources/maquette-logo/blender/atelier.glb)
+    // table + moteur et portail : mêmes cotes que les versions en boîtes, qui servent de repli si le modèle est absent
+    const mFeu = new T.MeshStandardMaterial({ color: 0xf5a623, emissive: 0xff8c00, emissiveIntensity: 0, transparent: true, opacity: 0.9, roughness: 0.3 });
+    const atelier = global.LecteurGLB && global.ATELIER_GLB
+      ? global.LecteurGLB.lire(global.ATELIER_GLB, T, { surMatiere: nom => nom === 'feu_orange' ? mFeu : undefined })   // le clignotement pilote ce matériau
+      : null;
+    const piece = nom => atelier.getObjectByName(nom);
+
     // ---------------------------------------------------------------- moteur M1 deux sens
     const table = groupe(0.5, 0, 0.32);
-    boite(0.46, 0.03, 0.3, acier, 0, 0.38, 0, table);
-    for (const [x, z] of [[-0.2, -0.12], [0.2, -0.12], [-0.2, 0.12], [0.2, 0.12]]) boite(0.03, 0.38, 0.03, acier, x, 0.19, z, table);
     const moteur = groupe(-0.02, 0.5, 0, table);
-    const carcasse = mat(0x3d6f9c, { roughness: 0.45, metalness: 0.3 });
-    cylindre(0.08, 0.2, carcasse, 0, 0, 0, moteur, 'x', 32);
-    for (let k = 0; k < 14; k++) {
-      const a = (k / 14) * Math.PI * 2;
-      const ail = boite(0.18, 0.012, 0.004, carcasse, 0, Math.sin(a) * 0.084, Math.cos(a) * 0.084, moteur);
-      ail.rotation.x = -a;
+    let disque;
+    if (atelier) {
+      disque = piece('disque');                  // à chercher avant de déplacer la table dans la scène
+      table.add(piece('table'));                 // table + moteur + disque modélisés dans Blender (le moteur est à (-0.02, 0.5, 0) dans la table)
+    } else {
+      boite(0.46, 0.03, 0.3, acier, 0, 0.38, 0, table);
+      for (const [x, z] of [[-0.2, -0.12], [0.2, -0.12], [-0.2, 0.12], [0.2, 0.12]]) boite(0.03, 0.38, 0.03, acier, x, 0.19, z, table);
+      const carcasse = mat(0x3d6f9c, { roughness: 0.45, metalness: 0.3 });
+      cylindre(0.08, 0.2, carcasse, 0, 0, 0, moteur, 'x', 32);
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2;
+        const ail = boite(0.18, 0.012, 0.004, carcasse, 0, Math.sin(a) * 0.084, Math.cos(a) * 0.084, moteur);
+        ail.rotation.x = -a;
+      }
+      cylindre(0.078, 0.06, mat(0x2f5a80), -0.13, 0, 0, moteur, 'x', 32);              // capot de ventilateur
+      for (let k = 0; k < 6; k++) cylindre(0.079, 0.004, mat(0x24425e), -0.105 - k * 0.009, 0, 0, moteur, 'x', 32);
+      boite(0.07, 0.045, 0.07, carcasse, 0.01, 0.1, 0, moteur);                         // boîte à bornes
+      for (const [x, z] of [[-0.07, -0.06], [0.07, -0.06], [-0.07, 0.06], [0.07, 0.06]]) boite(0.04, 0.05, 0.03, carcasse, x, -0.08, z, moteur);
+      cylindre(0.012, 0.07, mat(0xb8bec2, { metalness: 0.8, roughness: 0.3 }), 0.13, 0, 0, moteur, 'x');
+      disque = groupe(0.17, 0, 0, moteur);
+      const texDisque = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+        for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#f2f2ee' : '#d32f2f'; g.beginPath(); g.moveTo(64, 64); g.arc(64, 64, 64, k * Math.PI / 2, (k + 1) * Math.PI / 2); g.fill(); }
+        const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t;
+      })();
+      const roue = new T.Mesh(new T.CylinderGeometry(0.075, 0.075, 0.012, 40), [mat(0x888888), new T.MeshStandardMaterial({ map: texDisque }), new T.MeshStandardMaterial({ map: texDisque })]);
+      roue.rotation.z = Math.PI / 2; disque.add(roue);
+      plaque('M1 3~', 0.05, 0.016, 0.01, 0, 0.0855, moteur, '#ffffff', '#2f5a80');
     }
-    cylindre(0.078, 0.06, mat(0x2f5a80), -0.13, 0, 0, moteur, 'x', 32);              // capot de ventilateur
-    for (let k = 0; k < 6; k++) cylindre(0.079, 0.004, mat(0x24425e), -0.105 - k * 0.009, 0, 0, moteur, 'x', 32);
-    boite(0.07, 0.045, 0.07, carcasse, 0.01, 0.1, 0, moteur);                         // boîte à bornes
-    for (const [x, z] of [[-0.07, -0.06], [0.07, -0.06], [-0.07, 0.06], [0.07, 0.06]]) boite(0.04, 0.05, 0.03, carcasse, x, -0.08, z, moteur);
-    cylindre(0.012, 0.07, mat(0xb8bec2, { metalness: 0.8, roughness: 0.3 }), 0.13, 0, 0, moteur, 'x');
-    const disque = groupe(0.17, 0, 0, moteur);
-    const texDisque = (() => {
-      const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-      for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#f2f2ee' : '#d32f2f'; g.beginPath(); g.moveTo(64, 64); g.arc(64, 64, 64, k * Math.PI / 2, (k + 1) * Math.PI / 2); g.fill(); }
-      const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t;
-    })();
-    const roue = new T.Mesh(new T.CylinderGeometry(0.075, 0.075, 0.012, 40), [mat(0x888888), new T.MeshStandardMaterial({ map: texDisque }), new T.MeshStandardMaterial({ map: texDisque })]);
-    roue.rotation.z = Math.PI / 2; disque.add(roue);
-    plaque('M1 3~', 0.05, 0.016, 0.01, 0, 0.0855, moteur, '#ffffff', '#2f5a80');
     // flèche courbe au-dessus du disque, dans son plan : indique le sens de rotation (visible quand le moteur tourne)
     // repère local : x vers la droite, y vers le haut vu depuis le disque ; marche avant = sens horaire
     const flecheRot = groupe(0.19, 0, 0, moteur);
@@ -465,47 +479,59 @@
 
     // ---------------------------------------------------------------- portail coulissant
     const portail = groupe(0, 0, 0.78);
-    boite(1.3, 0.012, 0.03, mat(0x6f767c, { metalness: 0.5 }), 0.9, 0.006, 0, portail);          // rail au sol
-    const poteau = (x) => boite(0.05, 0.42, 0.05, mat(0x3a4146, { metalness: 0.4 }), x, 0.21, 0.07, portail);
-    poteau(0.32); poteau(0.94);
-    const vantail = groupe(0.355, 0.03, 0, portail);
-    const fer = mat(0x2e6b4f, { metalness: 0.35, roughness: 0.5 });
-    boite(0.55, 0.025, 0.02, fer, 0.275, 0.0125, 0, vantail); boite(0.55, 0.025, 0.02, fer, 0.275, 0.33, 0, vantail);
-    for (let k = 0; k <= 11; k++) boite(0.012, 0.32, 0.012, fer, 0.006 + k * 0.0489, 0.17, 0, vantail);
-    for (const x of [0.04, 0.5]) cylindre(0.018, 0.012, mat(0x222222), x, -0.012, 0, vantail, 'z');
-    const came = boite(0.03, 0.015, 0.02, mat(0xf2b705), 0.012, 0.0, -0.025, vantail);
-    // moteur de portail
-    const motPortail = groupe(1.0, 0, -0.1, portail);
-    boite(0.14, 0.2, 0.12, mat(0xe9ebea), 0, 0.1, 0, motPortail); boite(0.14, 0.03, 0.12, mat(0x8f969c), 0, 0.215, 0, motPortail);
-    etiquette('M2 portail', 0, 0.28, 0, motPortail, 0.035);
-    // fins de course à galet
-    function finDeCourse(x, nom) {
-      const g = groupe(x, 0, -0.045, portail);
-      boite(0.035, 0.05, 0.03, mat(0xd8a24a), 0, 0.025, 0, g);
-      const levier = groupe(0, 0.05, 0, g);
-      boite(0.004, 0.045, 0.004, mat(0x666666), 0, 0.022, 0, levier);
-      cylindre(0.008, 0.01, mat(0x222222), 0, 0.045, 0, levier, 'z');
-      etiquette(nom, 0, 0.13, 0, g, 0.033);
-      return levier;
+    let vantail, levierFerme, levierOuvert, teteS4;
+    if (atelier) {
+      // rail, poteaux, vantail, moteur, fins de course, cellules, feu et bouton S4 modélisés dans Blender
+      vantail = piece('vantail'); levierFerme = piece('levier_ferme'); levierOuvert = piece('levier_ouvert');
+      cliquable(piece('cellule_1'), 'I9'); cliquable(piece('cellule_2'), 'I9');
+      teteS4 = piece('s4_tete'); cliquable(piece('s4'), 'I6');
+      portail.add(piece('portail'));
+      etiquette('M2 portail', 1.0, 0.28, -0.1, portail, 0.035);
+      etiquette('SQ2 · I8', 0.34, 0.13, -0.045, portail, 0.033);
+      etiquette('SQ1 · I7', 0.92, 0.13, -0.045, portail, 0.033);
+      etiquette('S4 · I6', 0.32, 0.375, 0.12, portail, 0.033);
+    } else {
+      boite(1.3, 0.012, 0.03, mat(0x6f767c, { metalness: 0.5 }), 0.9, 0.006, 0, portail);          // rail au sol
+      const poteau = (x) => boite(0.05, 0.42, 0.05, mat(0x3a4146, { metalness: 0.4 }), x, 0.21, 0.07, portail);
+      poteau(0.32); poteau(0.94);
+      vantail = groupe(0.355, 0.03, 0, portail);
+      const fer = mat(0x2e6b4f, { metalness: 0.35, roughness: 0.5 });
+      boite(0.55, 0.025, 0.02, fer, 0.275, 0.0125, 0, vantail); boite(0.55, 0.025, 0.02, fer, 0.275, 0.33, 0, vantail);
+      for (let k = 0; k <= 11; k++) boite(0.012, 0.32, 0.012, fer, 0.006 + k * 0.0489, 0.17, 0, vantail);
+      for (const x of [0.04, 0.5]) cylindre(0.018, 0.012, mat(0x222222), x, -0.012, 0, vantail, 'z');
+      boite(0.03, 0.015, 0.02, mat(0xf2b705), 0.012, 0.0, -0.025, vantail);                          // came
+      // moteur de portail
+      const motPortail = groupe(1.0, 0, -0.1, portail);
+      boite(0.14, 0.2, 0.12, mat(0xe9ebea), 0, 0.1, 0, motPortail); boite(0.14, 0.03, 0.12, mat(0x8f969c), 0, 0.215, 0, motPortail);
+      etiquette('M2 portail', 0, 0.28, 0, motPortail, 0.035);
+      // fins de course à galet
+      function finDeCourse(x, nom) {
+        const g = groupe(x, 0, -0.045, portail);
+        boite(0.035, 0.05, 0.03, mat(0xd8a24a), 0, 0.025, 0, g);
+        const levier = groupe(0, 0.05, 0, g);
+        boite(0.004, 0.045, 0.004, mat(0x666666), 0, 0.022, 0, levier);
+        cylindre(0.008, 0.01, mat(0x222222), 0, 0.045, 0, levier, 'z');
+        etiquette(nom, 0, 0.13, 0, g, 0.033);
+        return levier;
+      }
+      levierFerme = finDeCourse(0.34, 'SQ2 · I8'); levierOuvert = finDeCourse(0.92, 'SQ1 · I7');
+      // cellule photoélectrique
+      for (const x of [0.32, 0.94]) { const c = boite(0.04, 0.07, 0.035, mat(0x2a3034), x, 0.12, 0.115, portail); cliquable(c, 'I9'); }
+      // feu orange
+      const feu = new T.Mesh(new T.CylinderGeometry(0.03, 0.035, 0.07, 20), mFeu); feu.position.set(0.94, 0.46, 0.07); portail.add(feu);
+      // bouton portail sur le poteau gauche
+      const s4 = groupe(0.32, 0.3, 0.1, portail);
+      boite(0.055, 0.07, 0.03, mat(0x8f969c), 0, 0, 0, s4);
+      teteS4 = cylindre(0.012, 0.012, mat(0x2e8a5c), 0, 0, 0.018, s4, 'z');
+      cliquable(s4, 'I6');
+      etiquette('S4 · I6', 0, 0.075, 0.02, s4, 0.033);
     }
-    const levierFerme = finDeCourse(0.34, 'SQ2 · I8'), levierOuvert = finDeCourse(0.92, 'SQ1 · I7');
-    // cellule photoélectrique
-    for (const x of [0.32, 0.94]) { const c = boite(0.04, 0.07, 0.035, mat(0x2a3034), x, 0.12, 0.115, portail); cliquable(c, 'I9'); }
     const faisceau = cylindre(0.002, 0.58, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.55 }), 0.63, 0.12, 0.115, portail, 'x', 6);
     etiquette('B1 · I9', 0.32, 0.2, 0.14, portail, 0.033);
     const obstacle = boite(0.16, 0.14, 0.32, mat(0xb98a55, { roughness: 0.9 }), 0.6, 0.07, 0.1, portail);   // carton
     obstacle.visible = false;
-    // feu orange
-    const mFeu = new T.MeshStandardMaterial({ color: 0xf5a623, emissive: 0xff8c00, emissiveIntensity: 0, transparent: true, opacity: 0.9, roughness: 0.3 });
-    const feu = new T.Mesh(new T.CylinderGeometry(0.03, 0.035, 0.07, 20), mFeu); feu.position.set(0.94, 0.46, 0.07); portail.add(feu);
     const lumFeu = new T.PointLight(0xff9a1a, 0, 1.2, 2); lumFeu.position.set(0.94, 0.5, 0.12); portail.add(lumFeu);
     etiquette('H3 · Q7', 0.94, 0.55, 0.07, portail, 0.033);
-    // bouton portail sur le poteau gauche
-    const s4 = groupe(0.32, 0.3, 0.1, portail);
-    boite(0.055, 0.07, 0.03, mat(0x8f969c), 0, 0, 0, s4);
-    const teteS4 = cylindre(0.012, 0.012, mat(0x2e8a5c), 0, 0, 0.018, s4, 'z');
-    cliquable(s4, 'I6');
-    etiquette('S4 · I6', 0, 0.075, 0.02, s4, 0.033);
 
     // ---------------------------------------------------------------- chemin de câbles + câbles + tubes IRL
     const fil = mat(0xa8adb0, { metalness: 0.8, roughness: 0.3 });

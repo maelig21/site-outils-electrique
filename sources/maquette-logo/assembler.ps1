@@ -26,6 +26,10 @@ foreach ($repere in $morceaux.Keys) {
 $glb = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$d\blender\module-logo.glb"))
 if (-not $html.Contains('/*MODULEGLB*/')) { throw 'repère /*MODULEGLB*/ introuvable' }
 $html = $html.Replace('/*MODULEGLB*/', "window.MODULE_LOGO_GLB = '$glb';")
+# moteur, table et portail modélisés dans Blender (blender/atelier.glb), partagés avec la maquette Zelio
+$atelier = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$d\blender\atelier.glb"))
+if (-not $html.Contains('/*ATELIERGLB*/')) { throw 'repère /*ATELIERGLB*/ introuvable' }
+$html = $html.Replace('/*ATELIERGLB*/', "window.ATELIER_GLB = '$atelier';")
 $dest = Join-Path $d '..\..\applications\maquette-logo.html'
 [IO.File]::WriteAllText($dest, $html, $enc)
 "OK $((Get-Item $dest).Length) octets -> applications/maquette-logo.html"

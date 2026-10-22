@@ -13,6 +13,7 @@ $morceaux = [ordered]@{
   '/*MOTEUR*/'  = "$d\moteur.js"
   '/*THREE*/'   = "$d\..\maquette-logo\vendor\three.min.js"        # three.js r128 (MIT)
   '/*ORBIT*/'   = "$d\..\maquette-logo\vendor\OrbitControls.js"
+  '/*LECTEURGLB*/' = "$d\..\maquette-logo\lecteur-glb.js"
   '/*BOX3D*/'   = "$d\..\maquette-logo\box3d.js"
   '/*BOXPROJET*/'  = "$d\..\commun\box-projet.js"
   '/*LECTEURSCH*/' = "$d\..\commun\lecteur-sch.js"
@@ -22,6 +23,10 @@ foreach ($repere in $morceaux.Keys) {
   if (-not $html.Contains($repere)) { throw "repère $repere introuvable" }
   $html = $html.Replace($repere, [IO.File]::ReadAllText($morceaux[$repere], $enc))
 }
+# moteur, table et portail modélisés dans Blender (maquette-logo/blender/atelier.glb), embarqués en base64
+$atelier = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$d\..\maquette-logo\blender\atelier.glb"))
+if (-not $html.Contains('/*ATELIERGLB*/')) { throw 'repère /*ATELIERGLB*/ introuvable' }
+$html = $html.Replace('/*ATELIERGLB*/', "window.ATELIER_GLB = '$atelier';")
 $dest = Join-Path $d '..\..\applications\maquette-zelio.html'
 [IO.File]::WriteAllText($dest, $html, $enc)
 "OK $((Get-Item $dest).Length) octets -> applications/maquette-zelio.html"
