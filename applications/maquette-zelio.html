@@ -2495,7 +2495,7 @@
       for (const [d, ok] of [[Q1M, etat.q1m], [Q2M, etat.q2m]]) { d.bouton.rotation.z = ok ? 0 : -Math.PI / 4; d.drapeau.visible = !ok; }
       drapeauF2.visible = etat.f2; boutonF2.position.z = etat.f2 ? 0.072 : 0.065;
       levierQ0.position.y = 0.012;
-      roue.rotation.y = etat.angle;
+      disque.rotation.x = -etat.angle;                          // rotation autour de l'arbre (axe x) ; vu depuis le disque : avant = sens horaire ↻
       const sens = etat.vitesse > 0.05 ? 'AVANT ↻' : etat.vitesse < -0.05 ? 'ARRIÈRE ↺' : 'arrêt';
       if (fleche.userData.texte !== sens) {                     // étiquette du sens de rotation, refaite à chaque changement
         const neuf = etiquette('M1 · ' + sens, 0, 0.2, 0, moteur, 0.04, sens === 'arrêt' ? 'rgba(28,34,38,.82)' : 'rgba(30,125,58,.9)');
