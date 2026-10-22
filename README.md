@@ -1,6 +1,6 @@
 # Outils électricité
 
-Site regroupant quatre applications pédagogiques pour l'électricité du bâtiment (nom et logo à définir) :
+Site regroupant cinq applications pédagogiques pour l'électricité du bâtiment (nom et logo à définir) :
 
 | Application | Fichier | Rôle |
 |---|---|---|
