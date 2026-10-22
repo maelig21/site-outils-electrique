@@ -37,12 +37,12 @@
       for (const c of enfants(enfant(folio, 'Comp_folio'), 'symb_comp')) {
         const r = enfant(c, 'repère_électrique');
         const car = r ? texte(r, 'caractères') : '', idx = r ? texte(r, 'index') : '';
-        const macro = enfant(enfant(c, 'tab_macro'), 'Macro_Symb');
-        const nb = macro ? +texte(macro, 'n_bibli') : -1;
+        // un appareil peut regrouper plusieurs symboles (module logique : alimentation + blocs d'entrées + sorties)
+        const macros = enfants(enfant(c, 'tab_macro'), 'Macro_Symb').map(m => symboles[+texte(m, 'n_bibli')] || '');
         comps.push({
           cle: f + ':' + texte(c, 'n_macro'), folio: nomFolio,
           rep: car ? car + (idx && idx !== '0' ? idx : '') : '',
-          symbole: symboles[nb] || '',
+          symbole: macros[0] || '', macros,
           bornes: enfants(enfant(c, 'Les_bornes'), 'string').map(s => s.textContent.trim()),
         });
       }
@@ -79,7 +79,7 @@
 
   // ---- reconnaissance des appareils d'après le nom du symbole
   const famille = c => {
-    const s = sansAccent(c.symbole + ' ' + c.rep);
+    const s = sansAccent(c.symbole + ' ' + (c.macros || []).join(' ') + ' ' + c.rep);
     if (/zelio|logo|module (programmable|logique)|millenium|\bapi\b|automate/.test(s)) return 'automate';
     if (/source|alimentation|batterie|pile|transformateur|redresseur|onduleur/.test(s)) return 'alim';
     if (/fusible|disjoncteur|sectionneur|parafoudre|differentiel/.test(s)) return 'protection';
@@ -92,12 +92,13 @@
     const s = sansAccent(c.symbole);
     const nf = /\b(nf|nc)\b|ouverture/.test(s);
     if (/arret.{0,3}urgence|\batu\b|coup de poing|\bau\b/.test(s)) return { type: 'au' };
-    if (/thermique/.test(s)) return { type: 'thermique' };
+    if (/thermique/.test(s)) return { type: 'thermique', nf: /\bno\b|fermeture|97/.test(s) };     // contact 97-98 (à fermeture) : signal inversé
     if (/sonde|0-10|potentiometre|analogique/.test(s)) return { type: 'sonde' };
     if (/crepuscul|luminosite/.test(s)) return { type: 'crepuscule' };
     if (/thermostat|hygrostat|pressostat|niveau|debit/.test(s)) return { type: 'thermostat', nf };
     if (/infrarouge|mouvement|presence|detecteur (d.)?ir/.test(s)) return { type: 'detecteur', nf };
     if (/cellule|barrage|photo/.test(s)) return { type: 'cellule', nf };
+    if (/rotative|selecteur|commutateur|tete tournante/.test(s)) return { type: 'selecteur', nf };
     if (/portail.*ouvert/.test(s)) return { type: 'portailOuvert', nf };
     if (/portail.*ferme/.test(s)) return { type: 'portailFerme', nf };
     if (/volet.*haut/.test(s)) return { type: 'voletHaut', nf };
@@ -132,12 +133,18 @@
     const R = reseaux(schema);
     const parCle = new Map(schema.comps.map(c => [c.cle, c]));
     // l'automate : le composant qui a le plus de bornes I… / Q…
-    const bornesIQ = c => c.bornes.map(nomBorne).filter(b => /^[IQ][0-9A-Z]{1,2}(\.\d)?$/.test(b));
+    // (bornes de la liste du symbole + bornes réellement câblées ; un « module logique » SchemaPlic nomme ses sorties
+    //  par paires 11-12, 21-22… : la sortie n° k a les bornes « k1 » et « k2 »)
+    const bornesTout = c => [...new Set([...c.bornes.map(nomBorne), ...R.bornesDe(c.cle)])].filter(Boolean);
+    const sortiesModule = c => (c.macros || []).some(m => /sortie module logique/.test(sansAccent(m)))
+      ? [...new Set(bornesTout(c).filter(b => /^[1-9][12]$/.test(b)).map(b => b[0]))].sort() : [];
+    const bornesIQ = c => [...bornesTout(c).filter(b => /^[IQ][0-9A-Z]{1,2}(\.\d)?$/.test(b)), ...sortiesModule(c).map(k => 'Q' + k)];
     const candidats = schema.comps.filter(c => bornesIQ(c).some(b => b[0] === 'I') && bornesIQ(c).some(b => b[0] === 'Q'));
     candidats.sort((a, b) => (famille(b) === 'automate') - (famille(a) === 'automate') || bornesIQ(b).length - bornesIQ(a).length);
     const api = candidats[0];
-    if (!api) throw new Error('aucun automate (LOGO!, Zelio, module logique) n\'a été trouvé dans ce schéma');
-    const automate = /logo|siemens/.test(sansAccent(api.symbole)) ? 'logo' : 'zelio';
+    if (!api) throw new Error('aucun automate (LOGO!, Zelio, module logique) n\'a été trouvé dans ce schéma : c\'est sans doute un montage en logique câblée (contacteurs, boutons), sans programme à tester');
+    const nomApi = sansAccent(api.symbole + ' ' + (api.macros || []).join(' '));
+    const automate = /logo|siemens/.test(nomApi) ? 'logo' : /zelio|schneider/.test(nomApi) ? 'zelio' : 'module';   // « module » : module logique générique
     const rapport = [], es = [];
     rapport.push('Automate : ' + (api.rep || '?') + ' (' + nomLisible(api) + ').');
 
@@ -176,21 +183,23 @@
     }
 
     // ---- entrées
-    const bornesApi = api.bornes.map(nomBorne);
+    const bornesApi = bornesTout(api);
+    const paires = sortiesModule(api);
     for (const b of bornesApi.filter(b => /^I[0-9A-Z]{1,2}$/.test(b))) {
       const reseau = R.reseauDe(api.cle, b);
       const app = appareilsDu(reseau, new Set());
       if (!app.length) continue;
       const { c } = app[0];
       const t = typeEntree(c);
-      es.push({ rep: b, type: t.type, app: c.rep, nom: nomLisible(c), nf: !!t.nf && !['bpNF', 'au', 'thermique', 'sonde'].includes(t.type) });
+      es.push({ rep: b, type: t.type, app: c.rep, nom: nomLisible(c), nf: !!t.nf && !['bpNF', 'au', 'sonde'].includes(t.type) });
       if (app.length > 1) rapport.push(b + ' : plusieurs appareils raccordés (' + app.map(a => a.c.rep).join(', ') + '), seul ' + c.rep + ' est retenu.');
     }
 
     // ---- sorties : Qn, Qn.1 / Qn.2 (Zelio), Qn + borne « 'nn » qui suit (LOGO!)
-    const sorties = [...new Set(bornesApi.filter(b => /^Q[0-9A-Z]{1,2}(\.\d)?$/.test(b)).map(b => b.split('.')[0]))];
+    const sorties = [...new Set([...bornesApi.filter(b => /^Q[0-9A-Z]{1,2}(\.\d)?$/.test(b)).map(b => b.split('.')[0]), ...paires.map(k => 'Q' + k)])];
     const bornesDe = q => {
       const t = bornesApi.filter(b => b === q || b.startsWith(q + '.'));
+      if (paires.includes(q.slice(1))) t.push(q.slice(1) + '1', q.slice(1) + '2');
       const i = api.bornes.findIndex(b => nomBorne(b) === q);
       if (i >= 0 && /^'/.test(api.bornes[i + 1] || '')) t.push(nomBorne(api.bornes[i + 1]));
       return t;
@@ -246,7 +255,8 @@
     if (!es.some(l => l.type === 'portailOuvrir')) for (const l of es) if (l.type === 'cellule') l.type = 'fdc';
     const sansAppareil = [...bornesApi.filter(b => /^I[0-9A-Z]{1,2}$/.test(b)), ...sorties].filter(b => !es.some(l => l.rep === b));
     if (sansAppareil.length) rapport.push('Bornes sans appareil trouvé : ' + sansAppareil.join(', ') + '.');
-    es.sort((a, b) => (a.rep[0] === b.rep[0] ? 0 : a.rep[0] === 'I' ? -1 : 1));
+    const ordre = r => (r[0] === 'I' ? 0 : 1000) + parseInt(r.slice(1), 36);
+    es.sort((a, b) => ordre(a.rep) - ordre(b.rep));
     return {
       fiche: { format: 'fiche-cablage', version: 1, titre: String(nomFichier || '').replace(/\.sch$/i, ''), automate, es },
       rapport,

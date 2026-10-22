@@ -189,7 +189,7 @@
       if (/\.sch$/i.test(f.name) || /<Cls_Schema/.test(txt.slice(0, 600))) {
         const r = global.LecteurSchemaplic.versFiche(txt, f.name);
         const avert = [...r.rapport];
-        if (r.fiche.automate !== modele) avert.unshift('Ce schéma utilise un automate ' + (r.fiche.automate === 'logo' ? 'LOGO!' : 'Zelio') + ' : vérifiez les numéros des bornes.');
+        if (r.fiche.automate !== modele && r.fiche.automate !== 'module') avert.unshift('Ce schéma utilise un automate ' + (r.fiche.automate === 'logo' ? 'LOGO!' : 'Zelio') + ' : vérifiez les numéros des bornes.');
         r.fiche.automate = modele;
         return { fiche: BP.normaliser(r.fiche), rapport: ['Schéma SchemaPlic lu : fiche proposée, à vérifier.', ...avert] };
       }
