@@ -98,6 +98,10 @@
     if (/thermostat|hygrostat|pressostat|niveau|debit/.test(s)) return { type: 'thermostat', nf };
     if (/infrarouge|mouvement|presence|detecteur (d.)?ir/.test(s)) return { type: 'detecteur', nf };
     if (/cellule|barrage|photo/.test(s)) return { type: 'cellule', nf };
+    if (/portail.*ouvert/.test(s)) return { type: 'portailOuvert', nf };
+    if (/portail.*ferme/.test(s)) return { type: 'portailFerme', nf };
+    if (/volet.*haut/.test(s)) return { type: 'voletHaut', nf };
+    if (/volet.*bas/.test(s)) return { type: 'voletBas', nf };
     if (/fin de course|position|came|verin|\bils\b|optique|inductif|capacitif|proximite|magnetique/.test(s)) return { type: 'fdc', nf };
     if (/bouton|\bbp|poussoir|pedale/.test(s)) return { type: nf ? 'bpNF' : 'bp' };
     if (/selecteur|interrupteur|commutateur|inter a clef|tete tournante|tirette|inverseur/.test(s)) return { type: 'selecteur', nf };
@@ -106,6 +110,7 @@
   function typeRecepteur(c) {
     const s = sansAccent(c.symbole);
     if (/volet/.test(s)) return 'volet';
+    if (/portail/.test(s)) return 'portail';
     if (/moteur|motor/.test(s)) return 'moteur';
     if (/gyrophare|clignotant|flash/.test(s)) return 'feu';
     if (/voyant|led\b/.test(s)) return /rouge/.test(s) ? 'voyantR' : /orange|jaune/.test(s) ? 'voyantO' : /blanc|bleu/.test(s) ? 'voyantB' : 'voyantV';
@@ -119,8 +124,11 @@
   const majuscule = s => s ? s[0].toUpperCase() + s.slice(1) : s;
   const nomLisible = c => majuscule(c.symbole.replace(/^fab\s*-\s*[^-]+-\s*/i, '').replace(/\.$/, '').trim());
 
-  function versFiche(texteXml, nomFichier) {
-    const schema = lireXml(texteXml);
+  function versFiche(texteXml, nomFichier) { return analyser(lireXml(texteXml), nomFichier); }
+
+  // analyse d'un schéma déjà lu : { comps: [{ cle, rep, symbole, bornes }], fils: [{ a: { comp, borne }, b, equip }] }
+  // (sert aussi à l'éditeur de schémas du site, qui fournit ses propres symboles)
+  function analyser(schema, nomFichier) {
     const R = reseaux(schema);
     const parCle = new Map(schema.comps.map(c => [c.cle, c]));
     // l'automate : le composant qui a le plus de bornes I… / Q…
@@ -213,7 +221,7 @@
     // un moteur commandé par deux sorties = deux sens de marche ; numéros de moteurs dans l'ordre d'apparition
     const numMoteur = new Map();
     for (const ch of charges) {
-      const t = famille(ch.c) === 'moteur' || typeRecepteur(ch.c) === 'moteur' || typeRecepteur(ch.c) === 'volet' ? 'moteur' : typeRecepteur(ch.c);
+      const t = ['volet', 'portail'].includes(typeRecepteur(ch.c)) || famille(ch.c) === 'moteur' || typeRecepteur(ch.c) === 'moteur' ? 'moteur' : typeRecepteur(ch.c);
       ch.type = t;
       if (t === 'moteur' && !numMoteur.has(ch.c.cle)) numMoteur.set(ch.c.cle, numMoteur.size + 1);
     }
@@ -224,6 +232,7 @@
         moteur = numMoteur.get(ch.c.cle);
         const memes = charges.filter(x => x.type === 'moteur' && x.c.cle === ch.c.cle);
         if (typeRecepteur(ch.c) === 'volet' && memes.length > 1) type = memes[0] === ch ? 'voletMonter' : 'voletDescendre';
+        else if (typeRecepteur(ch.c) === 'portail') type = memes[0] === ch ? 'portailOuvrir' : 'portailFermer';
         else if (memes.length > 1) type = memes[0] === ch ? 'moteurAvant' : 'moteurArriere';
       }
       if (!ch.type) rapport.push(ch.q + ' : récepteur « ' + nomLisible(ch.c) + ' » non reconnu, mis en éclairage. À corriger.');
@@ -244,5 +253,5 @@
     };
   }
 
-  global.LecteurSchemaplic = { versFiche, lireXml };
+  global.LecteurSchemaplic = { versFiche, lireXml, analyser };
 })(typeof window !== 'undefined' ? window : globalThis);

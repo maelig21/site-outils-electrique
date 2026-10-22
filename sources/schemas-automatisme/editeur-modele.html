@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schémas d'automatisme</title>
+<!--
+  Éditeur de schémas d'automatisme (schéma développé) : symboles normalisés dessinés pour le site,
+  automates LOGO! et Zelio, tracé des fils, cartouche, impression A3.
+  Le schéma est analysé (même moteur que l'import SchemaPlic, sources/commun/lecteur-sch.js) pour produire
+  la FICHE DE CÂBLAGE qui construit la box 3D des maquettes LOGO! / Zelio.
+  FICHIER GÉNÉRÉ par sources/schemas-automatisme/assembler.ps1 : modifier editeur-modele.html.
+-->
+<style>
+/*POLICES*/
+  :root {
+    --rail-bg: #1F2529; --rail-ink: #B9C3C7; --bg: #E6EAE8; --surface: #FAFBFA; --surface-2: #F0F3F1;
+    --text: #1C2226; --text-2: #5B666C; --line: #D3D9D6; --primary: #23704A; --on-primary: #FFFFFF;
+    --accent: #E8A317; --ok: #1E7D3A; --warn: #9A5B00; --err: #B3261E; --info: #2D5F86;
+    --ok-bg: #E2F1E6; --warn-bg: #FBF0D9; --err-bg: #F8E1DF; --info-bg: #E3ECF3;
+    --sel: #2F7DE1; --fil: #1C2226;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --rail-bg: #151A1D; --rail-ink: #9CA8AD; --bg: #111517; --surface: #191F22; --surface-2: #20272B;
+      --text: #E6ECEA; --text-2: #9AA7AD; --line: #2C363B; --primary: #4CB27A; --on-primary: #0C1A12;
+      --accent: #F0B43A; --ok: #6FD08C; --warn: #F2B84B; --err: #FF8A80; --info: #8DB8E0;
+      --ok-bg: #16301F; --warn-bg: #33270F; --err-bg: #3A1A18; --info-bg: #16283A;
+    }
+  }
+  :root[data-theme="dark"] {
+    --rail-bg: #151A1D; --rail-ink: #9CA8AD; --bg: #111517; --surface: #191F22; --surface-2: #20272B;
+    --text: #E6ECEA; --text-2: #9AA7AD; --line: #2C363B; --primary: #4CB27A; --on-primary: #0C1A12;
+    --accent: #F0B43A; --ok: #6FD08C; --warn: #F2B84B; --err: #FF8A80; --info: #8DB8E0;
+    --ok-bg: #16301F; --warn-bg: #33270F; --err-bg: #3A1A18; --info-bg: #16283A;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: Barlow, Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; display: flex; flex-direction: column; overflow: hidden; }
+  button, select, input { font: inherit; color: inherit; }
+  h2, h3, .titre { font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-weight: 600; }
+
+  .barre { background: var(--rail-bg); color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; flex: none; }
+  .barre .titre { font-size: 19px; margin-right: 6px; }
+  .barre .info { color: var(--rail-ink); font-size: 14px; flex: 1; min-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 13px; cursor: pointer; font-weight: 600; font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-size: 15px; white-space: nowrap; }
+  .btn:hover { border-color: var(--primary); }
+  .btn[hidden] { display: none; }
+  .barre .btn { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.14); color: #fff; }
+  .barre .btn:hover { background: rgba(255,255,255,.16); }
+  .barre .btn.principal { background: var(--accent); border-color: var(--accent); color: #1C2226; }
+
+  .travail { flex: 1; display: grid; grid-template-columns: 230px minmax(0, 1fr) 270px; min-height: 0; }
+  .palette { overflow-y: auto; background: var(--surface); border-right: 1px solid var(--line); padding: 10px; }
+  .palette h3 { margin: 10px 2px 6px; font-size: 14px; color: var(--text-2); text-transform: uppercase; letter-spacing: .3px; }
+  .palette h3:first-child { margin-top: 0; }
+  .palette .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .palette button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 4px 4px 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 1.15; text-align: center; min-height: 74px; }
+  .palette button:hover, .palette button.actif { border-color: var(--primary); background: var(--ok-bg); }
+  .palette svg { width: 44px; height: 44px; }
+  .palette svg * { vector-effect: non-scaling-stroke; }
+
+  .zone { position: relative; overflow: hidden; background: #8C979C; cursor: default; }
+  .zone svg { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .zone.pan { cursor: grabbing; }
+  .zone.poser { cursor: copy; }
+  .aide-zone { position: absolute; left: 10px; bottom: 10px; right: 10px; background: rgba(250,251,250,.92); color: #1C2226; border-radius: 10px; padding: 7px 10px; font-size: 13px; line-height: 1.4; pointer-events: none; }
+  .zoom { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; }
+  .zoom .btn { padding: 4px 10px; background: rgba(250,251,250,.92); color: #1C2226; }
+
+  .proprietes { overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); padding: 12px 14px; }
+  .proprietes h3 { margin: 0 0 8px; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .proprietes h3::before { content: ""; width: 4px; height: 17px; border-radius: 2px; background: var(--accent); }
+  .proprietes label { display: block; font-size: 13px; color: var(--text-2); margin: 10px 0 3px; font-weight: 600; }
+  .proprietes input, .proprietes select { width: 100%; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 6px 8px; }
+  .proprietes .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .proprietes .actions .btn { padding: 6px 10px; font-size: 14px; }
+  .proprietes p { font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
+  .proprietes kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+
+  /* dessin (unités : mm) */
+  .feuille { fill: #fff; }
+  .cadre { fill: none; stroke: #1C2226; stroke-width: .5; }
+  .grille-pt { fill: #c9cfcc; }
+  .sym * { vector-effect: none; }
+  .trait { fill: none; stroke: #1C2226; stroke-width: .35; stroke-linecap: round; stroke-linejoin: round; }
+  .trait.plein { fill: #1C2226; }
+  .trait.blanc { fill: #fff; }
+  .tirets { fill: none; stroke: #1C2226; stroke-width: .3; stroke-dasharray: 1.2 .9; }
+  .txt { font: 600 3.2px Barlow, Arial, sans-serif; fill: #1C2226; }
+  .txt.rep { font-size: 3.6px; font-weight: 700; }
+  .txt.petit { font-size: 2.4px; font-weight: 600; fill: #3d464b; }
+  .txt.nom { font-size: 2.6px; font-weight: 500; fill: #5B666C; }
+  .borne { fill: transparent; stroke: transparent; stroke-width: .25; cursor: crosshair; }
+  .sym:hover .borne, .zone.fil-actif .borne { fill: #fff; stroke: #1C2226; }
+  .borne:hover, .borne.cible { fill: var(--accent); stroke: var(--accent); }
+  .zone-sym { fill: transparent; cursor: move; }
+  .sym.sel .zone-sym { fill: rgba(47,125,225,.10); stroke: var(--sel); stroke-width: .4; stroke-dasharray: 1.5 1; }
+  .fil { fill: none; stroke: var(--fil); stroke-width: .4; stroke-linejoin: round; }
+  .fil.sel { stroke: var(--sel); stroke-width: .7; }
+  .fil-zone { fill: none; stroke: transparent; stroke-width: 3; cursor: pointer; }
+  .fil-provisoire { fill: none; stroke: var(--sel); stroke-width: .5; stroke-dasharray: 1.2 .8; }
+  .noeud { fill: #1C2226; }
+  .cart rect { fill: none; stroke: #1C2226; stroke-width: .35; }
+
+  dialog.fen { max-width: 860px; width: calc(100% - 24px); border: 0; border-radius: 16px; padding: 20px 22px; background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  dialog.fen::backdrop { background: rgba(20, 26, 28, .55); }
+  .fen h2 { margin: 0 0 6px; font-size: 23px; }
+  .fen table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+  .fen th, .fen td { text-align: left; border-bottom: 1px solid var(--line); padding: 5px 6px; }
+  .fen th { color: var(--text-2); font-size: 12.5px; }
+  .fen .msg div { border-radius: 10px; padding: 8px 11px; margin-top: 6px; font-size: 14px; line-height: 1.4; }
+  .fen .av { background: var(--warn-bg); color: var(--warn); }
+  .fen .ok { background: var(--ok-bg); color: var(--ok); }
+  .fen .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+  .fen .btn.principal { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .fen .defile { max-height: 52vh; overflow: auto; }
+
+  @media (max-width: 980px) {
+    .travail { grid-template-columns: 180px minmax(0, 1fr); }
+    .proprietes { display: none; }
+    .proprietes.ouvert { display: block; position: absolute; right: 0; top: 0; bottom: 0; width: 270px; z-index: 5; box-shadow: -8px 0 20px rgba(0,0,0,.15); }
+  }
+  @media (max-width: 640px) {
+    .travail { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+    .palette { max-height: 150px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .palette .grille { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  }
+  @media print {
+    @page { size: A3 landscape; margin: 6mm; }
+    body { display: block; height: auto; overflow: visible; background: #fff; }
+    .barre, .palette, .proprietes, .aide-zone, .zoom, dialog { display: none !important; }
+    .travail { display: block; }
+    .zone { background: #fff; overflow: visible; height: auto; }
+    .zone svg { width: 100%; height: auto; }
+    .borne, .grille-pt, .zone-sym { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="barre">
+  <span class="titre">Schémas d'automatisme</span>
+  <button class="btn" id="nouveau" title="Commencer un nouveau schéma">🗋 Nouveau</button>
+  <button class="btn" id="ouvrir" title="Ouvrir un schéma enregistré (.schema.json)">📂 Ouvrir</button>
+  <input type="file" id="choix" accept=".json" hidden>
+  <button class="btn" id="enregistrer" title="Enregistrer le schéma dans un fichier (.schema.json)">💾 Enregistrer</button>
+  <button class="btn" id="exemple" title="Ouvrir un schéma d'exemple (moteur deux sens, LOGO!)">Exemple</button>
+  <button class="btn" id="imprimer" title="Imprimer le folio (A3 paysage)">🖨 Imprimer</button>
+  <button class="btn principal" id="tester" title="Analyser le schéma et le tester dans la maquette LOGO! ou Zelio">▶ Tester dans la maquette</button>
+  <span class="info" id="info">Brouillon enregistré automatiquement dans ce navigateur</span>
+</div>
+
+<div class="travail">
+  <nav class="palette" id="palette" aria-label="Symboles"></nav>
+  <div class="zone" id="zone">
+    <svg id="dessin" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="zoom"><button class="btn" id="zoom-moins" title="Dézoomer">−</button><button class="btn" id="zoom-ajuster" title="Voir tout le folio">Folio</button><button class="btn" id="zoom-plus" title="Zoomer">+</button></div>
+    <div class="aide-zone" id="aide-zone"></div>
+  </div>
+  <aside class="proprietes" id="proprietes"></aside>
+</div>
+
+<dialog class="fen" id="fen-test" aria-labelledby="t-test">
+  <h2 id="t-test">Fiche de câblage tirée du schéma</h2>
+  <p style="color:var(--text-2);margin:0;font-size:14px">Ce que la maquette va construire : l'appareil raccordé sur chaque entrée et chaque sortie de l'automate.</p>
+  <div class="msg" id="test-msg"></div>
+  <div class="defile"><table id="test-table"></table></div>
+  <div class="actions">
+    <button class="btn" id="test-fermer">Fermer</button>
+    <button class="btn" id="test-fiche" title="Enregistrer la fiche (.fiche.json) pour l'ouvrir dans la maquette">💾 Enregistrer la fiche</button>
+    <button class="btn principal" id="test-aller">▶ Ouvrir dans la maquette</button>
+  </div>
+</dialog>
+
+<script>
+/*LECTEURSCH*/
+</script>
+<script>
+'use strict';
+// ===================================================================== éditeur de schémas d'automatisme
+const $ = s => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const echap = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const memoire = {
+  lire(k, d) { try { const v = localStorage.getItem('schemas-auto.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  ecrire(k, v) { try { localStorage.setItem('schemas-auto.' + k, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } },
+};
+const NS = 'http://www.w3.org/2000/svg';
+const PAS = 5;                                  // grille en mm
+const FOLIO = { w: 420, h: 297 };               // A3 paysage
+const snap = v => Math.round(v / PAS) * PAS;
+
+// ---------------------------------------------------------------- bibliothèque de symboles
+// chaque symbole : origine au centre (sauf rail), bornes { n, x, y } sur la grille de 5 mm,
+// dessin(p) : SVG en mm, semantique(p) : nom utilisé par l'analyse (mêmes mots-clés que les symboles SchemaPlic).
+const L = (d, c = 'trait') => `<path class="${c}" d="${d}"/>`;
+const C = (x, y, r, c = 'trait') => `<circle class="${c}" cx="${x}" cy="${y}" r="${r}"/>`;
+const T = (x, y, t, c = 'txt', a = 'middle') => `<text class="${c}" x="${x}" y="${y}" text-anchor="${a}">${echap(t)}</text>`;
+const fils2 = 'M0,-10V-4M0,10V4';                                      // amenées d'un appareil à deux bornes
+const contactNO = L(fils2 + 'M0,4L-3.5,-4.2');
+const contactNF = L(fils2 + 'M0,-4H2.6M0,4L3.2,-5');
+const deuxBornes = (a, b) => [{ n: a, x: 0, y: -10 }, { n: b, x: 0, y: 10 }];
+const FONCTIONS_FDC = { libre: '', portailOuvert: 'portail ouvert', portailFerme: 'portail fermé', voletHaut: 'volet haut', voletBas: 'volet bas' };
+const COULEURS = { vert: 'vert', rouge: 'rouge', orange: 'orange', blanc: 'blanc' };
+const AUTOMATES = {
+  'logo-8': { marque: 'logo', nom: 'LOGO! 230RCE', alim: ['L1', 'N'], e: 8, s: 4 },
+  'logo-12': { marque: 'logo', nom: 'LOGO! 230RCE + DM8', alim: ['L1', 'N'], e: 12, s: 8 },
+  'zelio-12': { marque: 'zelio', nom: 'Zelio SR2B201', alim: ['L', 'N'], e: 12, s: 8 },
+  'zelio-16': { marque: 'zelio', nom: 'Zelio SR3B261', alim: ['L', 'N'], e: 16, s: 10 },
+};
+const ZELIO = '123456789ABCDEFG';
+function bornesAutomate(p) {
+  const a = AUTOMATES[p.modele] || AUTOMATES['logo-8'];
+  const nomE = k => a.marque === 'zelio' ? 'I' + ZELIO[k] : 'I' + (k + 1);
+  const nomS = k => a.marque === 'zelio' ? 'Q' + ZELIO[k] : 'Q' + (k + 1);
+  const haut = [...a.alim, ...Array.from({ length: a.e }, (_, k) => nomE(k))];
+  const bas = Array.from({ length: a.s }, (_, k) => nomS(k));
+  const w = Math.max(haut.length, bas.length * 2) * 10 + 10, h = 40;
+  return { a, haut, bas, w, h };
+}
+const TYPES = {
+  rail: { cat: 'Alimentation', nom: 'Rail d\'alimentation', prefixe: '', props: { potentiel: 'L', longueur: 200 },
+    bornes: p => Array.from({ length: Math.round(p.longueur / PAS) + 1 }, (_, k) => ({ n: p.potentiel, x: k * PAS, y: 0 })),
+    boite: p => [-12, -3, p.longueur + 14, 6],
+    dessin: p => L(`M0,0H${p.longueur}`, 'trait') + `<path d="M0,0H${p.longueur}" style="stroke:#1C2226;stroke-width:.7"/>` + T(-2, 1.2, p.potentiel, 'txt rep', 'end'),
+    semantique: p => 'Alimentation ' + p.potentiel },
+  disjoncteur: { cat: 'Alimentation', nom: 'Disjoncteur', prefixe: 'Q', bornes: () => deuxBornes('1', '2'), boite: () => [-6, -10, 12, 20],
+    dessin: () => L(fils2 + 'M0,4L-3.5,-4.2M-1.4,-5.4l2.8,2.8M1.4,-5.4l-2.8,2.8') + L('M-1.8,-0.2H-5.5', 'tirets') + L('M-5.5,-1.6V1.2H-7'),
+    semantique: () => 'Disjoncteur' },
+  fusible: { cat: 'Alimentation', nom: 'Fusible', prefixe: 'F', bornes: () => deuxBornes('1', '2'), boite: () => [-4, -10, 8, 20],
+    dessin: () => L('M0,-10V10') + `<rect class="trait" x="-1.6" y="-5" width="3.2" height="10"/>`, semantique: () => 'Fusible' },
+  borne: { cat: 'Alimentation', nom: 'Borne', prefixe: 'X', bornes: () => [{ n: 'X', x: 0, y: -5 }, { n: 'X', x: 0, y: 5 }], boite: () => [-3, -5, 6, 10],
+    dessin: () => L('M0,-5V5') + C(0, 0, 1.3, 'trait blanc'), semantique: () => 'Borne' },
+
+  bpNO: { cat: 'Commande', nom: 'Bouton poussoir à fermeture', prefixe: 'S', bornes: () => deuxBornes('13', '14'), boite: () => [-9, -10, 13, 20],
+    dessin: () => contactNO + L('M-1.8,0H-6.5', 'tirets') + L('M-6.5,-2V2M-6.5,-2H-7.6M-6.5,2H-7.6'), semantique: () => 'Bouton poussoir NO' },
+  bpNF: { cat: 'Commande', nom: 'Bouton poussoir d\'arrêt (à ouverture)', prefixe: 'S', bornes: () => deuxBornes('11', '12'), boite: () => [-9, -10, 13, 20],
+    dessin: () => contactNF + L('M1.6,-0.6H-6.5', 'tirets') + L('M-6.5,-2V2M-6.5,-2H-7.6M-6.5,2H-7.6'), semantique: () => 'Bouton poussoir NF' },
+  au: { cat: 'Commande', nom: 'Arrêt d\'urgence', prefixe: 'S', bornes: () => deuxBornes('11', '12'), boite: () => [-10, -10, 14, 20],
+    dessin: () => contactNF + L('M1.6,-0.6H-6.2', 'tirets') + L('M-6.2,-2.8V2.8') + `<path class="trait" d="M-6.2,-2.8A2.8,2.8 0 0 0 -6.2,2.8"/>`, semantique: () => 'Arrêt d\'urgence coup de poing NF' },
+  selecteur: { cat: 'Commande', nom: 'Sélecteur / interrupteur', prefixe: 'S', bornes: () => deuxBornes('13', '14'), boite: () => [-9, -10, 13, 20],
+    dessin: () => contactNO + L('M-1.8,0H-6', 'tirets') + L('M-6,-2.2V2.2M-6,-2.2l-1.4,1.2M-6,2.2l-1.4,-1.2'), semantique: () => 'Sélecteur 2 positions NO' },
+  fdc: { cat: 'Commande', nom: 'Fin de course', prefixe: 'SQ', props: { contact: 'NO', fonction: 'libre' }, bornes: p => p.contact === 'NF' ? deuxBornes('21', '22') : deuxBornes('13', '14'), boite: () => [-9, -10, 13, 20],
+    dessin: p => (p.contact === 'NF' ? contactNF : contactNO) + L((p.contact === 'NF' ? 'M1.6,-0.6' : 'M-1.8,0') + 'H-5.6', 'tirets') + L('M-5.6,-2.4L-7.8,0L-5.6,2.4Z'),
+    semantique: p => 'Fin de course ' + (FONCTIONS_FDC[p.fonction] || '') + ' ' + p.contact },
+  detecteur: { cat: 'Commande', nom: 'Détecteur de présence', prefixe: 'B', props: { contact: 'NO' }, bornes: () => deuxBornes('13', '14'), boite: () => [-11, -10, 15, 20],
+    dessin: p => (p.contact === 'NF' ? contactNF : contactNO) + L('M-1.8,0H-5', 'tirets') + `<rect class="trait" x="-10" y="-2.6" width="5" height="5.2"/>` + T(-7.5, 1.1, 'IR', 'txt petit'),
+    semantique: p => 'Détecteur de mouvement (présence) ' + p.contact },
+  cellule: { cat: 'Commande', nom: 'Cellule photoélectrique', prefixe: 'B', bornes: () => deuxBornes('13', '14'), boite: () => [-11, -10, 15, 20],
+    dessin: () => contactNO + L('M-1.8,0H-5', 'tirets') + `<rect class="trait" x="-10" y="-2.6" width="5" height="5.2"/>` + L('M-9.2,-1.4l2.2,1.4l-2.2,1.4'), semantique: () => 'Cellule photoélectrique NO' },
+  crepuscule: { cat: 'Commande', nom: 'Interrupteur crépusculaire', prefixe: 'B', bornes: () => deuxBornes('13', '14'), boite: () => [-11, -10, 15, 20],
+    dessin: () => contactNO + L('M-1.8,0H-5', 'tirets') + `<rect class="trait" x="-10" y="-2.6" width="5" height="5.2"/>` + C(-7.5, 0, 1.2) + L('M-7.5,-2.1v-.6M-7.5,2.1v.6'), semantique: () => 'Interrupteur crépusculaire' },
+  thermostat: { cat: 'Commande', nom: 'Thermostat', prefixe: 'B', bornes: () => deuxBornes('13', '14'), boite: () => [-11, -10, 15, 20],
+    dessin: () => contactNO + L('M-1.8,0H-5', 'tirets') + `<rect class="trait" x="-10" y="-2.6" width="5" height="5.2"/>` + T(-7.5, 1.1, 'θ', 'txt petit'), semantique: () => 'Thermostat' },
+  sonde: { cat: 'Commande', nom: 'Sonde 0-10 V', prefixe: 'B', bornes: () => [{ n: '+', x: 0, y: -10 }, { n: 'S', x: 0, y: 10 }], boite: () => [-6, -10, 12, 20],
+    dessin: () => L('M0,-10V-5M0,10V5') + `<rect class="trait" x="-4.5" y="-5" width="9" height="10"/>` + T(0, -0.6, '0-10', 'txt petit') + T(0, 2.6, 'V', 'txt petit'), semantique: () => 'Sonde 0-10V' },
+  thermique: { cat: 'Commande', nom: 'Contact du relais thermique', prefixe: 'F', bornes: () => deuxBornes('95', '96'), boite: () => [-9, -10, 13, 20],
+    dessin: () => contactNF + L('M1.6,-0.6H-4.5', 'tirets') + L('M-4.5,-2H-6V0H-7.5V2'), semantique: () => 'Contact relais thermique NF' },
+
+  bobine: { cat: 'Relais', nom: 'Bobine de contacteur / relais', prefixe: 'KM', bornes: () => deuxBornes('A1', 'A2'), boite: () => [-6, -10, 12, 20],
+    dessin: () => L('M0,-10V-3M0,10V3') + `<rect class="trait" x="-4.5" y="-3" width="9" height="6"/>`, semantique: () => 'Bobine contacteur KM' },
+  contactNO: { cat: 'Relais', nom: 'Contact de relais à fermeture', prefixe: 'KM', bornes: () => deuxBornes('13', '14'), boite: () => [-5, -10, 9, 20],
+    dessin: () => contactNO, semantique: () => 'Contact NO' },
+  contactNF: { cat: 'Relais', nom: 'Contact de relais à ouverture', prefixe: 'KM', bornes: () => deuxBornes('21', '22'), boite: () => [-5, -10, 9, 20],
+    dessin: () => contactNF, semantique: () => 'Contact NF' },
+
+  voyant: { cat: 'Récepteurs', nom: 'Voyant', prefixe: 'H', props: { couleur: 'vert' }, bornes: () => deuxBornes('X1', 'X2'), boite: () => [-6, -10, 12, 20],
+    dessin: p => L('M0,-10V-4M0,10V4') + C(0, 0, 4, 'trait blanc') + L('M-2.8,-2.8L2.8,2.8M2.8,-2.8L-2.8,2.8') + T(6.5, 4.2, p.couleur ? p.couleur[0].toUpperCase() : '', 'txt petit'), semantique: p => 'Voyant ' + p.couleur },
+  lampe: { cat: 'Récepteurs', nom: 'Lampe / éclairage', prefixe: 'E', bornes: () => deuxBornes('1', '2'), boite: () => [-6, -10, 12, 20],
+    dessin: () => L('M0,-10V-4.5M0,10V4.5') + C(0, 0, 4.5, 'trait blanc') + L('M-3.2,-3.2L3.2,3.2M3.2,-3.2L-3.2,3.2'), semantique: () => 'Lampe éclairage' },
+  moteur: { cat: 'Récepteurs', nom: 'Moteur', prefixe: 'M', props: { usage: 'moteur' }, bornes: () => deuxBornes('1', '2'), boite: () => [-7, -10, 14, 20],
+    dessin: p => L('M0,-10V-6M0,10V6') + C(0, 0, 6, 'trait blanc') + T(0, 1.4, 'M', 'txt rep') + (p.usage !== 'moteur' ? T(9, 1, p.usage === 'portail' ? 'portail' : 'volet', 'txt petit', 'start') : ''),
+    semantique: p => p.usage === 'portail' ? 'Moteur portail' : p.usage === 'volet' ? 'Moteur volet roulant' : 'Moteur' },
+  sirene: { cat: 'Récepteurs', nom: 'Sirène / sonnerie', prefixe: 'H', bornes: () => deuxBornes('1', '2'), boite: () => [-6, -10, 12, 20],
+    dessin: () => L('M0,-10V-3M0,10V0') + `<path class="trait" d="M-4,0A4,4 0 0 1 4,0Z"/>`, semantique: () => 'Sirène' },
+  feu: { cat: 'Récepteurs', nom: 'Feu clignotant / gyrophare', prefixe: 'H', bornes: () => deuxBornes('X1', 'X2'), boite: () => [-7, -10, 14, 20],
+    dessin: () => L('M0,-10V-4M0,10V4') + C(0, 0, 4, 'trait blanc') + L('M-2.8,-2.8L2.8,2.8M2.8,-2.8L-2.8,2.8M-5.6,-4l-1,-1M5.6,-4l1,-1'), semantique: () => 'Gyrophare clignotant' },
+  vanne: { cat: 'Récepteurs', nom: 'Électrovanne', prefixe: 'Y', bornes: () => deuxBornes('1', '2'), boite: () => [-6, -10, 12, 20],
+    dessin: () => L('M0,-10V-3M0,10V3') + `<rect class="trait" x="-4.5" y="-3" width="9" height="6"/>` + L('M-4.5,3L4.5,-3'), semantique: () => 'Électrovanne' },
+  ventil: { cat: 'Récepteurs', nom: 'Ventilateur / VMC', prefixe: 'M', bornes: () => deuxBornes('1', '2'), boite: () => [-7, -10, 14, 20],
+    dessin: () => L('M0,-10V-6M0,10V6') + C(0, 0, 6, 'trait blanc') + L('M0,0L-3,-3.6A1.8,1.8 0 0 1 0,0L3,3.6A1.8,1.8 0 0 1 0,0'), semantique: () => 'Ventilateur VMC' },
+  chauffage: { cat: 'Récepteurs', nom: 'Chauffage (résistance)', prefixe: 'R', bornes: () => deuxBornes('1', '2'), boite: () => [-5, -10, 10, 20],
+    dessin: () => L('M0,-10V-5M0,10V5') + `<rect class="trait" x="-2.2" y="-5" width="4.4" height="10"/>`, semantique: () => 'Résistance de chauffage' },
+
+  automate: { cat: 'Automates', nom: 'Automate', prefixe: 'A', props: { modele: 'logo-8' },
+    bornes: p => { const g = bornesAutomate(p); const b = [];
+      g.haut.forEach((n, k) => b.push({ n, x: -g.w / 2 + 10 + k * 10, y: -g.h / 2 - 5 }));
+      g.bas.forEach((q, k) => { b.push({ n: q + '.1', x: -g.w / 2 + 10 + k * 20, y: g.h / 2 + 5 }); b.push({ n: q + '.2', x: -g.w / 2 + 20 + k * 20, y: g.h / 2 + 5 }); });
+      return b; },
+    boite: p => { const g = bornesAutomate(p); return [-g.w / 2, -g.h / 2 - 5, g.w, g.h + 10]; },
+    dessin: p => {
+      const g = bornesAutomate(p);
+      let s = `<rect class="trait blanc" x="${-g.w / 2}" y="${-g.h / 2}" width="${g.w}" height="${g.h}" rx="1.5"/>`;
+      g.haut.forEach((n, k) => { const x = -g.w / 2 + 10 + k * 10; s += L(`M${x},${-g.h / 2 - 5}V${-g.h / 2}`) + T(x, -g.h / 2 + 3.6, n, 'txt petit'); });
+      g.bas.forEach((q, k) => {
+        const x1 = -g.w / 2 + 10 + k * 20, x2 = x1 + 10;
+        s += L(`M${x1},${g.h / 2 + 5}V${g.h / 2}M${x2},${g.h / 2 + 5}V${g.h / 2}`) + L(`M${x1},${g.h / 2 - 2}V${g.h / 2 - 5}L${x2 - 3},${g.h / 2 - 8}M${x2},${g.h / 2 - 2}V${g.h / 2 - 5}`);
+        s += T((x1 + x2) / 2, g.h / 2 - 9.5, q, 'txt petit') + T(x1, g.h / 2 + 8.6, '1', 'txt petit') + T(x2, g.h / 2 + 8.6, '2', 'txt petit');
+      });
+      s += T(-g.w / 2 + 5, -8, g.a.nom, 'txt rep', 'start') + `<rect class="trait" x="${-g.w / 2 + 5}" y="-5.5" width="26" height="8" style="fill:${g.a.marque === 'zelio' ? '#c9e3b5' : '#dceff2'}"/>`;
+      return s;
+    },
+    semantique: p => (AUTOMATES[p.modele] || AUTOMATES['logo-8']).marque === 'zelio' ? 'Schneider module programmable Zelio' : 'Siemens LOGO module logique' },
+
+  texte: { cat: 'Divers', nom: 'Texte', prefixe: '', props: { texte: 'Texte' }, bornes: () => [], boite: p => [-1, -4, Math.max(10, p.texte.length * 2), 6],
+    dessin: p => T(0, 0, p.texte, 'txt', 'start'), semantique: () => 'Texte' },
+};
+const CATEGORIES = ['Automates', 'Alimentation', 'Commande', 'Relais', 'Récepteurs', 'Divers'];
+
+// ---------------------------------------------------------------- document
+let doc = null;
+const nouveauDoc = () => ({ format: 'schema-automatisme', version: 1, titre: 'Nouveau schéma', auteur: '', date: new Date().toLocaleDateString('fr-FR'), symboles: [], fils: [], suivant: 1 });
+const historique = [], refaire = [];
+function memoriser() { historique.push(JSON.stringify(doc)); if (historique.length > 120) historique.shift(); refaire.length = 0; }
+function annuler() { if (!historique.length) return; refaire.push(JSON.stringify(doc)); doc = JSON.parse(historique.pop()); selection = null; tout(); }
+function retablir() { if (!refaire.length) return; historique.push(JSON.stringify(doc)); doc = JSON.parse(refaire.pop()); selection = null; tout(); }
+let delaiSauve = null;
+function sauverBrouillon() { clearTimeout(delaiSauve); delaiSauve = setTimeout(() => memoire.ecrire('brouillon', doc), 400); }
+
+const symbole = id => doc.symboles.find(s => s.id === id);
+const propsDe = s => Object.assign({}, TYPES[s.type].props || {}, s.props || {});
+function tourner(x, y, rot) { return rot === 90 ? [-y, x] : rot === 180 ? [-x, -y] : rot === 270 ? [y, -x] : [x, y]; }
+function bornesMonde(s) {
+  return TYPES[s.type].bornes(propsDe(s)).map(b => { const [dx, dy] = tourner(b.x, b.y, s.rot || 0); return { n: b.n, x: s.x + dx, y: s.y + dy }; });
+}
+function borne(ref) { const s = symbole(ref.s); if (!s) return null; const b = bornesMonde(s)[ref.i]; return b || null; }
+function prochainRepere(type) {
+  const p = TYPES[type].prefixe; if (!p) return '';
+  const pris = new Set(doc.symboles.map(s => s.rep));
+  for (let k = 1; k < 1000; k++) if (!pris.has(p + k)) return p + k;
+  return p;
+}
+
+// ---------------------------------------------------------------- dessin SVG
+const svg = $('#dessin');
+let vue = { x: -10, y: -10, w: FOLIO.w + 20, h: FOLIO.h + 20 };
+function appliquerVue() { svg.setAttribute('viewBox', `${vue.x} ${vue.y} ${vue.w} ${vue.h}`); }
+function ajuster() {
+  const r = $('#zone').getBoundingClientRect();
+  const k = Math.max((FOLIO.w + 20) / r.width, (FOLIO.h + 20) / r.height);
+  vue = { w: r.width * k, h: r.height * k }; vue.x = FOLIO.w / 2 - vue.w / 2; vue.y = FOLIO.h / 2 - vue.h / 2;
+  appliquerVue();
+}
+function point(e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const m = svg.getScreenCTM().inverse(); const p = pt.matrixTransform(m); return { x: p.x, y: p.y }; }
+
+const calques = {};
+function preparerCalques() {
+  svg.innerHTML = '';
+  for (const n of ['fond', 'fils', 'syms', 'dessus']) { const g = document.createElementNS(NS, 'g'); g.id = 'calque-' + n; svg.appendChild(g); calques[n] = g; }
+  let fond = `<rect class="feuille" x="0" y="0" width="${FOLIO.w}" height="${FOLIO.h}"/>`;
+  let pts = '';
+  for (let x = 10; x < FOLIO.w; x += 10) for (let y = 10; y < FOLIO.h; y += 10) pts += `M${x},${y}h.01`;
+  fond += `<path d="${pts}" style="stroke:#c3c9c6;stroke-width:.7;stroke-linecap:round" class="grille-pt"/>`;
+  fond += `<rect class="cadre" x="5" y="5" width="${FOLIO.w - 10}" height="${FOLIO.h - 10}"/>`;
+  calques.fond.innerHTML = fond;
+}
+function cartouche() {
+  const x = FOLIO.w - 125, y = FOLIO.h - 30;
+  return `<g class="cart"><rect x="${x}" y="${y}" width="120" height="25"/><rect x="${x}" y="${y}" width="120" height="10"/><rect x="${x + 80}" y="${y + 10}" width="40" height="15"/>
+    ${T(x + 3, y + 7, doc.titre || 'Sans titre', 'txt rep', 'start')}
+    ${T(x + 3, y + 15.5, 'Dessiné par : ' + (doc.auteur || '—'), 'txt nom', 'start')}${T(x + 3, y + 21.5, 'Date : ' + (doc.date || ''), 'txt nom', 'start')}
+    ${T(x + 100, y + 16, 'Folio', 'txt nom')}${T(x + 100, y + 22, '1 / 1', 'txt')}</g>`;
+}
+function dessinerSymbole(s) {
+  const t = TYPES[s.type], p = propsDe(s);
+  const g = document.createElementNS(NS, 'g');
+  g.setAttribute('class', 'sym' + (selection && selection.sym === s.id ? ' sel' : ''));
+  g.dataset.id = s.id;
+  const [bx, by, bw, bh] = t.boite(p);
+  // corps tourné ; textes droits, placés à droite du symbole
+  let corps = `<rect class="zone-sym" x="${bx - 1}" y="${by - 1}" width="${bw + 2}" height="${bh + 2}"/>` + t.dessin(p);
+  let html = `<g transform="translate(${s.x} ${s.y}) rotate(${s.rot || 0})">${corps}</g>`;
+  if (s.type !== 'texte' && s.type !== 'rail') {
+    const coins = [[bx, by], [bx + bw, by], [bx, by + bh], [bx + bw, by + bh]].map(([x, y]) => tourner(x, y, s.rot || 0));
+    const xmax = Math.max(...coins.map(c => c[0])), ymin = Math.min(...coins.map(c => c[1]));
+    if (s.type === 'automate') html += T(s.x + xmax + 2, s.y + ymin + 8, s.rep, 'txt rep', 'start') + (s.nom ? T(s.x + xmax + 2, s.y + ymin + 12, s.nom, 'txt nom', 'start') : '');
+    else html += T(s.x + xmax + 1.5, s.y + 1, s.rep, 'txt rep', 'start') + (s.nom ? T(s.x + xmax + 1.5, s.y + 4.4, s.nom, 'txt nom', 'start') : '');
+  }
+  // bornes (cercles de connexion)
+  bornesMonde(s).forEach((b, i) => { html += `<circle class="borne" cx="${b.x}" cy="${b.y}" r="1.1" data-s="${s.id}" data-i="${i}"><title>${echap((s.rep ? s.rep + ' : ' : '') + b.n)}</title></circle>`; });
+  g.innerHTML = html;
+  return g;
+}
+// ---- routage des fils : orthogonal, en évitant les symboles
+// Chaque borne a une direction de sortie (haut, bas, gauche, droite) : le fil en sort par un petit tronçon droit.
+// Entre deux points non alignés, on essaie plusieurs chemins (L, Z) et on garde celui qui traverse le moins de symboles.
+function directionBorne(s, i) {
+  const t = TYPES[s.type], p = propsDe(s);
+  if (s.type === 'rail') return null;
+  const b = t.bornes(p)[i]; if (!b) return null;
+  const [bx, by, bw, bh] = t.boite(p);
+  let d = b.y <= by + 0.01 ? [0, -1] : b.y >= by + bh - 0.01 ? [0, 1] : b.x <= bx + 0.01 ? [-1, 0] : b.x >= bx + bw - 0.01 ? [1, 0] : null;
+  if (!d) return null;
+  const [x, y] = tourner(d[0], d[1], s.rot || 0);
+  return [Math.round(x), Math.round(y)];
+}
+function boitesSymboles() {
+  return doc.symboles.filter(s => s.type !== 'texte').map(s => {
+    const [bx, by, bw, bh] = TYPES[s.type].boite(propsDe(s));
+    const c = [[bx, by], [bx + bw, by + bh]].map(([x, y]) => tourner(x, y, s.rot || 0));
+    return { x0: s.x + Math.min(c[0][0], c[1][0]) + 0.6, x1: s.x + Math.max(c[0][0], c[1][0]) - 0.6, y0: s.y + Math.min(c[0][1], c[1][1]) + 0.6, y1: s.y + Math.max(c[0][1], c[1][1]) - 0.6 };
+  });
+}
+function collisions(pts, boites) {
+  let n = 0;
+  for (let k = 0; k < pts.length - 1; k++) {
+    const a = pts[k], b = pts[k + 1];
+    const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+    for (const r of boites) if (x0 <= r.x1 && x1 >= r.x0 && y0 <= r.y1 && y1 >= r.y0) n++;
+  }
+  return n;
+}
+function relier(p, q, boites) {
+  if (p.x === q.x || p.y === q.y) return [q];
+  const mx = snap((p.x + q.x) / 2), my = snap((p.y + q.y) / 2);
+  const choix = [
+    [{ x: q.x, y: p.y }, q], [{ x: p.x, y: q.y }, q],
+    [{ x: mx, y: p.y }, { x: mx, y: q.y }, q], [{ x: p.x, y: my }, { x: q.x, y: my }, q],
+  ];
+  let mieux = choix[0], score = Infinity;
+  choix.forEach((c, k) => { const s = collisions([p, ...c], boites) * 100 + c.length + k * 0.01; if (s < score) { score = s; mieux = c; } });
+  return mieux;
+}
+function routerFil(a, dirA, milieu, b, dirB) {
+  const boites = boitesSymboles();
+  const tete = [a], queue = [];
+  if (dirA) tete.push({ x: a.x + dirA[0] * PAS, y: a.y + dirA[1] * PAS });
+  if (b && dirB) queue.push({ x: b.x + dirB[0] * PAS, y: b.y + dirB[1] * PAS });
+  if (b) queue.push(b);
+  const etapes = [...tete, ...milieu, ...queue];
+  const res = [etapes[0]];
+  for (let k = 1; k < etapes.length; k++) res.push(...relier(res[res.length - 1], etapes[k], boites));
+  return res;
+}
+function traceFil(pts) {
+  if (pts.length < 2) return '';
+  // points en double et points intermédiaires alignés (y compris les allers-retours) retirés
+  const p = pts.filter((q, k) => k === 0 || q.x !== pts[k - 1].x || q.y !== pts[k - 1].y);
+  for (let k = 1; k < p.length - 1;) {
+    if ((p[k - 1].x === p[k].x && p[k].x === p[k + 1].x) || (p[k - 1].y === p[k].y && p[k].y === p[k + 1].y)) p.splice(k, 1); else k++;
+  }
+  return 'M' + p.map(q => q.x + ',' + q.y).join('L');
+}
+function pointsFil(f) {
+  const a = borne(f.a), b = borne(f.b); if (!a || !b) return null;
+  return routerFil(a, directionBorne(symbole(f.a.s), f.a.i), (f.pts || []).map(([x, y]) => ({ x, y })), b, directionBorne(symbole(f.b.s), f.b.i));
+}
+function dessinerFils() {
+  const g = calques.fils; g.innerHTML = '';
+  const compte = new Map();
+  for (const f of doc.fils) {
+    const pts = pointsFil(f); if (!pts) continue;
+    const d = traceFil(pts);
+    const sel = selection && selection.fil === f.id;
+    g.insertAdjacentHTML('beforeend', `<path class="fil${sel ? ' sel' : ''}" d="${d}"/><path class="fil-zone" d="${d}" data-fil="${f.id}"/>`);
+    for (const r of [f.a, f.b]) { const k = r.s + ':' + r.i; compte.set(k, (compte.get(k) || 0) + 1); }
+  }
+  // points de raccordement : sur les rails, ou quand trois fils arrivent sur la même borne
+  for (const [k, n] of compte) {
+    const [sId, i] = k.split(':'); const s = symbole(+sId); if (!s) continue;
+    if (s.type === 'rail' || n >= 2) { const b = bornesMonde(s)[+i]; if (b) g.insertAdjacentHTML('beforeend', C(b.x, b.y, 0.9, 'noeud')); }
+  }
+}
+function dessinerSymboles() {
+  const g = calques.syms; g.innerHTML = '';
+  for (const s of doc.symboles) g.appendChild(dessinerSymbole(s));
+  calques.dessus.innerHTML = cartouche();
+}
+function tout() { dessinerSymboles(); dessinerFils(); proprietes(); sauverBrouillon(); infoBarre(); }
+function infoBarre() { $('#info').textContent = (doc.titre || 'Sans titre') + ' · ' + doc.symboles.length + ' symbole(s), ' + doc.fils.length + ' fil(s)'; }
+
+// ---------------------------------------------------------------- palette
+function vignette(type) {
+  const t = TYPES[type], p = Object.assign({}, t.props || {});
+  if (type === 'rail') p.longueur = 30;
+  if (type === 'automate') p.modele = 'logo-8';
+  const [bx, by, bw, bh] = t.boite(p);
+  const m = Math.max(bw, bh) * 0.12 + 2;
+  return `<svg viewBox="${bx - m} ${by - m} ${bw + 2 * m} ${bh + 2 * m}" aria-hidden="true">${t.dessin(p).replace(/class="txt[^"]*"/g, 'class="txt" style="font-size:4px"')}</svg>`;
+}
+function construirePalette() {
+  const pal = $('#palette'); pal.innerHTML = '';
+  for (const cat of CATEGORIES) {
+    pal.appendChild(el('h3', '', cat));
+    const gr = el('div', 'grille'); pal.appendChild(gr);
+    const types = Object.entries(TYPES).filter(([, t]) => t.cat === cat);
+    if (cat === 'Automates') for (const [m, a] of Object.entries(AUTOMATES)) {
+      const b = el('button', '', vignette('automate') + `<span>${echap(a.nom)}<br><small>${a.e} E / ${a.s} S</small></span>`);
+      b.title = 'Placer : ' + a.nom; b.addEventListener('click', () => choisirOutil('automate', { modele: m }, b)); gr.appendChild(b);
+    }
+    else for (const [k, t] of types) {
+      const b = el('button', '', vignette(k) + `<span>${echap(t.nom)}</span>`);
+      b.title = 'Placer : ' + t.nom; b.addEventListener('click', () => choisirOutil(k, null, b)); gr.appendChild(b);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- outils et souris
+let outil = null;          // { type, props } : symbole à poser
+let filEnCours = null;     // { a: {s, i}, pts: [[x,y]] }
+let selection = null;      // { sym: id } | { fil: id }
+let glisse = null;         // déplacement d'un symbole ou de la vue
+let fantome = null;
+function aide(t) { $('#aide-zone').innerHTML = t; }
+function aideDefaut() { aide('Cliquez un symbole à gauche puis sur le folio pour le poser. Cliquez une <b>borne</b> (petit rond) puis une autre pour tirer un fil (un clic dans le vide ajoute un coude). <kbd>R</kbd> tourne, <kbd>Suppr</kbd> supprime, <kbd>Ctrl+Z</kbd> annule. Molette = zoom, clic molette ou clic droit glissé = déplacer.'); }
+function choisirOutil(type, props, bouton) {
+  annulerFil();
+  outil = { type, props };
+  for (const b of document.querySelectorAll('.palette button')) b.classList.toggle('actif', b === bouton);
+  $('#zone').classList.add('poser');
+  aide('Cliquez sur le folio pour poser : <b>' + echap(TYPES[type].nom) + '</b>. <kbd>R</kbd> tourne avant de poser, <kbd>Échap</kbd> arrête.');
+}
+function finOutil() { outil = null; if (fantome) { fantome.remove(); fantome = null; } $('#zone').classList.remove('poser'); for (const b of document.querySelectorAll('.palette button')) b.classList.remove('actif'); aideDefaut(); }
+let rotFantome = 0;
+function majFantome(p) {
+  if (!outil) return;
+  const s = { id: -1, type: outil.type, x: snap(p.x), y: snap(p.y), rot: rotFantome, rep: '', props: outil.props || {} };
+  if (fantome) fantome.remove();
+  fantome = dessinerSymbole(s); fantome.style.opacity = '.55'; fantome.style.pointerEvents = 'none';
+  calques.dessus.appendChild(fantome);
+}
+function poser(p) {
+  memoriser();
+  const s = { id: doc.suivant++, type: outil.type, x: snap(p.x), y: snap(p.y), rot: rotFantome, rep: prochainRepere(outil.type), nom: '', props: Object.assign({}, TYPES[outil.type].props || {}, outil.props || {}) };
+  doc.symboles.push(s); selection = { sym: s.id }; tout();
+}
+function annulerFil() { filEnCours = null; $('#zone').classList.remove('fil-actif'); const p = svg.querySelector('.fil-provisoire'); if (p) p.remove(); for (const c of svg.querySelectorAll('.borne.cible')) c.classList.remove('cible'); }
+function majFilProvisoire(p) {
+  if (!filEnCours) return;
+  const a = borne(filEnCours.a);
+  const pts = routerFil(a, directionBorne(symbole(filEnCours.a.s), filEnCours.a.i), [...filEnCours.pts.map(([x, y]) => ({ x, y })), { x: snap(p.x), y: snap(p.y) }], null, null);
+  let el2 = svg.querySelector('.fil-provisoire');
+  if (!el2) { el2 = document.createElementNS(NS, 'path'); el2.setAttribute('class', 'fil-provisoire'); calques.dessus.appendChild(el2); }
+  el2.setAttribute('d', traceFil(pts));
+}
+
+svg.addEventListener('pointerdown', e => {
+  const p = point(e);
+  if (e.button === 1 || e.button === 2) { e.preventDefault(); glisse = { vue: true, x: e.clientX, y: e.clientY, v: Object.assign({}, vue) }; $('#zone').classList.add('pan'); svg.setPointerCapture(e.pointerId); return; }
+  if (e.button !== 0) return;
+  const cBorne = e.target.closest('.borne'), cSym = e.target.closest('.sym'), cFil = e.target.closest('[data-fil]');
+  if (outil) { poser(p); return; }
+  if (cBorne) {
+    const ref = { s: +cBorne.dataset.s, i: +cBorne.dataset.i };
+    if (!filEnCours) { filEnCours = { a: ref, pts: [] }; cBorne.classList.add('cible'); $('#zone').classList.add('fil-actif'); aide('Cliquez la borne d\'arrivée. Un clic dans le vide ajoute un coude ; <kbd>Échap</kbd> annule.'); return; }
+    if (ref.s === filEnCours.a.s && ref.i === filEnCours.a.i) { annulerFil(); aideDefaut(); return; }
+    memoriser();
+    doc.fils.push({ id: doc.suivant++, a: filEnCours.a, b: ref, pts: filEnCours.pts });
+    annulerFil(); aideDefaut(); tout(); return;
+  }
+  if (filEnCours) { filEnCours.pts.push([snap(p.x), snap(p.y)]); majFilProvisoire(p); return; }
+  if (cSym) {
+    const s = symbole(+cSym.dataset.id);
+    selection = { sym: s.id };
+    glisse = { sym: s, dx: p.x - s.x, dy: p.y - s.y, debut: JSON.stringify(doc), bouge: false };
+    svg.setPointerCapture(e.pointerId);
+    dessinerSymboles(); dessinerFils(); proprietes(); return;
+  }
+  if (cFil) { selection = { fil: +cFil.dataset.fil }; dessinerSymboles(); dessinerFils(); proprietes(); return; }
+  selection = null; dessinerSymboles(); dessinerFils(); proprietes();
+  glisse = { vue: true, x: e.clientX, y: e.clientY, v: Object.assign({}, vue) }; $('#zone').classList.add('pan'); svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove', e => {
+  const p = point(e);
+  if (glisse && glisse.vue) {
+    const r = svg.getBoundingClientRect(), k = vue.w / r.width;
+    vue.x = glisse.v.x - (e.clientX - glisse.x) * k; vue.y = glisse.v.y - (e.clientY - glisse.y) * k; appliquerVue(); return;
+  }
+  if (glisse && glisse.sym) {
+    const nx = snap(p.x - glisse.dx), ny = snap(p.y - glisse.dy);
+    if (nx !== glisse.sym.x || ny !== glisse.sym.y) {
+      if (!glisse.bouge) { historique.push(glisse.debut); refaire.length = 0; glisse.bouge = true; }
+      // les coudes des fils attachés suivent le symbole
+      const ddx = nx - glisse.sym.x, ddy = ny - glisse.sym.y;
+      glisse.sym.x = nx; glisse.sym.y = ny;
+      for (const f of doc.fils) if ((f.a.s === glisse.sym.id) !== (f.b.s === glisse.sym.id) && f.pts && f.pts.length) {
+        const k = f.a.s === glisse.sym.id ? 0 : f.pts.length - 1;
+        f.pts[k] = [f.pts[k][0] + ddx, f.pts[k][1] + ddy];
+      } else if (f.a.s === glisse.sym.id && f.b.s === glisse.sym.id && f.pts) f.pts = f.pts.map(([x, y]) => [x + ddx, y + ddy]);
+      dessinerSymboles(); dessinerFils();
+    }
+    return;
+  }
+  if (outil) majFantome(p);
+  if (filEnCours) majFilProvisoire(p);
+});
+const finGlisse = () => { if (glisse && glisse.sym && glisse.bouge) { sauverBrouillon(); proprietes(); } glisse = null; $('#zone').classList.remove('pan'); };
+svg.addEventListener('pointerup', finGlisse); svg.addEventListener('pointercancel', finGlisse);
+svg.addEventListener('contextmenu', e => e.preventDefault());
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const p = point(e), k = e.deltaY > 0 ? 1.15 : 1 / 1.15;
+  const w = Math.min(1200, Math.max(40, vue.w * k)), f = w / vue.w;
+  vue.x = p.x - (p.x - vue.x) * f; vue.y = p.y - (p.y - vue.y) * f; vue.w = w; vue.h *= f; appliquerVue();
+}, { passive: false });
+$('#zoom-plus').addEventListener('click', () => zoomer(1 / 1.3));
+$('#zoom-moins').addEventListener('click', () => zoomer(1.3));
+$('#zoom-ajuster').addEventListener('click', ajuster);
+function zoomer(k) { const cx = vue.x + vue.w / 2, cy = vue.y + vue.h / 2; vue.w *= k; vue.h *= k; vue.x = cx - vue.w / 2; vue.y = cy - vue.h / 2; appliquerVue(); }
+let ajusteAuDepart = false;
+new ResizeObserver(() => { const r = $('#zone').getBoundingClientRect(); if (!r.width) return; if (!ajusteAuDepart) { ajusteAuDepart = true; ajuster(); return; } vue.h = vue.w * r.height / r.width; appliquerVue(); }).observe($('#zone'));
+
+function supprimerSelection() {
+  if (!selection) return;
+  memoriser();
+  if (selection.sym) { doc.symboles = doc.symboles.filter(s => s.id !== selection.sym); doc.fils = doc.fils.filter(f => f.a.s !== selection.sym && f.b.s !== selection.sym); }
+  if (selection.fil) doc.fils = doc.fils.filter(f => f.id !== selection.fil);
+  selection = null; tout();
+}
+function tournerSelection() {
+  if (outil) { rotFantome = (rotFantome + 90) % 360; return; }
+  const s = selection && selection.sym && symbole(selection.sym); if (!s) return;
+  memoriser(); s.rot = ((s.rot || 0) + 90) % 360; tout();
+}
+function dupliquer() {
+  const s = selection && selection.sym && symbole(selection.sym); if (!s) return;
+  memoriser();
+  const c = JSON.parse(JSON.stringify(s)); c.id = doc.suivant++; c.x += 20; c.rep = s.type === 'contactNO' || s.type === 'contactNF' ? s.rep : prochainRepere(s.type);
+  doc.symboles.push(c); selection = { sym: c.id }; tout();
+}
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, select, textarea') || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape') { if (outil) finOutil(); if (filEnCours) { annulerFil(); aideDefaut(); } selection = null; dessinerSymboles(); dessinerFils(); proprietes(); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); supprimerSelection(); }
+  else if (e.key === 'r' || e.key === 'R') tournerSelection();
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); annuler(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); retablir(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); dupliquer(); }
+});
+
+// ---------------------------------------------------------------- panneau des propriétés
+function champ(label, html) { return `<label>${label}</label>${html}`; }
+function proprietes() {
+  const z = $('#proprietes');
+  const s = selection && selection.sym && symbole(selection.sym);
+  const f = selection && selection.fil && doc.fils.find(x => x.id === selection.fil);
+  if (s) {
+    const t = TYPES[s.type], p = propsDe(s);
+    let html = `<h3>${echap(t.nom)}</h3>`;
+    if (s.type !== 'texte' && s.type !== 'rail') html += champ('Repère', `<input id="p-rep" value="${echap(s.rep)}">`) + champ('Désignation (facultatif)', `<input id="p-nom" value="${echap(s.nom || '')}" placeholder="ex. Marche avant">`);
+    if (s.type === 'contactNO' || s.type === 'contactNF') html += '<p>Donnez à ce contact <b>le même repère que la bobine</b> qui le commande (KM1, KA2…) : c\'est ainsi que l\'analyse retrouve ce que commande chaque relais.</p>';
+    if (s.type === 'rail') html += champ('Potentiel', `<select id="p-potentiel">${['L', 'N', 'L1', 'L2', 'L3', '+24V', '0V', 'PE'].map(v => `<option${v === p.potentiel ? ' selected' : ''}>${v}</option>`).join('')}</select>`) + champ('Longueur (mm)', `<input id="p-longueur" type="number" min="20" max="400" step="5" value="${p.longueur}">`);
+    if (s.type === 'automate') html += champ('Modèle', `<select id="p-modele">${Object.entries(AUTOMATES).map(([k, a]) => `<option value="${k}"${k === p.modele ? ' selected' : ''}>${a.nom} (${a.e} E / ${a.s} S)</option>`).join('')}</select>`);
+    if (s.type === 'fdc') html += champ('Contact', `<select id="p-contact"><option value="NO"${p.contact === 'NO' ? ' selected' : ''}>À fermeture (NO)</option><option value="NF"${p.contact === 'NF' ? ' selected' : ''}>À ouverture (NF)</option></select>`) + champ('Fonction sur la maquette', `<select id="p-fonction">${Object.entries({ libre: 'Fin de course seul', portailOuvert: 'Portail ouvert', portailFerme: 'Portail fermé', voletHaut: 'Volet en haut', voletBas: 'Volet en bas' }).map(([k, v]) => `<option value="${k}"${k === p.fonction ? ' selected' : ''}>${v}</option>`).join('')}</select>`);
+    if (s.type === 'detecteur') html += champ('Contact', `<select id="p-contact"><option value="NO"${p.contact === 'NO' ? ' selected' : ''}>À fermeture (NO)</option><option value="NF"${p.contact === 'NF' ? ' selected' : ''}>À ouverture (NF)</option></select>`);
+    if (s.type === 'voyant') html += champ('Couleur', `<select id="p-couleur">${Object.keys(COULEURS).map(c => `<option${c === p.couleur ? ' selected' : ''}>${c}</option>`).join('')}</select>`);
+    if (s.type === 'moteur') html += champ('Ce que fait le moteur', `<select id="p-usage"><option value="moteur"${p.usage === 'moteur' ? ' selected' : ''}>Moteur (1 ou 2 sens)</option><option value="portail"${p.usage === 'portail' ? ' selected' : ''}>Portail coulissant</option><option value="volet"${p.usage === 'volet' ? ' selected' : ''}>Volet roulant</option></select>`);
+    if (s.type === 'texte') html += champ('Texte', `<input id="p-texte" value="${echap(p.texte)}">`);
+    html += `<div class="actions"><button class="btn" id="a-tourner">↻ Tourner (R)</button><button class="btn" id="a-dupliquer">Dupliquer</button><button class="btn" id="a-suppr">🗑 Supprimer</button></div>`;
+    z.innerHTML = html;
+    const lier = (id, fn) => { const i = z.querySelector(id); if (i) i.addEventListener('change', () => { memoriser(); fn(i.value); tout(); }); };
+    const props = () => { s.props = s.props || {}; return s.props; };
+    lier('#p-rep', v => { s.rep = v.trim(); });
+    lier('#p-nom', v => { s.nom = v.trim(); });
+    lier('#p-potentiel', v => { props().potentiel = v; });
+    lier('#p-longueur', v => { props().longueur = Math.max(20, Math.min(400, snap(+v || 200))); doc.fils = doc.fils.filter(f => !((f.a.s === s.id && f.a.i >= TYPES.rail.bornes(propsDe(s)).length) || (f.b.s === s.id && f.b.i >= TYPES.rail.bornes(propsDe(s)).length))); });
+    lier('#p-modele', v => { props().modele = v; doc.fils = doc.fils.filter(f => f.a.s !== s.id && f.b.s !== s.id); });
+    lier('#p-contact', v => { props().contact = v; });
+    lier('#p-fonction', v => { props().fonction = v; });
+    lier('#p-couleur', v => { props().couleur = v; });
+    lier('#p-usage', v => { props().usage = v; });
+    lier('#p-texte', v => { props().texte = v; });
+    $('#a-tourner').addEventListener('click', tournerSelection);
+    $('#a-dupliquer').addEventListener('click', dupliquer);
+    $('#a-suppr').addEventListener('click', supprimerSelection);
+    if (s.type === 'automate' && z.querySelector('#p-modele')) z.querySelector('#p-modele').title = 'Changer de modèle supprime les fils raccordés à l\'automate';
+  } else if (f) {
+    const a = borne(f.a), b = borne(f.b), sa = symbole(f.a.s), sb = symbole(f.b.s);
+    z.innerHTML = `<h3>Fil</h3><p>De <b>${echap((sa && sa.rep) || '?')} : ${echap(a ? a.n : '?')}</b> à <b>${echap((sb && sb.rep) || '?')} : ${echap(b ? b.n : '?')}</b>.</p>
+      <div class="actions"><button class="btn" id="a-redresser">Retirer les coudes</button><button class="btn" id="a-suppr">🗑 Supprimer</button></div>`;
+    $('#a-redresser').addEventListener('click', () => { memoriser(); f.pts = []; tout(); });
+    $('#a-suppr').addEventListener('click', supprimerSelection);
+  } else {
+    z.innerHTML = `<h3>Schéma</h3>${champ('Titre', `<input id="d-titre" value="${echap(doc.titre)}">`)}${champ('Dessiné par', `<input id="d-auteur" value="${echap(doc.auteur)}">`)}${champ('Date', `<input id="d-date" value="${echap(doc.date)}">`)}
+      <p><b>Pour tester dans la maquette :</b> placez un automate (LOGO! ou Zelio), raccordez sur ses entrées les boutons et capteurs, et sur ses sorties les bobines, voyants et récepteurs. Donnez aux contacts d'un relais le même repère que sa bobine (KM1…). Puis « ▶ Tester dans la maquette ».</p>
+      <p>Les rails d'alimentation (L, N, +24V…) relient plusieurs fils : une borne tous les 5 mm.</p>`;
+    for (const [id, k] of [['#d-titre', 'titre'], ['#d-auteur', 'auteur'], ['#d-date', 'date']]) $(id).addEventListener('change', e => { memoriser(); doc[k] = e.target.value; tout(); });
+  }
+}
+
+// ---------------------------------------------------------------- analyse -> fiche de câblage
+function versSchemaAnalyse() {
+  const comps = doc.symboles.filter(s => s.type !== 'texte').map(s => ({
+    cle: String(s.id), rep: s.rep || '', symbole: TYPES[s.type].semantique(propsDe(s)) + (s.nom ? ' ' + s.nom : ''),
+    bornes: TYPES[s.type].bornes(propsDe(s)).map(b => b.n),
+  }));
+  const nomB = r => { const s = symbole(r.s); return s ? TYPES[s.type].bornes(propsDe(s))[r.i].n : ''; };
+  const fils = doc.fils.map(f => ({ a: { comp: String(f.a.s), borne: nomB(f.a) }, b: { comp: String(f.b.s), borne: nomB(f.b) }, equip: '' }));
+  // les bornes d'un rail sont toutes au même potentiel : elles portent le même nom, donc un même nœud
+  return { comps, fils };
+}
+let derniereFiche = null;
+function tester() {
+  const zMsg = $('#test-msg'), tab = $('#test-table');
+  zMsg.innerHTML = ''; tab.innerHTML = ''; derniereFiche = null;
+  try {
+    const r = LecteurSchemaplic.analyser(versSchemaAnalyse(), doc.titre);
+    r.fiche.titre = doc.titre;
+    derniereFiche = r.fiche;
+    const marque = r.fiche.automate === 'zelio' ? 'Zelio' : 'LOGO!';
+    zMsg.appendChild(el('div', 'ok', `${r.fiche.es.length} borne(s) raccordée(s) trouvée(s). Elles seront testées dans la maquette <b>${marque}</b>.`));
+    for (const m of r.rapport.slice(1)) zMsg.appendChild(el('div', 'av', echap(m)));
+    const NOMS = Object.assign({}, ...['bp:Bouton poussoir', 'bpNF:Bouton d\'arrêt (NF)', 'au:Arrêt d\'urgence', 'selecteur:Sélecteur', 'detecteur:Détecteur de présence', 'crepuscule:Crépusculaire', 'thermostat:Thermostat', 'sonde:Sonde 0-10 V', 'fdc:Fin de course', 'thermique:Relais thermique', 'portailOuvert:Fin de course portail ouvert', 'portailFerme:Fin de course portail fermé', 'cellule:Cellule', 'voletHaut:Fin de course volet haut', 'voletBas:Fin de course volet bas',
+      'voyantV:Voyant vert', 'voyantR:Voyant rouge', 'voyantO:Voyant orange', 'voyantB:Voyant blanc', 'lampe:Éclairage', 'moteur:Moteur', 'moteurAvant:Moteur, marche avant', 'moteurArriere:Moteur, marche arrière', 'portailOuvrir:Portail : ouverture', 'portailFermer:Portail : fermeture', 'voletMonter:Volet : montée', 'voletDescendre:Volet : descente', 'feu:Feu clignotant', 'sirene:Sirène', 'ventil:Ventilation', 'chauffage:Chauffage', 'vanne:Électrovanne']
+      .map(x => { const i = x.indexOf(':'); return { [x.slice(0, i)]: x.slice(i + 1) }; }));
+    tab.innerHTML = '<tr><th>Borne</th><th>Repère</th><th>Sur la maquette</th><th>Détail</th></tr>' + r.fiche.es.map(l => `<tr><td><b>${l.rep}</b></td><td>${echap(l.app)}</td><td>${echap(NOMS[l.type] || l.type)}${l.nf ? ' (NF)' : ''}</td><td style="color:var(--text-2)">${echap(l.nom)}</td></tr>`).join('');
+    $('#test-aller').textContent = '▶ Ouvrir dans la maquette ' + marque;
+    $('#test-aller').disabled = $('#test-fiche').disabled = !r.fiche.es.length;
+  } catch (err) {
+    zMsg.appendChild(el('div', 'av', echap(err.message.replace(/^./, c => c.toUpperCase())) + '. Placez un automate (palette « Automates ») et raccordez-le.'));
+    $('#test-aller').disabled = $('#test-fiche').disabled = true;
+  }
+  $('#fen-test').showModal();
+}
+$('#tester').addEventListener('click', tester);
+$('#test-fermer').addEventListener('click', () => $('#fen-test').close());
+$('#test-fiche').addEventListener('click', () => { if (derniereFiche) telecharger(JSON.stringify(derniereFiche, null, 2), (doc.titre || 'schema') + '.fiche.json'); });
+$('#test-aller').addEventListener('click', () => {
+  if (!derniereFiche) return;
+  const pour = derniereFiche.automate;
+  try { localStorage.setItem('fiche-cablage:transfert', JSON.stringify({ fiche: derniereFiche, t: Date.now(), pour })); } catch (e) { /* stockage indisponible */ }
+  $('#fen-test').close();
+  // dans le site : on bascule sur l'onglet de la maquette ; seul : on ouvre la maquette dans un nouvel onglet
+  if (window.top !== window) {
+    try { window.top.location.hash = pour === 'zelio' ? '#zelio' : '#logo'; return; } catch (e) { /* page externe */ }
+  }
+  window.open(pour === 'zelio' ? 'maquette-zelio.html' : 'maquette-logo.html', '_blank');
+});
+
+// ---------------------------------------------------------------- fichiers
+function telecharger(texte, nom) {
+  const a = el('a'); a.href = URL.createObjectURL(new Blob([texte], { type: 'application/json' }));
+  a.download = nom.replace(/[\\/:*?"<>|]+/g, '-'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function charger(d) {
+  if (!d || d.format !== 'schema-automatisme') throw new Error('ce n\'est pas un schéma d\'automatisme');
+  doc = Object.assign(nouveauDoc(), d);
+  doc.suivant = Math.max(doc.suivant || 1, ...doc.symboles.map(s => s.id + 1), ...doc.fils.map(f => f.id + 1));
+  historique.length = 0; refaire.length = 0; selection = null; tout();
+}
+$('#nouveau').addEventListener('click', () => { if (doc.symboles.length && !confirm('Commencer un nouveau schéma ? Le schéma actuel sera remplacé (enregistrez-le d\'abord si besoin).')) return; memoriser(); doc = nouveauDoc(); selection = null; tout(); });
+$('#enregistrer').addEventListener('click', () => telecharger(JSON.stringify(doc, null, 1), (doc.titre || 'schema') + '.schema.json'));
+$('#ouvrir').addEventListener('click', () => $('#choix').click());
+$('#choix').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { memoriser(); charger(JSON.parse(await f.text())); ajuster(); }
+  catch (err) { alert('Impossible d\'ouvrir ce fichier : ' + err.message + '.\nLes schémas SchemaPlic (.sch) s\'ouvrent directement dans les maquettes LOGO! et Zelio (bouton « Câblage du projet »).'); }
+});
+$('#imprimer').addEventListener('click', () => { selection = null; tout(); ajuster(); setTimeout(() => window.print(), 100); });
+$('#exemple').addEventListener('click', () => { if (doc.symboles.length && !confirm('Remplacer le schéma actuel par l\'exemple ?')) return; memoriser(); charger(exemple()); ajuster(); });
+
+// ---------------------------------------------------------------- schéma d'exemple : moteur deux sens commandé par un LOGO!
+function exemple() {
+  const d = nouveauDoc(); d.titre = 'Moteur deux sens de rotation (LOGO!)'; d.auteur = '';
+  let id = 1;
+  const S = (type, x, y, rep, props, nom, rot = 0) => { const s = { id: id++, type, x, y, rot, rep, nom: nom || '', props: Object.assign({}, TYPES[type].props || {}, props || {}) }; d.symboles.push(s); return s; };
+  const F = (sa, na, sb, nb, pts) => {
+    const i = s => n => TYPES[s.type].bornes(Object.assign({}, TYPES[s.type].props, s.props)).findIndex(b => b.n === n);
+    d.fils.push({ id: id++, a: { s: sa.id, i: typeof na === 'number' ? na : i(sa)(na) }, b: { s: sb.id, i: typeof nb === 'number' ? nb : i(sb)(nb) }, pts: pts || [] });
+  };
+  const railL = S('rail', 20, 25, '', { potentiel: 'L', longueur: 260 });
+  const railN = S('rail', 20, 265, '', { potentiel: 'N', longueur: 260 });
+  // automate centré en (140, 150), 110 mm de large : bornes du haut en y = 125 (L1 x = 95, N x = 105, I1 x = 115…),
+  // bornes du bas en y = 175 (Q1.1 x = 95, Q1.2 x = 105, Q2.1 x = 115…)
+  const api = S('automate', 140, 150, 'A1', { modele: 'logo-8' }, 'Commande moteur');
+  F(railL, 0, api, 'L1', [[20, 120], [95, 120]]);
+  F(railN, 2, api, 'N', [[30, 122], [105, 122]]);
+  // entrées : appareils espacés de 25 mm, fils décalés en escalier pour ne pas se croiser
+  const ent = [['bpNO', 'S1', 'Marche avant'], ['bpNO', 'S2', 'Marche arrière'], ['bpNF', 'S3', 'Arrêt'], ['au', 'S0', 'Arrêt d\'urgence'], ['thermique', 'F2', 'Relais thermique']];
+  ent.forEach(([t, rep, nom], k) => {
+    const x = 45 + 25 * k, xI = 115 + 10 * k, y = 115 - 5 * k;
+    const s = S(t, x, 80, rep, null, nom);
+    F(railL, (x - 20) / 5, s, 0);
+    F(s, 1, api, 'I' + (k + 1), [[x, y], [xI, y]]);
+  });
+  // sorties : les communs Q?.1 sont pontés et alimentés par L, Q?.2 vont aux bobines et voyants
+  F(railL, 0, api, 'Q1.1', [[20, 181], [95, 181]]);
+  for (let k = 0; k < 3; k++) F(api, 'Q' + (k + 1) + '.1', api, 'Q' + (k + 2) + '.1', [[95 + 20 * k, 181], [115 + 20 * k, 181]]);
+  const sor = [['bobine', 'KM1', 'Avant'], ['bobine', 'KM2', 'Arrière'], ['voyant', 'H1', 'Marche', { couleur: 'vert' }], ['voyant', 'H2', 'Défaut', { couleur: 'rouge' }]];
+  sor.forEach(([t, rep, nom, props], k) => {
+    const x = 105 + 20 * k;
+    if (t === 'bobine') {
+      const nf = S('contactNF', x, 205, k === 0 ? 'KM2' : 'KM1', null, 'Verrouillage');
+      F(api, 'Q' + (k + 1) + '.2', nf, 0);
+      const b = S('bobine', x, 240, rep, null, nom);
+      F(nf, 1, b, 0); F(b, 1, railN, (x - 20) / 5);
+    } else {
+      const v = S(t, x, 220, rep, props, nom);
+      F(api, 'Q' + (k + 1) + '.2', v, 0); F(v, 1, railN, (x - 20) / 5);
+    }
+  });
+  // puissance : contacts KM1 / KM2 vers le moteur M1
+  const railL2 = S('rail', 300, 40, '', { potentiel: 'L', longueur: 90 });
+  const railN2 = S('rail', 300, 250, '', { potentiel: 'N', longueur: 90 });
+  const q1 = S('disjoncteur', 310, 70, 'Q1', null, 'Disjoncteur moteur');
+  F(railL2, 2, q1, 0);
+  const k1 = S('contactNO', 330, 120, 'KM1', null, 'Avant'), k2 = S('contactNO', 360, 120, 'KM2', null, 'Arrière');
+  F(q1, 1, k1, 0, [[310, 95], [330, 95]]); F(q1, 1, k2, 0, [[310, 95], [360, 95]]);
+  const m = S('moteur', 345, 190, 'M1', { usage: 'moteur' }, 'Moteur deux sens');
+  F(k1, 1, m, 0, [[330, 160], [345, 160]]); F(k2, 1, m, 0, [[360, 160], [345, 160]]);
+  F(m, 1, railN2, 9);
+  S('texte', 300, 30, '', { texte: 'Circuit de puissance (simplifié)' });
+  S('texte', 20, 15, '', { texte: 'Circuit de commande' });
+  d.suivant = id;
+  return d;
+}
+
+// ---------------------------------------------------------------- démarrage
+preparerCalques();
+construirePalette();
+aideDefaut();
+try { doc = memoire.lire('brouillon', null); if (!doc || doc.format !== 'schema-automatisme') doc = null; } catch (e) { doc = null; }
+if (!doc) doc = exemple();
+charger(doc);
+requestAnimationFrame(ajuster);
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Outils électricité
 
-Site regroupant cinq applications pédagogiques pour l'électricité du bâtiment (nom et logo à définir) :
+Site regroupant six applications pédagogiques pour l'électricité du bâtiment (nom et logo à définir) :
 
 | Application | Fichier | Rôle |
 |---|---|---|
@@ -24,6 +24,7 @@ sources/
   maquette-logo/      sources de la maquette LOGO! (GÉNÈRE applications/maquette-logo.html)
   maquette-zelio/     sources de la maquette Zelio (GÉNÈRE applications/maquette-zelio.html)
   commun/             box du projet, fiche de câblage, import SchemaPlic (inclus dans LOGO! et Zelio)
+  schemas-automatisme/ éditeur de schémas (GÉNÈRE applications/schemas-automatisme.html)
   accueil/            modèle de la page d'accueil + polices (GÉNÈRE index.html)
   guides/             contenu des guides + script Word de construction
 ```
@@ -88,6 +89,16 @@ les programmes en blocs fonctions (FBD) sont refusés avec un message.
   est suivie jusqu'à l'appareil raccordé (contacts en série traversés, bobines de relais suivies jusqu'à leur charge).
 
 Après une modification de ces fichiers, reconstruire les maquettes LOGO! et Zelio.
+
+**Schémas d'automatisme** (`applications/schemas-automatisme.html`, régénéré) : éditeur de schémas sur le site.
+Source unique `sources/schemas-automatisme/editeur-modele.html` (bibliothèque de symboles `TYPES`, routage des fils,
+cartouche, impression A3, schéma d'exemple). Le bouton « Tester dans la maquette » analyse le schéma avec
+`sources/commun/lecteur-sch.js` (fonction `analyser`, la même que pour SchemaPlic) et envoie la fiche de câblage à la
+maquette LOGO! ou Zelio (clé `localStorage` `fiche-cablage:transfert`).
+
+```powershell
+pwsh -File sources/schemas-automatisme/assembler.ps1
+```
 
 **Page d'accueil** : modifier `sources/accueil/site-index-modele.html`, puis :
 
