@@ -1,17 +1,21 @@
 # Construit la maquette LOGO! (applications/maquette-logo.html) : un seul fichier HTML autonome.
 # Insère dans maquette-modele.html les polices Barlow (/*POLICES*/), le lecteur de fichiers (/*LECTEUR*/),
-# le moteur de simulation (/*MOTEUR*/), three.js + OrbitControls et la box industrielle 3D (/*BOX3D*/).
+# le moteur de simulation (/*MOTEUR*/), three.js + OrbitControls, la box type 3D (/*BOX3D*/)
+# et la box du projet avec sa fiche de câblage et l'import SchemaPlic (sources/commun/).
 $d = $PSScriptRoot
 $ErrorActionPreference = 'Stop'
 $enc = New-Object System.Text.UTF8Encoding($false)
 $html = [IO.File]::ReadAllText("$d\maquette-modele.html", $enc)
 $morceaux = [ordered]@{
-  '/*POLICES*/' = "$d\..\accueil\polices-barlow.css"
-  '/*LECTEUR*/' = "$d\lecteur-lsc.js"
-  '/*MOTEUR*/'  = "$d\moteur.js"
-  '/*THREE*/'   = "$d\vendor\three.min.js"        # three.js r128 (MIT), repris de la maquette KNX
-  '/*ORBIT*/'   = "$d\vendor\OrbitControls.js"
-  '/*BOX3D*/'   = "$d\box3d.js"
+  '/*POLICES*/'    = "$d\..\accueil\polices-barlow.css"
+  '/*LECTEUR*/'    = "$d\lecteur-lsc.js"
+  '/*MOTEUR*/'     = "$d\moteur.js"
+  '/*THREE*/'      = "$d\vendor\three.min.js"        # three.js r128 (MIT), repris de la maquette KNX
+  '/*ORBIT*/'      = "$d\vendor\OrbitControls.js"
+  '/*BOX3D*/'      = "$d\box3d.js"
+  '/*BOXPROJET*/'  = "$d\..\commun\box-projet.js"
+  '/*LECTEURSCH*/' = "$d\..\commun\lecteur-sch.js"
+  '/*PROJETUI*/'   = "$d\..\commun\projet-ui.js"
 }
 foreach ($repere in $morceaux.Keys) {
   if (-not $html.Contains($repere)) { throw "repère $repere introuvable" }

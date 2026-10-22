@@ -23,6 +23,7 @@ sources/
   maquette-knx/       sources de la maquette KNX (GÉNÈRE applications/maquette-knx.html)
   maquette-logo/      sources de la maquette LOGO! (GÉNÈRE applications/maquette-logo.html)
   maquette-zelio/     sources de la maquette Zelio (GÉNÈRE applications/maquette-zelio.html)
+  commun/             box du projet, fiche de câblage, import SchemaPlic (inclus dans LOGO! et Zelio)
   accueil/            modèle de la page d'accueil + polices (GÉNÈRE index.html)
   guides/             contenu des guides + script Word de construction
 ```
@@ -75,6 +76,18 @@ pwsh -File sources/maquette-zelio/assembler.ps1
 Le format `.zm2` n'est pas documenté : son décodage est décrit en tête de `lecteur-zm2.js`
 (établi sur les exemples de Zelio Soft 2 V5.4.2). Seul le langage à contacts (Ladder) est lu ;
 les programmes en blocs fonctions (FBD) sont refusés avec un message.
+
+**Box du projet** (mode « Box du projet » des maquettes LOGO! et Zelio) : la box 3D est construite d'après une
+**fiche de câblage** (appareil raccordé sur chaque borne I / Q). Fichiers partagés dans `sources/commun/` :
+
+- `box-projet.js` : catalogue des appareils (`ENTREES`, `SORTIES`), format de la fiche, construction 3D automatique
+  (coffret, pupitre, moteurs, portail, volet, luminaires, capteurs…) et simulation ;
+- `projet-ui.js` : fenêtre d'édition de la fiche, ouverture / enregistrement (`.fiche.json`), proposition d'après
+  les noms du programme, panneau des entrées / sorties, dossier technique ;
+- `lecteur-sch.js` : lecture des schémas **SchemaPlic** (`.sch`, XML) : l'automate est repéré, puis chaque borne
+  est suivie jusqu'à l'appareil raccordé (contacts en série traversés, bobines de relais suivies jusqu'à leur charge).
+
+Après une modification de ces fichiers, reconstruire les maquettes LOGO! et Zelio.
 
 **Page d'accueil** : modifier `sources/accueil/site-index-modele.html`, puis :
 
