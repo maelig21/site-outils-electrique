@@ -200,6 +200,7 @@ const fils2 = 'M0,-10V-4M0,10V4';                                      // amené
 const contactNO = L(fils2 + 'M0,4L-3.5,-4.2');
 const contactNF = L(fils2 + 'M0,-4H2.6M0,4L3.2,-5');
 const deuxBornes = (a, b) => [{ n: a, x: 0, y: -10 }, { n: b, x: 0, y: 10 }];
+const trois = () => [['1', -10, -10], ['3', 0, -10], ['5', 10, -10], ['2', -10, 10], ['4', 0, 10], ['6', 10, 10]].map(([n, x, y]) => ({ n, x, y }));
 const FONCTIONS_FDC = { libre: '', portailOuvert: 'portail ouvert', portailFerme: 'portail fermé', voletHaut: 'volet haut', voletBas: 'volet bas' };
 const COULEURS = { vert: 'vert', rouge: 'rouge', orange: 'orange', blanc: 'blanc' };
 const AUTOMATES = {
@@ -282,6 +283,20 @@ const TYPES = {
   chauffage: { cat: 'Récepteurs', nom: 'Chauffage (résistance)', prefixe: 'R', bornes: () => deuxBornes('1', '2'), boite: () => [-5, -10, 10, 20],
     dessin: () => L('M0,-10V-5M0,10V5') + `<rect class="trait" x="-2.2" y="-5" width="4.4" height="10"/>`, semantique: () => 'Résistance de chauffage' },
 
+  // ---- puissance triphasée : pôles 1-2 / 3-4 / 5-6 (bornes du haut x = -10 / 0 / 10)
+  disj3: { cat: 'Puissance', nom: 'Disjoncteur moteur tripolaire', prefixe: 'Q', bornes: () => trois(), boite: () => [-19, -10, 33, 20],
+    dessin: () => [-10, 0, 10].map(x => L(`M${x},-10V-4M${x},10V4L${x - 3.5},-4.2M${x - 1.4},-5.4l2.8,2.8M${x + 1.4},-5.4l-2.8,2.8`)).join('') + L('M-11.8,0H8.2', 'tirets') + `<rect class="trait" x="-18" y="-2.5" width="5" height="5"/>` + L('M-17,1V-1H-15V1H-14'),
+    semantique: () => 'Disjoncteur moteur tripolaire' },
+  contacteur3: { cat: 'Puissance', nom: 'Contacteur tripolaire (pôles de puissance)', prefixe: 'KM', bornes: () => trois(), boite: () => [-15, -10, 28, 20],
+    dessin: () => [-10, 0, 10].map(x => L(`M${x},-10V-4M${x},10V4L${x - 3.5},-4.2`)).join('') + L('M-13.6,0H8.2', 'tirets'),
+    semantique: () => 'Contacts de puissance tripolaires' },
+  thermique3: { cat: 'Puissance', nom: 'Relais thermique tripolaire', prefixe: 'F', bornes: () => trois(), boite: () => [-14, -10, 28, 20],
+    dessin: () => `<rect class="trait" x="-14" y="-5" width="28" height="10"/>` + [-10, 0, 10].map(x => L(`M${x},-10V-5M${x},10V5M${x},-5V-2H${x + 2}V2H${x}V5`)).join(''),
+    semantique: () => 'Relais thermique de puissance' },
+  moteur3: { cat: 'Puissance', nom: 'Moteur triphasé', prefixe: 'M', bornes: () => [{ n: 'U', x: -10, y: -10 }, { n: 'V', x: 0, y: -10 }, { n: 'W', x: 10, y: -10 }], boite: () => [-11, -10, 22, 21],
+    dessin: () => L('M-10,-10L-5,-3.5M0,-10V-5M10,-10L5,-3.5') + C(0, 2, 7, 'trait blanc') + T(0, 2, 'M', 'txt rep') + T(0, 6, '3~', 'txt petit'),
+    semantique: () => 'Moteur triphasé' },
+
   automate: { cat: 'Automates', nom: 'Automate', prefixe: 'A', props: { modele: 'logo-8' },
     bornes: p => { const g = bornesAutomate(p); const b = [];
       g.haut.forEach((n, k) => b.push({ n, x: -g.w / 2 + 10 + k * 10, y: -g.h / 2 - 5 }));
@@ -305,7 +320,7 @@ const TYPES = {
   texte: { cat: 'Divers', nom: 'Texte', prefixe: '', props: { texte: 'Texte' }, bornes: () => [], boite: p => [-1, -4, Math.max(10, p.texte.length * 2), 6],
     dessin: p => T(0, 0, p.texte, 'txt', 'start'), semantique: () => 'Texte' },
 };
-const CATEGORIES = ['Automates', 'Alimentation', 'Commande', 'Relais', 'Récepteurs', 'Divers'];
+const CATEGORIES = ['Automates', 'Alimentation', 'Commande', 'Relais', 'Récepteurs', 'Puissance', 'Divers'];
 
 // ---------------------------------------------------------------- document
 let doc = null;
@@ -790,17 +805,23 @@ function exemple() {
       F(api, 'Q' + (k + 1) + '.2', v, 0); F(v, 1, railN, (x - 20) / 5);
     }
   });
-  // puissance : contacts KM1 / KM2 vers le moteur M1
-  const railL2 = S('rail', 300, 40, '', { potentiel: 'L', longueur: 90 });
-  const railN2 = S('rail', 300, 250, '', { potentiel: 'N', longueur: 90 });
-  const q1 = S('disjoncteur', 310, 70, 'Q1', null, 'Disjoncteur moteur');
-  F(railL2, 2, q1, 0);
-  const k1 = S('contactNO', 330, 120, 'KM1', null, 'Avant'), k2 = S('contactNO', 360, 120, 'KM2', null, 'Arrière');
-  F(q1, 1, k1, 0, [[310, 95], [330, 95]]); F(q1, 1, k2, 0, [[310, 95], [360, 95]]);
-  const m = S('moteur', 345, 190, 'M1', { usage: 'moteur' }, 'Moteur deux sens');
-  F(k1, 1, m, 0, [[330, 160], [345, 160]]); F(k2, 1, m, 0, [[360, 160], [345, 160]]);
-  F(m, 1, railN2, 9);
-  S('texte', 300, 30, '', { texte: 'Circuit de puissance (simplifié)' });
+  // puissance (triphasé) : KM1 alimente le moteur L1-L2-L3 ; KM2 croise L1 et L3 -> le moteur tourne dans l'autre sens
+  const rails = ['L1', 'L2', 'L3'].map((p, k) => S('rail', 300, 40 + 5 * k, '', { potentiel: p, longueur: 110 }));
+  // Q1, KM1, F2 et M1 alignés (pôles en x = 320 / 330 / 340) : KM1 descend tout droit ; KM2 est à côté (x = 370 / 380 / 390)
+  const q1 = S('disj3', 330, 80, 'Q1', null, 'Disjoncteur moteur');
+  rails.forEach((r, k) => F(r, (320 + 10 * k - 300) / 5, q1, String(1 + 2 * k)));
+  const km1 = S('contacteur3', 330, 140, 'KM1', null, 'Avant'), km2 = S('contacteur3', 380, 140, 'KM2', null, 'Arrière');
+  [0, 1, 2].forEach(k => {
+    F(q1, String(2 + 2 * k), km1, String(1 + 2 * k));
+    F(q1, String(2 + 2 * k), km2, String(1 + 2 * k), [[320 + 10 * k, 105 + 5 * k], [370 + 10 * k, 105 + 5 * k]]);
+  });
+  const f2 = S('thermique3', 330, 190, 'F2', null, 'Relais thermique');
+  [0, 1, 2].forEach(k => F(km1, String(2 + 2 * k), f2, String(1 + 2 * k)));
+  // KM2 : sa 1re sortie (L1) va sur la 3e borne du relais et sa 3e sortie (L3) sur la 1re -> inversion de deux phases
+  [[0, 2, 170], [1, 1, 165], [2, 0, 160]].forEach(([k, j, y]) => F(km2, String(2 + 2 * k), f2, String(1 + 2 * j), [[370 + 10 * k, y], [320 + 10 * j, y]]));
+  const m = S('moteur3', 330, 240, 'M1', null, 'Moteur deux sens');
+  [0, 1, 2].forEach(k => F(f2, String(2 + 2 * k), m, ['U', 'V', 'W'][k]));
+  S('texte', 300, 30, '', { texte: 'Circuit de puissance : KM2 inverse L1 et L3' });
   S('texte', 20, 15, '', { texte: 'Circuit de commande' });
   d.suivant = id;
   return d;
