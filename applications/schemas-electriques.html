@@ -802,6 +802,7 @@
         <option value="dep:15">Sonnette + bouton poussoir</option>
         <option value="dep:16">Volet roulant</option>
         <option value="dep:18">Prise spécialisée</option>
+        <option value="dep:22">Chauffe-eau + contacteur heures creuses</option>
       </optgroup>
       <optgroup label="Atelier libre">
         <option value="schema-sandbox">Bac à sable</option>
@@ -1722,6 +1723,7 @@
             <option value="19">Double allumage + voyants témoins</option>
             <option value="20">Double allumage + voyants permanents</option>
             <option value="21">Double allumage + voyants de repérage</option>
+            <option value="22">Chauffe-eau + contacteur heures creuses</option>
             <option value="x" disabled hidden>Installation aléatoire</option>
           </select>
           <button class="palette-item" type="button" id="dep-random">Installation aléatoire</button>
@@ -1841,6 +1843,18 @@
           <button class="palette-item" type="button" data-type="ps">
             <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="5" y="7" width="24" height="17" rx="6" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></rect><circle cx="13" cy="15.5" r="3" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></circle><circle cx="21" cy="15.5" r="3" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></circle><text x="17" y="31" text-anchor="middle" font-size="7" font-family="IBM Plex Mono, monospace" fill="var(--ink-dim)">PS</text></svg>
             Prise spécialisée
+          </button>
+          <button class="palette-item" type="button" data-type="hc">
+            <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="5" y="3" width="24" height="28" rx="4" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></rect><path d="M17 3V10M17 31V24L11 13" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round"></path><text x="24" y="20" text-anchor="middle" font-size="6.5" font-weight="700" font-family="IBM Plex Mono, monospace" fill="var(--ink-dim)">HC</text></svg>
+            Contact heures creuses
+          </button>
+          <button class="palette-item" type="button" data-type="cjn">
+            <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="3" width="28" height="28" rx="3" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></rect><rect x="6" y="9" width="10" height="8" fill="none" stroke="var(--ink)" stroke-width="1.5"></rect><path d="M22 3V12M22 31V22L18 14M27 3V12M27 31V22L23 14" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round"></path><text x="11" y="28" text-anchor="middle" font-size="6.5" font-weight="700" font-family="IBM Plex Mono, monospace" fill="var(--ink-dim)">J/N</text></svg>
+            Contacteur jour/nuit
+          </button>
+          <button class="palette-item" type="button" data-type="ce">
+            <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="9" y="2" width="16" height="30" rx="7" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></rect><path d="M17 7v3l-3 2 6 3-6 3 6 3-3 2v3" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linejoin="round"></path></svg>
+            Chauffe-eau
           </button>
           <button class="palette-item" type="button" data-type="son">
             <svg viewBox="0 0 34 34" aria-hidden="true"><path d="M6 25a11 11 0 0 1 22 0Z" fill="none" stroke="var(--ink)" stroke-width="1.6"></path><path d="M17 8V11M4 28H30" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></path></svg>
@@ -2251,6 +2265,48 @@
 
     function drawPriseCommandee(g) { drawPrise(g); lab(g, 25, 50, 'commandée', 8); }
     function drawPriseSpec(g) { drawPrise(g); lab(g, 25, 50, 'spécialisée', 8); }
+
+    // contacteur jour / nuit (heures creuses) : bobine A1-A2, deux pôles 1-2 / 3-4, commutateur AUTO / I (marche forcée) / 0
+    function cjnFerme(s) { return s.mode === '1' || (s.mode !== '0' && !!s.closed); }
+    function drawCjn(g, comp) {
+      var s = comp.state, ferme = cjnFerme(s);
+      g.appendChild(el('rect', { x: 5, y: 2, width: 90, height: 96, rx: 6, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      line(g, 15, 0, 15, 24, 2);
+      line(g, 35, 0, 35, 24, 2);
+      g.appendChild(el('rect', { x: 9, y: 24, width: 32, height: 22, fill: 'var(--card)', stroke: 'var(--ink)', 'stroke-width': 1.8 }));
+      [60, 85].forEach(function (x) {
+        line(g, x, 0, x, 38, 2);
+        line(g, x, 100, x, 64, 2);
+        g.appendChild(el('circle', { cx: x, cy: 38, r: 2.4, fill: 'var(--ink)' }));
+        g.appendChild(el('circle', { cx: x, cy: 64, r: 2.4, fill: 'var(--ink)' }));
+        if (ferme) line(g, x, 64, x, 38, 2.4); else line(g, x, 64, x - 12, 42, 2.4);
+      });
+      line(g, 41, 36, 77, 50, 1.2, '3 3');
+      lab(g, 25, 60, 'KM', 11);
+      lab(g, 25, 71, 'jour/nuit', 7);
+      g.appendChild(el('rect', { x: 9, y: 76, width: 32, height: 16, rx: 4, fill: s.mode === '1' ? '#c62828' : 'var(--card)', stroke: 'var(--ink)', 'stroke-width': 1.3 }));
+      var t = el('text', { x: 25, y: 88, 'text-anchor': 'middle', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 9, 'font-weight': 700, fill: s.mode === '1' ? '#fff' : 'var(--ink)' });
+      t.textContent = s.mode === '1' ? 'I' : (s.mode === '0' ? '0' : 'AUTO');
+      g.appendChild(t);
+    }
+    // contact heures creuses du compteur (fermé pendant les heures creuses)
+    function drawHc(g, comp) {
+      g.appendChild(el('rect', { x: 3, y: 4, width: 44, height: 52, rx: 6, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      line(g, 25, 0, 25, 18, 2);
+      line(g, 25, 60, 25, 42, 2);
+      g.appendChild(el('circle', { cx: 25, cy: 18, r: 2.2, fill: 'var(--ink)' }));
+      g.appendChild(el('circle', { cx: 25, cy: 42, r: 2.2, fill: 'var(--ink)' }));
+      if (comp.state.closed) line(g, 25, 42, 25, 18, 2.2); else line(g, 25, 42, 14, 22, 2.2);
+      lab(g, 38, 27, comp.state.closed ? 'HC' : 'HP', 8);
+      lab(g, 38, 37, 'cpt', 6.5);
+    }
+    // chauffe-eau électrique (ballon d'eau chaude) : la pastille s'allume quand la résistance chauffe
+    function drawCe(g) {
+      g.appendChild(el('rect', { x: 6, y: 4, width: 38, height: 70, rx: 16, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      g.appendChild(el('path', { d: 'M25 14v6l-6 4 12 6-12 6 12 6-12 6 6 4v6', fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }));
+      g.appendChild(el('circle', { class: 'voyant', cx: 35, cy: 14, r: 4 }));
+      lab(g, 25, 70, 'ECS', 7.5);
+    }
     var SOURCE_DEF = {
       w: 80, h: 50, label: 'Source',
       terminals: [{ key: 'n', dx: 25, dy: 50 }, { key: 'ph', dx: 55, dy: 50 }],
@@ -2363,6 +2419,21 @@
         terminals: [{ key: 'n', dx: 10, dy: 0 }, { key: 'ph', dx: 40, dy: 0 }, { key: 't', dx: 25, dy: 38 }],
         draw: drawPriseSpec
       },
+      cjn: {
+        w: 100, h: 100, label: 'Contacteur jour/nuit (heures creuses)', kind: 'contacteur', init: { closed: false, mode: 'auto' },
+        terminals: [{ key: 'a1', dx: 15, dy: 0 }, { key: 'a2', dx: 35, dy: 0 }, { key: '1', dx: 60, dy: 0 }, { key: '3', dx: 85, dy: 0 }, { key: '2', dx: 60, dy: 100 }, { key: '4', dx: 85, dy: 100 }],
+        draw: drawCjn
+      },
+      hc: {
+        w: 50, h: 60, label: 'Contact heures creuses (compteur)', kind: 'single', init: { closed: false },
+        terminals: [{ key: 'in', dx: 25, dy: 0 }, { key: 'out', dx: 25, dy: 60 }],
+        draw: drawHc
+      },
+      ce: {
+        w: 50, h: 80, label: 'Chauffe-eau (ballon d\'eau chaude)', kind: 'load',
+        terminals: [{ key: 'ph', dx: 10, dy: 0 }, { key: 'n', dx: 35, dy: 0 }, { key: 't', dx: 25, dy: 80 }],
+        draw: drawCe
+      },
       bd: {
         w: 80, h: 40, label: 'Boîte de dérivation', kind: 'bus',
         terminals: [{ key: 'j1', dx: 15, dy: 0 }, { key: 'j2', dx: 40, dy: 0 }, { key: 'j3', dx: 65, dy: 0 }, { key: 'j4', dx: 15, dy: 40 }, { key: 'j5', dx: 40, dy: 40 }, { key: 'j6', dx: 65, dy: 40 }],
@@ -2457,6 +2528,8 @@
         else if (s.pos === 'd') addEdge(id + ':p', id + ':d');
       } else if (def.kind === 'coil') {
         if (s.closed) addEdge(id + ':c1', id + ':c2');
+      } else if (def.kind === 'contacteur') {
+        if (cjnFerme(s)) { addEdge(id + ':1', id + ':2'); addEdge(id + ':3', id + ':4'); }
       }
     }
 
@@ -2472,6 +2545,11 @@
         changed = false;
         var elec = computeElectrical();
         placed.forEach(function (c) {
+          if (c.type === 'cjn') {                     // contacteur : ses pôles suivent la bobine tant qu'elle est alimentée
+            var alim = isLoadLit(c, elec);
+            if (alim !== !!c.state.closed) { c.state.closed = alim; changed = true; }
+            return;
+          }
           if (c.type !== 'tl' && c.type !== 'mn') return;
           var now = isLoadLit(c, elec);
           if (c.coil === undefined) { c.coil = now; return; }
@@ -2564,6 +2642,7 @@
       }
       else if (def.kind === 'cross') s.pos = s.pos === 'b' ? 'a' : 'b';
       else if (def.kind === 'select3') s.pos = s.pos === 'o' ? 'm' : (s.pos === 'm' ? 'd' : 'o');
+      else if (def.kind === 'contacteur') s.mode = s.mode === '1' ? '0' : (s.mode === '0' ? 'auto' : '1');   // AUTO -> I -> 0 -> AUTO
     }
 
     function deleteComp(id) {
@@ -3194,14 +3273,16 @@
       18: 'Prise spécialisée : un seul appareil (lave-linge, four...) sur son circuit dédié.',
       19: 'Chaque interrupteur du double allumage commande sa lampe ; le voyant témoin s’allume avec elle.',
       20: 'Voyants permanents : alimentés en continu, indépendamment des interrupteurs.',
-      21: 'Voyants de repérage : allumés quand la lampe est éteinte, pour retrouver l’interrupteur dans le noir.'
+      21: 'Voyants de repérage : allumés quand la lampe est éteinte, pour retrouver l’interrupteur dans le noir.',
+      22: 'Chauffe-eau en heures creuses : le contact HC du compteur alimente la bobine du contacteur jour/nuit, qui alimente le ballon. Commutateur du contacteur : AUTO (suit les heures creuses), I (marche forcée), 0 (arrêt).'
     };
     var SECTION_NOTE_DEP = "Partez d'un circuit qui fonctionne, provoquez une panne (fil coupé ou appareil hors service), puis cherchez-la comme sur le terrain : essayez les commandes, mesurez la tension avec le testeur. Les fils colorés servent d'aide : décochez-les pour vous entraîner sans.";
 
     var KEYNAMES = {
       'ph-in': 'phase (entrée)', 'n-in': 'neutre (entrée)', 'ph-out': 'phase (sortie)', 'n-out': 'neutre (sortie)',
       'in': 'entrée', 'out': 'sortie', 'common': 'commun', 'a': 'navette A', 'b': 'navette B',
-      'ph': 'phase', 'n': 'neutre', 't1': 'borne 1', 't2': 'borne 2', 't3': 'borne 3'
+      'ph': 'phase', 'n': 'neutre', 't1': 'borne 1', 't2': 'borne 2', 't3': 'borne 3',
+      'a1': 'bobine A1', 'a2': 'bobine A2', '1': 'borne 1', '2': 'borne 2', '3': 'borne 3', '4': 'borne 4'
     };
 
     var PRESETS = [
@@ -3555,6 +3636,29 @@
         ['k1:out', 'vo1:b', { pts: [[330, 295], [404, 295]] }],
         ['d:ph-out', 'vo2:a', { pts: [[330, 203], [530, 203]] }],
         ['k2:out', 'vo2:b', { pts: [[480, 295], [564, 295]] }]
+      ]
+    });
+    // 22 : chauffe-eau commandé par un contacteur jour / nuit (heures creuses)
+    PRESETS.push({
+      solo: true,
+      h: 600,
+      comps: [
+        { id: 'source', type: 'source', x: 275, y: 10, state: {} },
+        { id: 'd', type: 'disjoncteur', x: 280, y: 90, state: { closed: true } },
+        { id: 'd2', type: 'disjoncteur', x: 100, y: 90, state: { closed: true } },
+        { id: 'h', type: 'hc', x: 125, y: 215, state: { closed: false } },
+        { id: 'km', type: 'cjn', x: 380, y: 310, state: { closed: false, mode: 'auto' } },
+        { id: 'ce', type: 'ce', x: 430, y: 470, state: {} }
+      ],
+      wires: [
+        ['source:n', 'd:n-in'], ['source:ph', 'd:ph-in'],
+        ['source:n', 'd2:n-in', { pts: [[300, 75], [120, 75]] }], ['source:ph', 'd2:ph-in', { pts: [[330, 80], [150, 80]] }],
+        ['d2:ph-out', 'h:in'],
+        ['h:out', 'km:a1', { pts: [[150, 290], [395, 290]] }],
+        ['d2:n-out', 'km:a2', { pts: [[120, 300], [415, 300]] }],
+        ['d:ph-out', 'km:1', { pts: [[330, 250], [440, 250]] }],
+        ['d:n-out', 'km:3', { pts: [[300, 260], [465, 260]] }],
+        ['km:2', 'ce:ph'], ['km:4', 'ce:n']
       ]
     });
 
