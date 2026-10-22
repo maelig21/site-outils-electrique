@@ -1660,12 +1660,15 @@ const AutoCabin = (() => {
       this.controls = new THREE.OrbitControls(this.cam, r.domElement);
       this.controls.enableDamping = true;
       this.oc = new THREE.OrbitControls(this.ortho, r.domElement); this.oc.enableRotate = false; this.oc.enabled = false;
+      this.controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN; this.oc.mouseButtons.MIDDLE = THREE.MOUSE.PAN; // AJOUT CFA : clic molette = déplacer
+      r.domElement.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); }); // AJOUT CFA : pas de défilement automatique du navigateur
       this.hemi = new THREE.HemisphereLight(0xdfe9f3, 0x6b6257, 0.55); this.scene.add(this.hemi);
       this.sunL = new THREE.DirectionalLight(0xfff3dd, 1); this.scene.add(this.sunL); this.scene.add(this.sunL.target);
       this.ray = new THREE.Raycaster(); this.mouse = new THREE.Vector2();
       new ResizeObserver(() => this.resize()).observe(el);
       r.domElement.addEventListener('pointermove', e => this.hover(e));
       r.domElement.addEventListener('pointerdown', e => {
+        if (e.button === 1) { this.downAt = null; return; } // AJOUT CFA : le clic molette sert à déplacer la vue, il n'appuie sur rien
         this.downAt = [e.clientX, e.clientY]; this.holdDone = false;
         const sd = this.ready && this.keySender(e);
         if (sd && CFA.progView(S)) return; // AJOUT CFA : onglet Programmer, un clic retourne la plaque (voir click)

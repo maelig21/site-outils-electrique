@@ -87,6 +87,8 @@
     const ctrl = new T.OrbitControls(camera, rendu.domElement);
     ctrl.enableDamping = true; ctrl.dampingFactor = 0.12;
     ctrl.minDistance = 0.25; ctrl.maxDistance = 7; ctrl.maxPolarAngle = Math.PI * 0.53;
+    ctrl.mouseButtons.MIDDLE = T.MOUSE.PAN;                                                // clic molette = déplacer (comme le clic droit)
+    rendu.domElement.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });   // pas de défilement automatique
 
     const ambiance = new T.HemisphereLight(0xffffff, 0x8a8f94, 0.85);
     scene.add(ambiance);
@@ -633,6 +635,7 @@
       return h ? h.object.userData.cmd : null;
     }
     rendu.domElement.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;                              // clic droit / molette : déplacement de la vue uniquement
       const cmd = viser(e); if (!cmd) return;
       ctrl.enabled = false;
       if (BP.has(cmd)) { actif = cmd; appui(cmd, true); } else clic(cmd);

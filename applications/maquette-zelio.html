@@ -299,7 +299,7 @@
       <button class="btn" data-vue="portail">Portail</button>
       <button class="btn" id="btn-reperes" aria-pressed="true" title="Afficher ou masquer les repères">Repères</button>
     </div>
-    <div class="aide-3d" id="aide-3d">Cliquez sur les boutons du pupitre, l'arrêt d'urgence, le relais thermique F2, la cellule (pose un obstacle), le détecteur, le crépusculaire (jour / nuit). Glisser = tourner · clic droit = déplacer · molette = zoom. <button class="fermer-aide" aria-label="Masquer l'aide">✕</button></div>
+    <div class="aide-3d" id="aide-3d">Cliquez sur les boutons du pupitre, l'arrêt d'urgence, le relais thermique F2, la cellule (pose un obstacle), le détecteur, le crépusculaire (jour / nuit). Glisser = tourner · clic droit ou clic molette = déplacer · molette = zoom. <button class="fermer-aide" aria-label="Masquer l'aide">✕</button></div>
   </div>
   <aside class="panneau-box">
     <div class="ecran" id="ecran-box" aria-label="Écran du Zelio"></div>
@@ -1997,6 +1997,8 @@
     const ctrl = new T.OrbitControls(camera, rendu.domElement);
     ctrl.enableDamping = true; ctrl.dampingFactor = 0.12;
     ctrl.minDistance = 0.25; ctrl.maxDistance = 7; ctrl.maxPolarAngle = Math.PI * 0.53;
+    ctrl.mouseButtons.MIDDLE = T.MOUSE.PAN;                                                // clic molette = déplacer (comme le clic droit)
+    rendu.domElement.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });   // pas de défilement automatique
 
     const ambiance = new T.HemisphereLight(0xffffff, 0x8a8f94, 0.85);
     scene.add(ambiance);
@@ -2543,6 +2545,7 @@
       return h ? h.object.userData.cmd : null;
     }
     rendu.domElement.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;                              // clic droit / molette : déplacement de la vue uniquement
       const cmd = viser(e); if (!cmd) return;
       ctrl.enabled = false;
       if (BP.has(cmd)) { actif = cmd; appui(cmd, true); } else clic(cmd);
