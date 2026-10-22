@@ -48,9 +48,34 @@
   const DUREE_PRESENCE = 5000;       // une détection : 5 s à 1
   const BLOCAGE_OBSTACLE = 0.63;     // position du portail où il touche l'obstacle en se fermant
 
+  // La même box sert à la maquette Zelio : module Zelio Logic à la place du LOGO!, même câblage.
+  // Seuls les repères changent : Zelio numérote ses entrées I1 à I9 puis IA, IB, IC (sorties Q1 à Q8 identiques).
+  // En interne, la box garde les repères LOGO! ; REPERES traduit à l'entrée et à la sortie.
+  const REPERES = { logo: {}, zelio: { I10: 'IA', I11: 'IB', I12: 'IC' } };
+  const MATERIEL = {
+    logo: BOX_ES.materiel,
+    zelio: 'Zelio Logic SR3B261FU (16 entrées I1 à IG, 10 sorties à relais Q1 à QA) : entrées I1 à IC et sorties Q1 à Q8 câblées',
+  };
+  function es(modele = 'logo') {
+    const t = REPERES[modele] || {};
+    const tr = r => t[r] || r;
+    const texte = s => s.replace(/\b(I1[0-2])\b/g, tr);
+    return {
+      entrees: BOX_ES.entrees.map(e => Object.assign({}, e, { rep: tr(e.rep) })),
+      sorties: BOX_ES.sorties.map(s => Object.assign({}, s, { rep: tr(s.rep) })),
+      materiel: MATERIEL[modele] || BOX_ES.materiel,
+      securites: BOX_ES.securites.map(texte),
+    };
+  }
+
   function creer(conteneur, options) {
     const T = global.THREE;
     const surAlerte = (options && options.alerte) || (() => {});
+    const modele = (options && options.modele) === 'zelio' ? 'zelio' : 'logo';
+    const versRep = REPERES[modele];
+    const R = r => versRep[r] || r;                                                         // repère interne -> repère affiché
+    const depuisRep = Object.fromEntries(Object.entries(versRep).map(([a, b]) => [b, a]));
+    const interne = r => depuisRep[r] || r;                                                 // repère affiché -> repère interne
 
     // ---------------------------------------------------------------- rendu
     const rendu = new T.WebGLRenderer({ antialias: true });
@@ -181,7 +206,7 @@
     // potence pour les luminaires
     for (const x of [-1.3, 1.3]) boite(0.04, 0.04, 0.42, acier, x, 2.33, 0.19);
     boite(2.64, 0.04, 0.04, acier, 0, 2.33, 0.4);
-    plaque('BOX AUTOMATISME — LOGO!', 0.7, 0.07, 0, 2.27, 0.002, scene, '#ffffff', '#23704A');
+    plaque(modele === 'zelio' ? 'BOX AUTOMATISME — ZELIO' : 'BOX AUTOMATISME — LOGO!', 0.7, 0.07, 0, 2.27, 0.002, scene, '#ffffff', '#23704A');
 
     // ---------------------------------------------------------------- coffret industriel
     const tole = mat(0xc9cccc, { roughness: 0.55, metalness: 0.15 });
@@ -243,22 +268,38 @@
     const F1 = appareilModulaire(-0.038, r1, 0.018, 0.085, 'F1');
     boite(0.008, 0.018, 0.012, 0x2a3034, 0, 0.012, 0.074, F1);
     filsVersGoulotte(F1, 0.018, 0.085, 0.34, 0.125, ['rouge']);
-    // module LOGO! avec écran (texture dessinée par l'application)
-    const logo = groupe(0.03, r1, 0.022, coffret);
-    boite(0.072, 0.09, 0.045, mat(0xdcdedd), 0, 0, 0.0225, logo);
-    boite(0.072, 0.052, 0.014, mat(0xdcdedd), 0, 0, 0.052, logo);
     const canvasEcran = document.createElement('canvas'); canvasEcran.width = 256; canvasEcran.height = 160;
     const texEcran = new T.CanvasTexture(canvasEcran); texEcran.encoding = T.sRGBEncoding;
-    const ecran3d = new T.Mesh(new T.PlaneGeometry(0.04, 0.025), new T.MeshBasicMaterial({ map: texEcran }));
-    ecran3d.position.set(-0.008, 0.004, 0.0595); logo.add(ecran3d);
-    for (const [dx, dy] of [[0.022, 0.012], [0.022, -0.004], [0.016, 0.004], [0.028, 0.004]]) boite(0.005, 0.005, 0.003, 0x8e989c, dx, dy, 0.06, logo);
-    plaque('LOGO!', 0.03, 0.008, -0.016, -0.019, 0.0595, logo, '#1C2226', '#dcdedd');
-    for (let k = 0; k < 4; k++) cylindre(0.0035, 0.004, 0x9a9a9a, -0.027 + k * 0.018, 0.037, 0.047, logo, 'z', 8);
-    for (let k = 0; k < 4; k++) cylindre(0.0035, 0.004, 0x9a9a9a, -0.027 + k * 0.018, -0.037, 0.047, logo, 'z', 8);
-    etiquette('LOGO! 230RCE', 0, 0.064, 0.07, logo, 0.022);
-    filsVersGoulotte(logo, 0.072, 0.09, 0.34, 0.125, ['rouge', 'bleu', 'gris', 'gris', 'gris', 'gris']);
-    const dm8 = appareilModulaire(0.095, r1, 0.036, 0.09, 'DM8');
-    filsVersGoulotte(dm8, 0.036, 0.09, 0.34, 0.125, ['gris', 'gris', 'gris']);
+    if (modele === 'zelio') {
+      // module Zelio Logic SR3B261 (8 pas de 17,5 mm) : bornes d'entrée en haut, écran + 6 touches, relais en bas
+      const zelio = groupe(0.045, r1, 0.022, coffret);
+      boite(0.124, 0.09, 0.045, mat(0xe4e6e5), 0, 0, 0.0225, zelio);
+      boite(0.09, 0.05, 0.014, mat(0xe4e6e5), -0.008, 0.002, 0.052, zelio);
+      const ecran3d = new T.Mesh(new T.PlaneGeometry(0.046, 0.026), new T.MeshBasicMaterial({ map: texEcran }));
+      ecran3d.position.set(-0.024, 0.006, 0.0595); zelio.add(ecran3d);
+      for (const [dx, dy, c] of [[0.014, 0.016, 0xf4f6f5], [0.025, 0.016, 0x9aa4a8], [0.036, 0.016, 0x3c9a55], [0.014, 0.004, 0x9aa4a8], [0.036, 0.004, 0x9aa4a8], [0.025, -0.008, 0x9aa4a8]])
+        boite(0.008, 0.008, 0.003, c, dx - 0.008, dy, 0.06, zelio);
+      plaque('Zelio Logic', 0.04, 0.008, -0.024, -0.016, 0.0595, zelio, '#1C2226', '#e4e6e5');
+      for (let k = 0; k < 9; k++) cylindre(0.0035, 0.004, 0x9a9a9a, -0.056 + k * 0.014, 0.037, 0.047, zelio, 'z', 8);
+      for (let k = 0; k < 9; k++) cylindre(0.0035, 0.004, 0x9a9a9a, -0.056 + k * 0.014, -0.037, 0.047, zelio, 'z', 8);
+      etiquette('Zelio SR3B261FU', 0, 0.064, 0.07, zelio, 0.022);
+      filsVersGoulotte(zelio, 0.124, 0.09, 0.34, 0.125, ['rouge', 'bleu', 'gris', 'gris', 'gris', 'gris', 'gris', 'gris', 'gris']);
+    } else {
+      // module LOGO! avec écran (texture dessinée par l'application)
+      const logo = groupe(0.03, r1, 0.022, coffret);
+      boite(0.072, 0.09, 0.045, mat(0xdcdedd), 0, 0, 0.0225, logo);
+      boite(0.072, 0.052, 0.014, mat(0xdcdedd), 0, 0, 0.052, logo);
+      const ecran3d = new T.Mesh(new T.PlaneGeometry(0.04, 0.025), new T.MeshBasicMaterial({ map: texEcran }));
+      ecran3d.position.set(-0.008, 0.004, 0.0595); logo.add(ecran3d);
+      for (const [dx, dy] of [[0.022, 0.012], [0.022, -0.004], [0.016, 0.004], [0.028, 0.004]]) boite(0.005, 0.005, 0.003, 0x8e989c, dx, dy, 0.06, logo);
+      plaque('LOGO!', 0.03, 0.008, -0.016, -0.019, 0.0595, logo, '#1C2226', '#dcdedd');
+      for (let k = 0; k < 4; k++) cylindre(0.0035, 0.004, 0x9a9a9a, -0.027 + k * 0.018, 0.037, 0.047, logo, 'z', 8);
+      for (let k = 0; k < 4; k++) cylindre(0.0035, 0.004, 0x9a9a9a, -0.027 + k * 0.018, -0.037, 0.047, logo, 'z', 8);
+      etiquette('LOGO! 230RCE', 0, 0.064, 0.07, logo, 0.022);
+      filsVersGoulotte(logo, 0.072, 0.09, 0.34, 0.125, ['rouge', 'bleu', 'gris', 'gris', 'gris', 'gris']);
+      const dm8 = appareilModulaire(0.095, r1, 0.036, 0.09, 'DM8');
+      filsVersGoulotte(dm8, 0.036, 0.09, 0.34, 0.125, ['gris', 'gris', 'gris']);
+    }
 
     // rail 2 : contacteurs + relais thermique
     const r2 = rails[1];
@@ -339,21 +380,21 @@
     const ledDet = new T.MeshStandardMaterial({ color: 0x661111, emissive: 0xff2a1a, emissiveIntensity: 0 });
     const led = new T.Mesh(new T.SphereGeometry(0.005, 8, 6), ledDet); led.position.set(0, -0.06, 0.028); det.add(led);
     cliquable(det, 'I10');
-    etiquette('B2 · I10', 0, 0.04, 0, det, 0.035);
+    etiquette('B2 · ' + R('I10'), 0, 0.04, 0, det, 0.035);
 
     const crep = groupe(1.12, 1.98, 0);
     boite(0.07, 0.1, 0.05, mat(0xe9ebea), 0, 0, 0.025, crep);
     const domeCrep = new T.Mesh(new T.SphereGeometry(0.02, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshStandardMaterial({ color: 0xcfe6f5, transparent: true, opacity: 0.7, roughness: 0.1 }));
     domeCrep.position.set(0, 0.05, 0.025); crep.add(domeCrep);
     cliquable(crep, 'I11');
-    etiquette('B3 · I11', 0, 0.1, 0.03, crep, 0.035);
+    etiquette('B3 · ' + R('I11'), 0, 0.1, 0.03, crep, 0.035);
 
     const s5 = groupe(1.12, 1.45, 0);
     boite(0.085, 0.085, 0.055, mat(0x8f969c), 0, 0, 0.0275, s5);
     boite(0.065, 0.065, 0.006, mat(0xa9b0b5), 0, 0, 0.058, s5);
     const teteS5 = boite(0.04, 0.04, 0.008, mat(0xe9ebea), 0, 0, 0.064, s5);
     cliquable(s5, 'I12');
-    etiquette('S5 · I12', 0, 0.075, 0.03, s5, 0.035);
+    etiquette('S5 · ' + R('I12'), 0, 0.075, 0.03, s5, 0.035);
 
     // ---------------------------------------------------------------- luminaires
     const luminaires = [];
@@ -481,11 +522,14 @@
 
     function entrees() {
       const p = { I1: appuye('I1'), I2: appuye('I2'), I3: appuye('I3'), I6: appuye('I6'), I12: appuye('I12') };
-      return {
+      const v = {
         I1: p.I1, I2: p.I2, I3: !p.I3, I4: !etat.au, I5: !etat.f2, I6: p.I6,
         I7: etat.portail >= 0.995, I8: etat.portail <= 0.005, I9: !etat.obstacle,
         I10: performance.now() < etat.presenceFin, I11: etat.nuit, I12: p.I12,
       };
+      const r = {};
+      for (const k in v) r[R(k)] = v[k];
+      return r;
     }
 
     // un pas de simulation physique (dt en ms de temps simulé)
@@ -560,16 +604,17 @@
       domeCrep.material.color.set(etat.nuit ? 0x3a4a66 : 0xcfe6f5);
     }
 
-    // écran du LOGO! dans le coffret : lignes = [[texte, inversé], …] par ligne
+    // écran du module dans le coffret : lignes = [[texte, inversé], …] par ligne
+    const [FOND_LCD, ENCRE_LCD] = modele === 'zelio' ? ['#c9e3b5', '#1d3311'] : ['#dceff2', '#10343B'];
     function dessinerEcran(lignes, eteint) {
       const g = canvasEcran.getContext('2d');
-      g.fillStyle = eteint ? '#9fb0b3' : '#dcefF2'; g.fillRect(0, 0, 256, 160);
+      g.fillStyle = eteint ? '#9fb0b3' : FOND_LCD; g.fillRect(0, 0, 256, 160);
       g.font = '700 22px Consolas, "Courier New", monospace'; g.textBaseline = 'top';
       lignes.slice(0, 6).forEach((segs, i) => {
         let x = 8;
         for (const [t, inv] of segs) {
           const w = g.measureText(t).width;
-          if (inv) { g.fillStyle = '#10343B'; g.fillRect(x, 6 + i * 25, w, 24); g.fillStyle = '#dceff2'; } else g.fillStyle = '#10343B';
+          if (inv) { g.fillStyle = ENCRE_LCD; g.fillRect(x, 6 + i * 25, w, 24); g.fillStyle = FOND_LCD; } else g.fillStyle = ENCRE_LCD;
           g.fillText(t, x, 8 + i * 25); x += w;
         }
       });
@@ -654,8 +699,12 @@
       return { au: etat.au, f2: etat.f2, obstacle: etat.obstacle, nuit: etat.nuit, q1m: etat.q1m, q2m: etat.q2m, portail: etat.portail, vitesse: etat.vitesse, km: etat.km };
     }
 
-    return { entrees, pas, rendre, dessinerEcran, vue, appui, clic, reinitialiser, reperes, infos, redimensionner };
+    // appui et clic reçoivent les repères affichés (IA, IB, IC pour Zelio)
+    return {
+      entrees, pas, rendre, dessinerEcran, vue, reinitialiser, reperes, infos, redimensionner,
+      appui: (rep, v) => appui(interne(rep), v), clic: cmd => clic(interne(cmd)),
+    };
   }
 
-  global.Box3D = { creer, BOX_ES };
+  global.Box3D = { creer, BOX_ES, es };
 })(typeof window !== 'undefined' ? window : globalThis);

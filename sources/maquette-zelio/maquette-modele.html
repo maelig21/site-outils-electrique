@@ -193,11 +193,64 @@
   .barre-temps { height: 6px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
   .barre-temps i { display: block; height: 100%; width: 0; background: var(--accent); }
 
+  /* ---- sélecteur de vue (box 3D / module seul) */
+  .bascule-vue { display: inline-flex; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 2px; }
+  .bascule-vue button { background: none; border: 0; color: var(--rail-ink); font: 600 15px "Barlow Semi Condensed", Barlow, sans-serif; padding: 6px 11px; border-radius: 8px; cursor: pointer; }
+  .bascule-vue button[aria-pressed="true"] { background: #fff; color: #1C2226; }
+
+  /* ---- box industrielle 3D (même box que la maquette LOGO!) */
+  .box { max-width: 1400px; margin: 0 auto; padding: 16px 16px 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+  .box[hidden], .page[hidden] { display: none; }
+  .scene { position: relative; height: min(72vh, 720px); min-height: 380px; border-radius: 14px; overflow: hidden; background: #dfe5e8; border: 1px solid var(--line); }
+  .scene canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .vues { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; right: 10px; }
+  .vues .btn { padding: 6px 10px; font-size: 14px; background: rgba(250,251,250,.92); color: #1C2226; }
+  .vues .btn[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .aide-3d { position: absolute; left: 10px; bottom: 10px; right: 10px; font-size: 13px; color: #1C2226; background: rgba(250,251,250,.88); border-radius: 10px; padding: 7px 10px; line-height: 1.4; }
+  .aide-3d[hidden] { display: none; }
+  .fermer-aide { border: 0; background: none; cursor: pointer; font-size: 14px; padding: 0 4px; color: #5B666C; float: right; }
+  .panneau-box { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .panneau-box h3 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .panneau-box h3::before { content: ""; width: 4px; height: 17px; border-radius: 2px; background: var(--accent); }
+  .panneau-box .ecran { min-height: 0; font-size: 14px; }
+  .tab-es { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13.5px; }
+  .tab-es td { padding: 5px 7px; border-top: 1px solid var(--line); vertical-align: middle; }
+  .tab-es tr:first-child td { border-top: 0; }
+  .tab-es .r { font: 700 15px "Barlow Semi Condensed", Barlow, sans-serif; white-space: nowrap; }
+  .tab-es .a { color: var(--text-2); white-space: nowrap; font-weight: 600; }
+  .tab-es .n { line-height: 1.25; }
+  .tab-es button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 4px 8px; cursor: pointer; font-size: 12.5px; font-weight: 600; white-space: nowrap; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .tab-es button.on { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+  .tab-es button.alarme { background: var(--err-bg); border-color: var(--err); color: var(--err); }
+  .tab-es .auto { color: var(--text-2); font-size: 12px; }
+  .alerte { background: var(--err-bg); color: var(--err); border-radius: 10px; padding: 9px 12px; font-size: 14px; line-height: 1.4; }
+  .alerte b { display: block; }
+  .page-prog { display: block; padding-top: 0; }
+  .vue-box-active .page-prog { padding-top: 16px; }
+
+  /* ---- dossier technique */
+  dialog#dossier { max-width: 760px; width: calc(100% - 32px); border: 0; border-radius: 16px; padding: 22px 24px; background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  dialog#dossier::backdrop { background: rgba(20, 26, 28, .55); }
+  #dossier h2 { margin: 0 0 4px; font-size: 24px; }
+  #dossier h3 { margin: 18px 0 8px; font-size: 18px; }
+  #dossier table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  #dossier th, #dossier td { text-align: left; border: 1px solid var(--line); padding: 6px 8px; }
+  #dossier th { background: var(--surface-2); }
+  #dossier ul { margin: 0; padding-left: 20px; line-height: 1.5; }
+  #dossier .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+  @media print {
+    body > *:not(dialog) { display: none !important; }
+    dialog#dossier { position: static; box-shadow: none; max-width: none; width: auto; padding: 0; color: #000; background: #fff; }
+    #dossier .actions { display: none; }
+  }
+
   .depot { position: fixed; inset: 0; background: rgba(35, 112, 74, .18); border: 4px dashed var(--primary); display: none; place-items: center; z-index: 50; font: 600 26px "Barlow Semi Condensed", Barlow, sans-serif; color: var(--primary); }
   .depot.actif { display: grid; }
   .depot span { background: var(--surface); padding: 18px 26px; border-radius: 14px; }
 
   @media (max-width: 1050px) {
+    .box { grid-template-columns: 1fr; }
+    .scene { height: 62vh; }
     .page { grid-template-columns: 1fr 1fr; }
     .centre { grid-column: 1 / -1; order: -1; max-width: 460px; width: 100%; justify-self: center; }
   }
@@ -212,6 +265,10 @@
 <body>
 <div class="barre">
   <span class="titre">Maquette Zelio virtuelle</span>
+  <div class="bascule-vue" role="group" aria-label="Vue">
+    <button id="mode-box" aria-pressed="true" title="Box industrielle en 3D, câblage fixe">Box 3D</button>
+    <button id="mode-2d" aria-pressed="false" title="Module Zelio seul, raccordements au choix">Module seul</button>
+  </div>
   <button class="btn principal" id="ouvrir" title="Ouvrir un programme Zelio Soft 2 (.zm2) en langage à contacts">📂 Ouvrir un programme</button>
   <input type="file" id="choix" accept=".zm2" hidden>
   <div class="menu" id="menu-ex">
@@ -223,10 +280,40 @@
   <select id="vitesse" title="Vitesse du temps (pour ne pas attendre les longues temporisations)">
     <option value="1">Temps réel</option><option value="10">Temps × 10</option><option value="60">Temps × 60</option>
   </select>
+  <button class="btn" id="btn-dossier" title="Câblage de la box : affectation des entrées et sorties">📋 Dossier technique</button>
   <span class="fichier" id="fichier">Aucun programme chargé</span>
 </div>
 
-<div class="page">
+<div class="box" id="vue-box" hidden>
+  <div class="scene" id="scene">
+    <div class="vues" id="vues">
+      <button class="btn" data-vue="ensemble" aria-pressed="true">Vue d'ensemble</button>
+      <button class="btn" data-vue="coffret">Coffret</button>
+      <button class="btn" data-vue="pupitre">Pupitre</button>
+      <button class="btn" data-vue="moteur">Moteur</button>
+      <button class="btn" data-vue="portail">Portail</button>
+      <button class="btn" id="btn-reperes" aria-pressed="true" title="Afficher ou masquer les repères">Repères</button>
+    </div>
+    <div class="aide-3d" id="aide-3d">Cliquez sur les boutons du pupitre, l'arrêt d'urgence, le relais thermique F2, la cellule (pose un obstacle), le détecteur, le crépusculaire (jour / nuit). Glisser = tourner · clic droit = déplacer · molette = zoom. <button class="fermer-aide" aria-label="Masquer l'aide">✕</button></div>
+  </div>
+  <aside class="panneau-box">
+    <div class="ecran" id="ecran-box" aria-label="Écran du Zelio"></div>
+    <div id="messages-box"></div>
+    <div id="alertes"></div>
+    <h3>Entrées</h3>
+    <table class="tab-es" id="tab-entrees"></table>
+    <h3>Sorties</h3>
+    <table class="tab-es" id="tab-sorties"></table>
+  </aside>
+</div>
+
+<dialog id="dossier" aria-labelledby="t-dossier">
+  <h2 id="t-dossier">Dossier technique : box automatisme Zelio</h2>
+  <div id="contenu-dossier"></div>
+  <div class="actions"><button class="btn" id="imprimer-dossier">🖨 Imprimer</button><button class="btn" id="fermer-dossier">Fermer</button></div>
+</dialog>
+
+<div class="page" id="vue-2d">
   <section class="colonne" aria-labelledby="t-entrees">
     <h2 id="t-entrees">Entrées : commandes et capteurs</h2>
     <div id="entrees"></div>
@@ -267,7 +354,9 @@
     <h2 id="t-sorties">Sorties : récepteurs</h2>
     <div id="sorties"></div>
   </section>
+</div>
 
+<div class="page page-prog">
   <section class="programme" aria-labelledby="t-prog">
     <h2 id="t-prog">Feuille de câblage en fonctionnement</h2>
     <p class="aide">Le schéma à contacts tel qu'il est dans Zelio Soft 2. En vert : là où le courant passe. Un contact surligné en vert est passant.</p>
@@ -282,6 +371,15 @@
 </script>
 <script>
 /*MOTEUR*/
+</script>
+<script>
+/*THREE*/
+</script>
+<script>
+/*ORBIT*/
+</script>
+<script>
+/*BOX3D*/
 </script>
 <script>
 'use strict';
@@ -349,6 +447,17 @@ const EXEMPLES = [
     lignes: [['I1', '-', '-', '-', '-', 'SQ2'], ['I2', '-', '-', '-', '-', 'RQ2'], ['Q2', '-', '-', '-', '-', 'TT1'], ['T1', '-', '-', '-', '-', '[Q1']],
     elements: { T1: { type: 'D', t1: 500, valeurs: [50, 0], unite: 1 } },
     es: { I1: ['bpNO', 'BP mise en service'], I2: ['bpNO', 'BP arrêt'], Q1: ['voyantR', 'Voyant alarme'], Q2: ['sonnerie', 'Sirène'] } },
+  // ---- exemples écrits pour la box 3D (câblage fixe Box3D.es('zelio'))
+  { box: true, nom: 'Box : moteur deux sens de rotation', aide: 'S1 (I1) avant, S2 (I2) arrière, S3 (I3) arrêt, auto-maintien et verrouillage par contacts q1 / q2 : il faut arrêter avant de changer de sens. Arrêt d\'urgence (I4) et défaut thermique F2 (I5) arrêtent le moteur et allument H2 (Q4).',
+    lignes: [['I1v', 'I3', 'I4', 'I5', 'q2', '[Q1'], ['Q1^|'], ['I2v', 'I3', 'I4', 'I5', 'q1', '[Q2'], ['Q2^|'],
+      ['Q1v', '-', '-', '-', '-', '[Q3'], ['Q2^|'], ['i4v', '-', '-', '-', '-', '[Q4'], ['i5^|']] },
+  { box: true, nom: 'Box : portail automatique', aide: 'S4 (I6) ouvre le portail (Q5) jusqu\'à SQ1 (I7). T1 (type A, 10 s) referme le portail (Q6) jusqu\'à SQ2 (I8). Si la cellule B1 (I9) est coupée pendant la fermeture, le portail se rouvre. Feu orange (Q7) pendant les mouvements.',
+    lignes: [['I6', '-v', '-', '-', '-', 'SQ5'], ['Q6', 'i9^|'], ['I7', '-', '-', '-', '-', 'RQ5'], ['I7', '-', '-', '-', '-', 'TT1'],
+      ['T1', '-', '-', '-', '-', 'SQ6'], ['I8v', '-', '-', '-', '-', 'RQ6'], ['Q5^|'], ['Q5v', '-', '-', '-', '-', '[Q7'], ['Q6^|']],
+    elements: { T1: { type: 'A', t1: 10000, valeurs: [1000, 0], unite: 2 } } },
+  { box: true, nom: 'Box : éclairage de l\'atelier', aide: 'S5 (IC) allume ou éteint les luminaires (bobine impulsionnelle M1). La nuit (IB), une présence (IA) les allume aussi, pendant 30 s après la dernière détection (T2 type C).',
+    lignes: [['IC', '-', '-', '-', '-', '↑M1'], ['IA', 'IB', '-', '-', '-', 'TT2'], ['M1v', '-', '-', '-', '-', '[Q8'], ['T2^|']],
+    elements: { T2: { type: 'C', t1: 30000, valeurs: [3000, 0], unite: 2 } } },
 ];
 
 const FAMILLES_COURTES = { I: 1, Z: 1, M: 1, N: 1, Q: 1, T: 1, C: 1, K: 1, V: 1, A: 1, H: 1, X: 1, L: 1, W: 1 };
@@ -384,6 +493,9 @@ const recepteurs = {};    // 'Q1' -> { type, nom }
 let positionVolet = 0;    // 0 = ouvert, 100 = fermé
 let horloge = performance.now();
 let dateModule = new Date();
+const BOX_ES = Box3D.es('zelio');
+let mode = memoire.lire('mode', 'box') === '2d' ? '2d' : 'box';   // 'box' = box industrielle 3D, '2d' = module seul
+let box = null, entreesBox = {}, sortiesBox = {};
 
 function charger(prog) {
   programme = prog;
@@ -407,6 +519,8 @@ function charger(prog) {
   $('#fichier').textContent = prog.nomFichier + ' · langage à contacts · ' + prog.materiel;
   $('#hw').textContent = /^SR/.test(prog.materiel) ? prog.materiel : 'Relais intelligent';
   $('#horloge').hidden = !automate.reperes('H').length;
+  if (box) box.reinitialiser();
+  alertes.length = 0; afficherAlertes();
   afficherMessages();
   construireEntrees(); construireSorties(); construireModule(); construireLadder(); construireFonctions();
   $('#info').hidden = true;
@@ -422,10 +536,18 @@ function sauverConfig() {
 }
 
 function afficherMessages(erreur) {
-  const zone = $('#messages'); zone.innerHTML = '';
-  if (erreur) { zone.appendChild(el('div', 'erreur', '<b>Impossible d\'ouvrir ce fichier.</b> ' + echap(erreur))); return; }
-  if (programme && programme.aide) zone.appendChild(el('div', 'info-module', '<b>Exemple.</b> ' + echap(programme.aide)));
-  if (programme && programme.avertissements.length) zone.appendChild(el('div', 'avert', programme.avertissements.map(echap).join('<br>')));
+  for (const zone of [$('#messages'), $('#messages-box')]) {
+    zone.innerHTML = '';
+    if (erreur) { zone.appendChild(el('div', 'erreur', '<b>Impossible d\'ouvrir ce fichier.</b> ' + echap(erreur))); continue; }
+    if (programme && programme.aide) zone.appendChild(el('div', 'info-module', '<b>Exemple.</b> ' + echap(programme.aide)));
+    const avert = programme ? [...programme.avertissements] : [];
+    if (programme && mode === 'box') {                       // repères utilisés par le programme mais absents de la box
+      const cables = new Set([...BOX_ES.entrees, ...BOX_ES.sorties].map(e => e.rep));
+      const absents = [...automate.reperes('I'), ...automate.entreesAnalogiques(), ...automate.reperes('Q')].filter((r, i, t) => !cables.has(r) && t.indexOf(r) === i);
+      if (absents.length) avert.push('Non câblé sur la box : ' + absents.join(', ') + '. Ces entrées restent à 0 et ces sorties ne commandent rien.');
+    }
+    if (avert.length) zone.appendChild(el('div', 'avert', avert.map(echap).join('<br>')));
+  }
 }
 
 // ---- entrées
@@ -538,18 +660,24 @@ function construireModule() {
   $('#relais').innerHTML = sorties.map(r => `<div class="relais"><div class="paire"></div>${r}<div class="led" data-led="${r}"></div></div>`).join('');
 }
 
-function ecran() {
-  const e = $('#ecran');
-  const eclaire = !!(automate && enMarche && automate.bits.L1);
-  e.classList.toggle('eclaire', eclaire);
-  const { entrees, sorties } = nbBornes();
+// lignes de l'écran : [[texte, inversé], …] par ligne (servent à l'écran 2D et à celui du Zelio dans la box 3D)
+function lignesEcran() {
+  const enBox = mode === 'box';
+  const { entrees, sorties } = enBox ? { entrees: BOX_ES.entrees.map(e => e.rep), sorties: BOX_ES.sorties.map(s => s.rep) } : nbBornes();
   const jours = ['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
   const d = dateModule;
-  const ligne = (reps, lire) => reps.map(r => { const n = r.slice(1); return lire(r) ? '<span class="inv">' + n + '</span>' : n; }).join('');
-  const l1 = ligne(entrees, r => !!(capteurs[r] && valeurCapteur(r)));
+  const ligne = (reps, lire) => reps.map(r => [r.slice(1), lire(r)]);
+  const l1 = ligne(entrees, r => enBox ? !!entreesBox[r] : !!(capteurs[r] && valeurCapteur(r)));
   const l3 = jours[d.getDay()] + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   const l4 = ligne(sorties, r => !!(automate && enMarche && automate.lire(r)));
-  e.innerHTML = l1 + '\n\n' + (enMarche ? 'RUN' : 'STOP') + '  LD  ' + l3 + '\n\n' + l4;
+  return [l1, [], [[(enMarche ? 'RUN' : 'STOP') + '  LD  ' + l3, false]], [], l4];
+}
+function ecran() {
+  const eclaire = !!(automate && enMarche && automate.bits.L1);
+  const lignes = lignesEcran();
+  const html = lignes.map(segs => segs.map(([t, inv]) => inv ? '<span class="inv">' + echap(t) + '</span>' : echap(t)).join('')).join('\n');
+  for (const e of [$('#ecran'), $('#ecran-box')]) { e.classList.toggle('eclaire', eclaire); e.innerHTML = html; }
+  if (box) box.dessinerEcran(lignes, !enMarche);
 }
 
 // ---- feuille de câblage
@@ -701,6 +829,30 @@ function boucle() {
   horloge = maintenant;
   const dtTotal = dt;
   dateModule = new Date(dateModule.getTime() + dtTotal);
+  if (mode === 'box') {
+    if (box) {
+      // box 3D : entrées lues sur la box, sorties appliquées à chaque pas de 10 ms (fins de course précises)
+      const reps = BOX_ES.sorties.map(s => s.rep);
+      if (automate) automate.date = dateModule;
+      while (dt > 0) {
+        const pas = Math.min(10, dt); dt -= pas;
+        entreesBox = box.entrees();
+        if (automate && enMarche) {
+          for (const r of Object.keys(automate.physique)) if (r[0] === 'I') automate.physique[r] = false;
+          for (const [r, v] of Object.entries(entreesBox)) { automate.physique[r] = v; automate.analogique[r] = v ? 10 : 0; }
+          for (const k of ['Z1', 'Z2', 'Z3', 'Z4']) automate.physique[k] = touchesAppuyees.has(k);
+          automate.cycle(pas);
+        }
+        for (const r of reps) sortiesBox[r] = !!(automate && enMarche && automate.lire(r));
+        box.pas(sortiesBox, pas);
+      }
+      box.rendre();
+      majPanneauBox();
+    }
+    majLadder();
+    if (++compteurAffichage % 4 === 0) { majFonctions(); ecran(); majHorloge(); }
+    return;
+  }
   if (automate && enMarche) {
     automate.date = dateModule;
     for (const r of Object.keys(capteurs)) { automate.physique[r] = valeurCapteur(r); automate.analogique[r] = capteurs[r].type === 'analogique' ? capteurs[r].volts : (valeurCapteur(r) ? 10 : 0); }
@@ -748,6 +900,119 @@ function demarrer(marche) {
   if (automate && marche) automate.reinitialiser();
   ecran(); majLadder();
 }
+
+// ---- box industrielle 3D (même box que la maquette LOGO!, module Zelio dans le coffret)
+const alertes = [];   // { texte, t }
+function nouvelleAlerte(texte) { alertes.unshift({ texte, t: Date.now() }); alertes.length = Math.min(alertes.length, 3); afficherAlertes(); }
+function afficherAlertes() {
+  const z = $('#alertes'); z.innerHTML = '';
+  for (const a of alertes) if (Date.now() - a.t < 30000) z.appendChild(el('div', 'alerte', '<b>⚠ ' + new Date(a.t).toLocaleTimeString('fr-FR') + '</b>' + echap(a.texte)));
+}
+setInterval(afficherAlertes, 5000);
+
+function initialiserBox() {
+  if (box) return true;
+  try {
+    box = Box3D.creer($('#scene'), { alerte: nouvelleAlerte, modele: 'zelio' });
+  } catch (e) {
+    console.error(e);
+    $('#scene').innerHTML = '<div class="vide" style="margin:16px">La vue 3D ne peut pas s\'afficher sur ce poste (WebGL indisponible). Utilisez la vue « Module seul ».</div>';
+    return false;
+  }
+  construirePanneauBox();
+  return true;
+}
+
+const LIBELLES_BOX = { au: ['Enclencher', 'Déverrouiller'], thermique: ['Déclencher', 'Réarmer'], cellule: ['Poser obstacle', 'Retirer obstacle'], crepuscule: ['Jour', 'Nuit'], detecteur: ['Passer devant'] };
+const REP_DETECTEUR = BOX_ES.entrees.find(e => e.type === 'detecteur').rep;
+function construirePanneauBox() {
+  const ti = $('#tab-entrees'); ti.innerHTML = '';
+  for (const e of BOX_ES.entrees) {
+    const tr = el('tr');
+    tr.innerHTML = `<td class="r"><span style="display:flex;align-items:center;gap:6px"><span class="led" data-ledbox="${e.rep}"></span>${e.rep}</span></td><td class="a">${e.app}</td><td class="n">${echap(e.nom)}</td><td></td>`;
+    const td = tr.lastChild;
+    if (e.type === 'fdc') td.innerHTML = '<span class="auto">par le portail</span>';
+    else if (e.type === 'bp' || e.type === 'bpNF') {
+      const b = el('button', '', 'Appuyer');
+      const fin = () => { b.classList.remove('on'); box.appui(e.rep, false); };
+      b.addEventListener('pointerdown', ev => { b.setPointerCapture(ev.pointerId); b.classList.add('on'); box.appui(e.rep, true); });
+      b.addEventListener('pointerup', fin); b.addEventListener('pointercancel', fin);
+      b.addEventListener('keydown', ev => { if ((ev.key === ' ' || ev.key === 'Enter') && !ev.repeat) { ev.preventDefault(); b.classList.add('on'); box.appui(e.rep, true); } });
+      b.addEventListener('keyup', ev => { if (ev.key === ' ' || ev.key === 'Enter') fin(); });
+      td.appendChild(b);
+    } else {
+      const b = el('button', '', LIBELLES_BOX[e.type][0]); b.dataset.basc = e.type;
+      b.addEventListener('click', () => box.clic(e.rep));
+      td.appendChild(b);
+    }
+    ti.appendChild(tr);
+  }
+  const ts = $('#tab-sorties'); ts.innerHTML = '';
+  for (const s of BOX_ES.sorties) {
+    const tr = el('tr');
+    tr.innerHTML = `<td class="r"><span style="display:flex;align-items:center;gap:6px"><span class="led" data-ledbox="${s.rep}"></span>${s.rep}</span></td><td class="a">${s.app}</td><td class="n">${echap(s.nom)}</td>`;
+    ts.appendChild(tr);
+  }
+  const tr = el('tr');
+  tr.innerHTML = '<td class="r">Q1M</td><td class="a">Q2M</td><td class="n">Disjoncteurs moteur et portail (déclenchent en cas de court-circuit)</td>';
+  ts.appendChild(tr);
+  const td = el('td'); tr.appendChild(td);
+  for (const d of ['Q1M', 'Q2M']) { const b = el('button', '', d); b.dataset.disj = d; b.title = 'Réarmer ' + d; b.addEventListener('click', () => box.clic(d)); td.appendChild(b); }
+}
+
+function majPanneauBox() {
+  for (const l of document.querySelectorAll('[data-ledbox]')) {
+    const r = l.dataset.ledbox;
+    l.classList.toggle('on', r[0] === 'I' ? !!entreesBox[r] : !!sortiesBox[r]);
+  }
+  const i = box.infos();
+  for (const b of document.querySelectorAll('[data-basc]')) {
+    const t = b.dataset.basc, lib = LIBELLES_BOX[t];
+    const actif = { au: i.au, thermique: i.f2, cellule: i.obstacle, crepuscule: i.nuit, detecteur: !!entreesBox[REP_DETECTEUR] }[t];
+    b.textContent = lib[actif && lib[1] ? 1 : 0];
+    b.classList.toggle(t === 'au' || t === 'thermique' ? 'alarme' : 'on', !!actif);
+  }
+  for (const b of document.querySelectorAll('[data-disj]')) {
+    const ok = b.dataset.disj === 'Q1M' ? i.q1m : i.q2m;
+    b.classList.toggle('alarme', !ok); b.textContent = b.dataset.disj + (ok ? '' : ' ⟲');
+  }
+}
+
+function changerMode(m) {
+  if (m === 'box' && !initialiserBox()) m = '2d';
+  mode = m; memoire.ecrire('mode', m);
+  $('#vue-box').hidden = m !== 'box'; $('#vue-2d').hidden = m === 'box';
+  document.body.classList.toggle('vue-box-active', m === 'box');
+  $('#mode-box').setAttribute('aria-pressed', m === 'box'); $('#mode-2d').setAttribute('aria-pressed', m !== 'box');
+  $('#btn-dossier').hidden = m !== 'box';
+  if (box) box.redimensionner();
+  afficherMessages(); ecran();
+}
+$('#aide-3d').hidden = memoire.lire('aide3d', true) === false;
+$('.fermer-aide').addEventListener('click', () => { $('#aide-3d').hidden = true; memoire.ecrire('aide3d', false); });
+$('#mode-box').addEventListener('click', () => changerMode('box'));
+$('#mode-2d').addEventListener('click', () => changerMode('2d'));
+for (const b of document.querySelectorAll('[data-vue]')) b.addEventListener('click', () => {
+  box.vue(b.dataset.vue);
+  for (const x of document.querySelectorAll('[data-vue]')) x.setAttribute('aria-pressed', x === b);
+});
+$('#btn-reperes').addEventListener('click', e => {
+  const v = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', v); box.reperes(v);
+});
+
+// dossier technique (affectation des entrées / sorties, imprimable)
+$('#contenu-dossier').innerHTML = `
+  <p>Matériel : ${echap(BOX_ES.materiel)}.</p>
+  <h3>Entrées</h3>
+  <table><tr><th>Entrée</th><th>Repère</th><th>Appareil raccordé</th></tr>${BOX_ES.entrees.map(e => `<tr><td><b>${e.rep}</b></td><td>${e.app}</td><td>${echap(e.nom)}</td></tr>`).join('')}</table>
+  <h3>Sorties</h3>
+  <table><tr><th>Sortie</th><th>Repère</th><th>Appareil commandé</th></tr>${BOX_ES.sorties.map(s => `<tr><td><b>${s.rep}</b></td><td>${s.app}</td><td>${echap(s.nom)}</td></tr>`).join('')}</table>
+  <h3>Sécurités et précautions</h3>
+  <ul>${BOX_ES.securites.map(s => `<li>${echap(s)}</li>`).join('')}</ul>`;
+$('#btn-dossier').addEventListener('click', () => $('#dossier').showModal());
+$('#fermer-dossier').addEventListener('click', () => $('#dossier').close());
+$('#imprimer-dossier').addEventListener('click', () => window.print());
 
 // ---- horloge du module (jour + heure réglables, avance avec la vitesse du temps)
 let saisieHeure = false;
@@ -801,19 +1066,29 @@ window.addEventListener('drop', e => { e.preventDefault(); profondeur = 0; $('#d
 
 // ---- barre d'outils
 $('#run').addEventListener('click', () => demarrer(!enMarche));
-$('#reinit').addEventListener('click', () => { if (automate) automate.reinitialiser(); positionVolet = 0; });
+$('#reinit').addEventListener('click', () => { if (automate) automate.reinitialiser(); positionVolet = 0; if (box) box.reinitialiser(); alertes.length = 0; afficherAlertes(); });
 $('#vitesse').value = String(memoire.lire('vitesse', 1));
 $('#vitesse').addEventListener('change', e => memoire.ecrire('vitesse', +e.target.value));
 const listeEx = $('#liste-ex');
-EXEMPLES.forEach((ex, i) => {
-  const b = el('button', '', `${echap(ex.nom)}<small>${echap(ex.aide)}</small>`);
-  b.addEventListener('click', () => { $('#menu-ex').classList.remove('ouvert'); charger(programmeExemple(EXEMPLES[i])); });
-  listeEx.appendChild(b);
-});
+for (const [titre, filtre] of [['Pour la box 3D', ex => ex.box], ['Pour le module seul', ex => !ex.box]]) {
+  listeEx.appendChild(el('div', '', `<small style="display:block;padding:8px 10px 2px;font-weight:700;color:var(--text-2);text-transform:uppercase;font-size:12px">${titre}</small>`));
+  EXEMPLES.forEach((ex, i) => {
+    if (!filtre(ex)) return;
+    const b = el('button', '', `${echap(ex.nom)}<small>${echap(ex.aide)}</small>`);
+    b.addEventListener('click', () => {
+      $('#menu-ex').classList.remove('ouvert');
+      if (!!ex.box !== (mode === 'box')) changerMode(ex.box ? 'box' : '2d');
+      charger(programmeExemple(EXEMPLES[i]));
+    });
+    listeEx.appendChild(b);
+  });
+}
+$('#liste-ex').style.maxHeight = 'calc(100vh - 90px)'; $('#liste-ex').style.overflowY = 'auto';
 $('#btn-ex').addEventListener('click', e => { e.stopPropagation(); $('#menu-ex').classList.toggle('ouvert'); });
 document.addEventListener('click', e => { if (!e.target.closest('#menu-ex')) $('#menu-ex').classList.remove('ouvert'); });
 
 construireEntrees(); construireSorties(); construireModule(); construireLadder(); demarrer(true);
+changerMode(mode);
 setInterval(boucle, 25);
 </script>
 </body>

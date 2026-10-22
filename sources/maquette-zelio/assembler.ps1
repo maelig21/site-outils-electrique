@@ -1,6 +1,7 @@
 # Construit la maquette Zelio (applications/maquette-zelio.html) : un seul fichier HTML autonome.
-# Insère dans maquette-modele.html les polices Barlow (/*POLICES*/), le lecteur de fichiers (/*LECTEUR*/)
-# et le moteur de simulation (/*MOTEUR*/).
+# Insère dans maquette-modele.html les polices Barlow (/*POLICES*/), le lecteur de fichiers (/*LECTEUR*/),
+# le moteur de simulation (/*MOTEUR*/), three.js + OrbitControls et la box industrielle 3D (/*BOX3D*/),
+# partagée avec la maquette LOGO! (sources/maquette-logo/box3d.js, option modele: 'zelio').
 $d = $PSScriptRoot
 $ErrorActionPreference = 'Stop'
 $enc = New-Object System.Text.UTF8Encoding($false)
@@ -9,6 +10,9 @@ $morceaux = [ordered]@{
   '/*POLICES*/' = "$d\..\accueil\polices-barlow.css"
   '/*LECTEUR*/' = "$d\lecteur-zm2.js"
   '/*MOTEUR*/'  = "$d\moteur.js"
+  '/*THREE*/'   = "$d\..\maquette-logo\vendor\three.min.js"        # three.js r128 (MIT)
+  '/*ORBIT*/'   = "$d\..\maquette-logo\vendor\OrbitControls.js"
+  '/*BOX3D*/'   = "$d\..\maquette-logo\box3d.js"
 }
 foreach ($repere in $morceaux.Keys) {
   if (-not $html.Contains($repere)) { throw "repère $repere introuvable" }

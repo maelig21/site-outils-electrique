@@ -6,7 +6,7 @@ Site regroupant cinq applications pédagogiques pour l'électricité du bâtimen
 |---|---|---|
 | Maquette KNX virtuelle | `applications/maquette-knx.html` | Simulateur 3D, import de projet ETS (.knxproj), programmation réaliste |
 | Maquette LOGO! virtuelle | `applications/maquette-logo.html` | Import de programme LOGO! Soft Comfort (.lsc, .lld, .lnp), test sur box industrielle 3D ou module seul |
-| Maquette Zelio virtuelle | `applications/maquette-zelio.html` | Import de programme Zelio Soft 2 en langage à contacts (.zm2), schéma animé |
+| Maquette Zelio virtuelle | `applications/maquette-zelio.html` | Import de programme Zelio Soft 2 en langage à contacts (.zm2), test sur box industrielle 3D ou module seul, schéma animé |
 | Schémas de maquettes | `applications/schemas-maquettes.html` | Implantation, cotes, nomenclature, impression A4 |
 | Schémas électriques | `applications/schemas-electriques.html` | Prises, interrupteurs, voyants, va-et-vient… |
 
@@ -64,7 +64,9 @@ Un bloc LOGO! inconnu du lecteur est signalé à l'ouverture et sa sortie reste 
 compléter la table `TYPES` de `lecteur-lsc.js` et le `switch` de `moteur.js`.
 
 **Maquette Zelio** : même principe, `applications/maquette-zelio.html` est régénéré à partir de
-`sources/maquette-zelio/` (`maquette-modele.html`, `lecteur-zm2.js`, `moteur.js`) :
+`sources/maquette-zelio/` (`maquette-modele.html`, `lecteur-zm2.js`, `moteur.js`) et de la box 3D partagée
+avec la LOGO! (`sources/maquette-logo/box3d.js`, appelée avec `modele: 'zelio'` : module Zelio dans le coffret,
+entrées I10 à I12 renommées IA à IC). Après une modification de `box3d.js`, reconstruire les deux maquettes :
 
 ```powershell
 pwsh -File sources/maquette-zelio/assembler.ps1
