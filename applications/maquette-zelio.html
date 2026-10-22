@@ -2250,14 +2250,23 @@
     } else {
       // module LOGO! avec écran (texture dessinée par l'application)
       const logo = groupe(0.03, r1, 0.022, coffret);
-      boite(0.072, 0.09, 0.045, mat(0xdcdedd), 0, 0, 0.0225, logo);
-      boite(0.072, 0.052, 0.014, mat(0xdcdedd), 0, 0, 0.052, logo);
-      const ecran3d = new T.Mesh(new T.PlaneGeometry(0.04, 0.025), new T.MeshBasicMaterial({ map: texEcran }));
-      ecran3d.position.set(-0.008, 0.004, 0.0595); logo.add(ecran3d);
-      for (const [dx, dy] of [[0.022, 0.012], [0.022, -0.004], [0.016, 0.004], [0.028, 0.004]]) boite(0.005, 0.005, 0.003, 0x8e989c, dx, dy, 0.06, logo);
-      plaque('LOGO!', 0.03, 0.008, -0.016, -0.019, 0.0595, logo, '#1C2226', '#dcdedd');
-      for (let k = 0; k < 4; k++) cylindre(0.0035, 0.004, 0x9a9a9a, -0.027 + k * 0.018, 0.037, 0.047, logo, 'z', 8);
-      for (let k = 0; k < 4; k++) cylindre(0.0035, 0.004, 0x9a9a9a, -0.027 + k * 0.018, -0.037, 0.047, logo, 'z', 8);
+      if (global.LecteurGLB && global.MODULE_LOGO_GLB) {
+        // module modélisé dans Blender (sources/maquette-logo/blender/) : mêmes cotes que la version en boîtes ci-dessous
+        const module3d = global.LecteurGLB.lire(global.MODULE_LOGO_GLB, T, {
+          surMatiere: nom => nom === 'ecran_lcd' ? new T.MeshBasicMaterial({ map: texEcran }) : undefined,   // l'appli dessine l'écran
+        });
+        module3d.traverse(m => { if (m.isMesh && m.name === 'ecran') global.LecteurGLB.uvPlan(T, m); });
+        logo.add(module3d);
+      } else {
+        boite(0.072, 0.09, 0.045, mat(0xdcdedd), 0, 0, 0.0225, logo);
+        boite(0.072, 0.052, 0.014, mat(0xdcdedd), 0, 0, 0.052, logo);
+        const ecran3d = new T.Mesh(new T.PlaneGeometry(0.04, 0.025), new T.MeshBasicMaterial({ map: texEcran }));
+        ecran3d.position.set(-0.008, 0.004, 0.0595); logo.add(ecran3d);
+        for (const [dx, dy] of [[0.022, 0.012], [0.022, -0.004], [0.016, 0.004], [0.028, 0.004]]) boite(0.005, 0.005, 0.003, 0x8e989c, dx, dy, 0.06, logo);
+        plaque('LOGO!', 0.03, 0.008, -0.016, -0.019, 0.0595, logo, '#1C2226', '#dcdedd');
+        for (let k = 0; k < 4; k++) cylindre(0.0035, 0.004, 0x9a9a9a, -0.027 + k * 0.018, 0.037, 0.047, logo, 'z', 8);
+        for (let k = 0; k < 4; k++) cylindre(0.0035, 0.004, 0x9a9a9a, -0.027 + k * 0.018, -0.037, 0.047, logo, 'z', 8);
+      }
       etiquette('LOGO! 230RCE', 0, 0.064, 0.07, logo, 0.022);
       filsVersGoulotte(logo, 0.072, 0.09, 0.34, 0.125, ['rouge', 'bleu', 'gris', 'gris', 'gris', 'gris']);
       const dm8 = appareilModulaire(0.095, r1, 0.036, 0.09, 'DM8');
