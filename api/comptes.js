@@ -100,19 +100,6 @@ module.exports = async (req, res) => {
       await groupeDuFormateur(fid, d.groupe_id);
       await sb('/rest/v1/profils?id=eq.' + a.id, { methode: 'PATCH', corps: { groupe_id: d.groupe_id } });
       rep = { id: a.id };
-    } else if (d.action === 'creerFormateur') {
-      const email = String(d.email || '').trim().toLowerCase();
-      const nom = String(d.nom || '').trim();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !nom) throw new Refus('nom et adresse e-mail valides obligatoires');
-      const mdp = motDePasse();
-      const u = await sb('/auth/v1/admin/users', { methode: 'POST', corps: { email, password: mdp, email_confirm: true } });
-      try {
-        await sb('/rest/v1/profils', { methode: 'POST', corps: { id: u.id, identifiant: email, nom_affiche: nom, role: 'formateur' } });
-      } catch (e) {
-        await sb('/auth/v1/admin/users/' + u.id, { methode: 'DELETE' }).catch(() => {});
-        throw e;
-      }
-      rep = { id: u.id, identifiant: email, nom_affiche: nom, motDePasse: mdp };
     } else if (d.action === 'supprimer') {
       const a = await apprenantDuFormateur(fid, d.id);
       await viderFichiers(a.id);

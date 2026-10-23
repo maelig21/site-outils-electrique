@@ -446,10 +446,6 @@
     zone.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.f); voir = { id: a.id, nom: a.nom_affiche }; dessiner(); });
     zone.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.r); if (confirm('Générer un nouveau mot de passe pour ' + a.nom_affiche + ' ?')) action(async () => { const r = await api('reinit', { id: a.id }); resultats = [{ nom_affiche: a.nom_affiche, identifiant: r.identifiant, motDePasse: r.motDePasse }]; dessinerGestion(); }); });
     zone.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.x); if (confirm('Supprimer le compte de ' + a.nom_affiche + ' et tous ses fichiers ? Cette action est définitive.')) action(async () => { await api('supprimer', { id: a.id }); await chargerGestion(); dessinerGestion(); }); });
-    $('#f-creer').onclick = () => {
-      const nom = $('#f-nom').value.trim(), email = $('#f-mail').value.trim(); if (!nom || !email) return;
-      action(async () => { resultats = [await api('creerFormateur', { nom, email })]; dessinerGestion(); });
-    };
     const ac = $('#a-creer');
     if (ac) ac.onclick = () => {
       const lignes = $('#a-noms').value.split('\n').map(l => l.trim()).filter(Boolean); if (!lignes.length) return;

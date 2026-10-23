@@ -142,4 +142,4 @@ Pour le conserver ou le transmettre : boutons « Enregistrer » / « Exporter »
   des groupes et apprenants. La session est dans `localStorage` (`mev:session`).
 - Création des comptes apprenants : `api/comptes.js` (fonction Vercel, réservée aux formateurs). Elle utilise la clé secrète
   `SUPABASE_SERVICE_ROLE_KEY`, à définir dans Vercel (Settings > Environment Variables), jamais dans le dépôt.
-- Le premier compte formateur se crée à la main dans Supabase (Authentication > Users), puis une ligne dans `profils` ; les suivants se créent depuis le site (Groupes et apprenants > Ajouter un collègue formateur).
+- Le premier compte formateur se crée à la main dans Supabase (Authentication > Users), puis une ligne dans `profils`.
