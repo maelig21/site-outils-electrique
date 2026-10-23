@@ -61,7 +61,7 @@
   async function chargerProfil() {
     if (!session) { profil = null; return; }
     try {
-      const p = await brut('/rest/v1/profils?select=*,groupes(nom)&id=eq.' + session.user.id);
+      const p = await brut('/rest/v1/profils?select=*,groupes(nom,applications)&id=eq.' + session.user.id);
       profil = p && p[0];
       if (!profil) { garder(null); throw new Error('Ce compte n\'est pas encore activé : demandez à votre formateur.'); }
     } catch (e) { profil = null; throw e; }
@@ -118,8 +118,27 @@
   function occupe(oui) { racine.classList.toggle('occupe', oui); }
   async function action(f) { occupe(true); signaler(''); try { await f(); } catch (e) { signaler(e.message, true); } occupe(false); }
 
+  // ------------------------------------------------------------------ accès aux applications (choisi par le formateur pour chaque groupe)
+  const APPS = [['knx', 'Maquette KNX'], ['logo', 'Maquette LOGO!'], ['zelio', 'Maquette Zelio'], ['automatisme', 'Schémas d\'automatisme'], ['maquettes', 'Schémas de maquettes'], ['electriques', 'Schémas électriques']];
+  // Un apprenant connecté ne voit que les applications de son groupe ; les formateurs et les visiteurs non connectés voient tout.
+  function autorise(id) {
+    if (!APPS.some(a => a[0] === id) || !profil || profil.role !== 'apprenant') return true;
+    const l = profil.groupes && profil.groupes.applications;
+    return !Array.isArray(l) || l.includes(id);
+  }
+  function appliquerAcces() {
+    APPS.forEach(([id]) => {
+      const ok = autorise(id);
+      document.querySelectorAll('nav button[data-aller="' + id + '"]').forEach(b => { b.hidden = !ok; b.style.display = ok ? '' : 'none'; });
+      document.querySelectorAll('.carte .bouton[data-aller="' + id + '"]').forEach(b => { const c = b.closest('.carte'); if (c) c.style.display = ok ? '' : 'none'; });
+    });
+    const actif = document.querySelector('.vue.active');
+    if (actif && !autorise(actif.id)) location.hash = '#accueil';
+  }
+
   function dessiner() {
     if (etiquette) etiquette.textContent = profil ? profil.nom_affiche : 'Mon espace';
+    appliquerAcces();
     if (!profil) return dessinerConnexion();
     const formateur = profil.role === 'formateur';
     racine.innerHTML = `
@@ -192,11 +211,17 @@
   function dessinerGestion() {
     const zone = $('#espace-corps');
     const mesApprenants = apprenants.filter(a => a.groupe_id === groupeCourant);
+    const gc = groupes.find(g => g.id === groupeCourant);
+    const autorise2 = a => !gc || !Array.isArray(gc.applications) || gc.applications.includes(a);
     zone.innerHTML = `
       <div class="espace-carte"><h2>Groupes</h2>
         <div class="espace-envoi"><select id="g-liste">${groupes.map(g => `<option value="${g.id}"${g.id === groupeCourant ? ' selected' : ''}>${echap(g.nom)} (${apprenants.filter(a => a.groupe_id === g.id).length})</option>`).join('') || '<option value="">Aucun groupe</option>'}</select>
           <button class="e-btn danger" id="g-suppr"${groupeCourant ? '' : ' disabled'}>Supprimer ce groupe</button>
-          <input id="g-nom" placeholder="Nouveau groupe (ex. CAP1 2026)" maxlength="60"><button class="e-btn" id="g-creer">Créer le groupe</button></div></div>
+          <input id="g-nom" placeholder="Nouveau groupe (ex. CAP1 2026)" maxlength="60"><button class="e-btn" id="g-creer">Créer le groupe</button></div>
+        ${groupeCourant ? `<h3>Applications accessibles à ce groupe</h3>
+        <p class="espace-note">Les apprenants du groupe, une fois connectés, ne voient que les applications cochées.</p>
+        <div class="espace-apps">${APPS.map(([a, n]) => `<label><input type="checkbox" data-app="${a}"${autorise2(a) ? ' checked' : ''}> ${echap(n)}</label>`).join('')}
+        <button class="e-btn" id="g-apps">Enregistrer</button></div>` : ''}</div>
       ${groupeCourant ? `<div class="espace-carte"><h2>Apprenants du groupe</h2>
         ${mesApprenants.length ? `<table class="espace-table"><tr><th>Nom</th><th>Identifiant</th><th></th></tr>${mesApprenants.map(a => `<tr><td>${echap(a.nom_affiche)}</td><td><code>${echap(a.identifiant)}</code></td>
           <td class="droite"><button class="e-btn" data-f="${a.id}">Fichiers</button> <button class="e-btn" data-r="${a.id}">Nouveau mot de passe</button> <button class="e-btn danger" data-x="${a.id}">Supprimer</button></td></tr>`).join('')}</table>` : '<p class="espace-note">Aucun apprenant dans ce groupe.</p>'}
@@ -211,7 +236,15 @@
         <table class="espace-table"><tr><th>Nom</th><th>Identifiant</th><th>Mot de passe</th></tr>${resultats.map(r => `<tr><td>${echap(r.nom_affiche || '')}</td><td><code>${echap(r.identifiant || '')}</code></td><td>${r.erreur ? '<span class="err">' + echap(r.erreur) + '</span>' : '<code>' + echap(r.motDePasse) + '</code>'}</td></tr>`).join('')}</table>
         <button class="e-btn" id="r-copier">Copier</button> <button class="e-btn" id="r-imprimer">Imprimer</button> <button class="e-btn" id="r-fermer">Fermer</button></div>` : ''}`;
 
-    $('#g-liste').onchange = e => { groupeCourant = e.target.value; dessinerGestion(); };
+    const ga = $('#g-apps');
+    if (ga) ga.onclick = () => {
+      const liste = [...zone.querySelectorAll('[data-app]')].filter(c => c.checked).map(c => c.dataset.app);
+      action(async () => {
+        await brut('/rest/v1/groupes?id=eq.' + groupeCourant, { methode: 'PATCH', corps: { applications: liste } }).catch(e => { throw new Error(/applications/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase (SQL Editor) la requête « alter table public.groupes add column applications… » (fichier supabase/schema.sql).' : e.message); });
+        await chargerGestion(); signaler('Accès enregistré pour ce groupe.'); dessinerGestion();
+      });
+    };
+    $('#g-liste').onchange =e => { groupeCourant = e.target.value; dessinerGestion(); };
     $('#g-creer').onclick = () => { const nom = $('#g-nom').value.trim(); if (nom) action(async () => { await brut('/rest/v1/groupes', { methode: 'POST', corps: { nom, formateur_id: profil.id } }); await chargerGestion(); groupeCourant = (groupes.find(g => g.nom === nom) || {}).id || groupeCourant; dessinerGestion(); }); };
     $('#g-suppr').onclick = () => {
       const g = groupes.find(x => x.id === groupeCourant); const n = mesApprenants.length;
@@ -255,5 +288,5 @@
     if (session) { try { await chargerProfil(); } catch (e) { /* session invalide : retour à la connexion */ } }
     dessiner();
   })();
-  window.Espace = { session: () => session, profil: () => profil };
+  window.Espace = { session: () => session, profil: () => profil, autorise };
 })();

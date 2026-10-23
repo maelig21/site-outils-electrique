@@ -120,6 +120,8 @@
   #e-form { display: flex; flex-direction: column; gap: 12px; margin: 18px 0; }
   #e-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
   .resultats .err { color: #B3261E; }
+  .espace-apps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+  .espace-apps label { display: inline-flex; gap: 6px; align-items: center; }
   #espace-page.occupe { opacity: .6; pointer-events: none; }
 </style>
 </head>
@@ -238,7 +240,7 @@
   const VUES = ['accueil', 'knx', 'logo', 'zelio', 'automatisme', 'maquettes', 'electriques', 'espace'];
   const seul = document.getElementById('seul');
   function afficher(id) {
-    if (!VUES.includes(id)) id = 'accueil';
+    if (!VUES.includes(id) || (window.Espace && !Espace.autorise(id))) id = 'accueil';
     document.querySelectorAll('.vue').forEach(v => v.classList.toggle('active', v.id === id));
     document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.aller === id ? 'page' : 'false'));
     const v = document.getElementById(id);

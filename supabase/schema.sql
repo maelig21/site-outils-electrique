@@ -74,3 +74,8 @@ create policy "fichiers : les miens" on storage.objects for all to authenticated
 drop policy if exists "fichiers : ceux de mes apprenants" on storage.objects;
 create policy "fichiers : ceux de mes apprenants" on storage.objects for select to authenticated
   using (bucket_id = 'fichiers' and public.est_mon_apprenant(((storage.foldername(name))[1])::uuid));
+
+-- ------------------------------------------------------------------ applications accessibles par groupe (ajouté après coup)
+-- Liste des applications visibles par les apprenants du groupe (choisie par le formateur sur le site).
+alter table public.groupes add column if not exists applications text[]
+  not null default '{knx,logo,zelio,automatisme,maquettes,electriques}';
