@@ -370,9 +370,9 @@
     racine.innerHTML = `
       <div class="espace-connexion">
         <h1>Mon espace</h1>
-        <p class="intro">Connectez-vous pour retrouver vos fichiers (schémas, programmes…) sur n'importe quel ordinateur. Identifiant et mot de passe vous sont donnés par votre formateur. Sans compte, le site fonctionne comme avant : vos travaux restent dans ce navigateur.</p>
+        <p class="intro">Connectez-vous pour retrouver vos fichiers (schémas, programmes…) sur n'importe quel ordinateur. Les apprenants se connectent avec l'identifiant et le mot de passe donnés par leur formateur ; les formateurs avec leur adresse e-mail. Sans compte, le site fonctionne comme avant : vos travaux restent dans ce navigateur.</p>
         <form id="e-form">
-          <label>Identifiant<input id="e-id" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="prenom.nom"></label>
+          <label>Identifiant ou adresse e-mail<input id="e-id" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="apprenant : prenom.nom · formateur : adresse e-mail"></label>
           <label>Mot de passe<input id="e-mdp1" type="password" autocomplete="current-password" required></label>
           <button class="e-btn principal" type="submit">Se connecter</button>
         </form>
