@@ -1,0 +1,76 @@
+-- Comptes formateur / apprenant du site d'outils électriques (Supabase).
+-- À coller une seule fois dans Supabase > SQL Editor > New query, puis « Run ».
+-- Les comptes sont créés uniquement par les formateurs (fonction api/comptes.js, clé secrète côté Vercel) :
+-- l'inscription libre est désactivée dans Supabase.
+
+-- ------------------------------------------------------------------ tables
+create table if not exists public.groupes (
+  id uuid primary key default gen_random_uuid(),
+  nom text not null,
+  formateur_id uuid not null references auth.users on delete cascade,
+  cree_le timestamptz not null default now()
+);
+
+create table if not exists public.profils (
+  id uuid primary key references auth.users on delete cascade,
+  identifiant text not null unique,
+  nom_affiche text not null,
+  role text not null check (role in ('formateur', 'apprenant')),
+  groupe_id uuid references public.groupes on delete set null,
+  cree_le timestamptz not null default now()
+);
+
+alter table public.groupes enable row level security;
+alter table public.profils enable row level security;
+
+-- ------------------------------------------------------------------ fonctions d'aide
+-- « security definer » : elles lisent les tables sans repasser par les règles ci-dessous (évite les boucles).
+create or replace function public.est_formateur() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profils where id = auth.uid() and role = 'formateur');
+$$;
+
+create or replace function public.mon_groupe() returns uuid
+language sql stable security definer set search_path = '' as $$
+  select groupe_id from public.profils where id = auth.uid();
+$$;
+
+-- vrai si l'utilisateur u est un apprenant d'un groupe du formateur connecté
+create or replace function public.est_mon_apprenant(u uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.profils p join public.groupes g on g.id = p.groupe_id
+    where p.id = u and g.formateur_id = auth.uid()
+  );
+$$;
+
+-- ------------------------------------------------------------------ règles d'accès (RLS)
+drop policy if exists "groupes : lecture" on public.groupes;
+create policy "groupes : lecture" on public.groupes for select to authenticated
+  using (formateur_id = auth.uid() or id = public.mon_groupe());
+
+drop policy if exists "groupes : gestion par le formateur" on public.groupes;
+create policy "groupes : gestion par le formateur" on public.groupes for all to authenticated
+  using (formateur_id = auth.uid() and public.est_formateur())
+  with check (formateur_id = auth.uid() and public.est_formateur());
+
+-- profils : chacun voit le sien, le formateur voit ceux de ses apprenants.
+-- Création, modification, suppression : uniquement par api/comptes.js (clé secrète).
+drop policy if exists "profils : lecture" on public.profils;
+create policy "profils : lecture" on public.profils for select to authenticated
+  using (id = auth.uid() or public.est_mon_apprenant(id));
+
+-- ------------------------------------------------------------------ stockage des fichiers
+-- Dossier privé « fichiers », un sous-dossier par compte : <id du compte>/<application>/<nom du fichier>
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('fichiers', 'fichiers', false, 10485760)  -- 10 Mo par fichier
+on conflict (id) do nothing;
+
+drop policy if exists "fichiers : les miens" on storage.objects;
+create policy "fichiers : les miens" on storage.objects for all to authenticated
+  using (bucket_id = 'fichiers' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'fichiers' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "fichiers : ceux de mes apprenants" on storage.objects;
+create policy "fichiers : ceux de mes apprenants" on storage.objects for select to authenticated
+  using (bucket_id = 'fichiers' and public.est_mon_apprenant(((storage.foldername(name))[1])::uuid));

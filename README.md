@@ -133,3 +133,13 @@ avec son en-tête (diplôme, compétences, formateur). En mode neutre, les menti
 
 Le travail de chaque utilisateur est enregistré dans son navigateur, sur son poste.
 Pour le conserver ou le transmettre : boutons « Enregistrer » / « Exporter » / « Fichier » de chaque application.
+
+## Comptes formateur / apprenant (« Mon espace »)
+
+- Base : **Supabase** (projet MEV, région Paris). Le script `supabase/schema.sql` crée les tables `groupes` et `profils`,
+  les règles d'accès et le dossier privé `fichiers` (10 Mo par fichier, un sous-dossier par compte).
+- Site : `sources/accueil/espace.js` (inséré dans `index.html` par `construire-accueil.ps1`) : connexion, fichiers, gestion
+  des groupes et apprenants. La session est dans `localStorage` (`mev:session`).
+- Création des comptes apprenants : `api/comptes.js` (fonction Vercel, réservée aux formateurs). Elle utilise la clé secrète
+  `SUPABASE_SERVICE_ROLE_KEY`, à définir dans Vercel (Settings > Environment Variables), jamais dans le dépôt.
+- Le premier compte formateur se crée à la main dans Supabase (Authentication > Users), puis une ligne dans `profils`.

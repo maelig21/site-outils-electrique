@@ -1,0 +1,243 @@
+// « Mon espace » : connexion, fichiers personnels (Supabase) et, pour les formateurs, gestion des groupes et apprenants.
+// Inséré dans index.html à la place du repère /*ESPACE*/ (construire-accueil.ps1).
+// La session est gardée dans localStorage (clé mev:session) : les applications (iframes du même site) peuvent la lire.
+(function () {
+  'use strict';
+  const SB = 'https://rbawulhabkujhwqysfwl.supabase.co';
+  const CLE = 'sb_publishable_TBUdFKEK5qe0HuHnG1GKYg_og0lVqqV';      // clé publique (la clé secrète n'est jamais dans le site)
+  const DOMAINE = '@apprenants.example.com';                          // même valeur dans api/comptes.js
+  const CLEF = 'mev:session';
+  const TAILLE_MAX = 10 * 1024 * 1024;
+  const DOSSIERS = [['divers', 'Divers'], ['logo', 'LOGO!'], ['zelio', 'Zelio'], ['automatisme', 'Schémas d\'automatisme'],
+    ['electriques', 'Schémas électriques'], ['maquettes', 'Schémas de maquettes'], ['knx', 'KNX']];
+
+  const racine = document.getElementById('espace-page');
+  const etiquette = document.getElementById('espace-nom');
+  let session = null, profil = null, onglet = 'fichiers', groupes = [], apprenants = [], groupeCourant = null, voir = null, resultats = null, message = null;
+
+  const $ = s => racine.querySelector(s);
+  const echap = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c]));
+  const taille = n => n < 1024 ? n + ' o' : n < 1048576 ? Math.round(n / 1024) + ' Ko' : (n / 1048576).toFixed(1).replace('.', ',') + ' Mo';
+  const nomSur = nom => nom.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'fichier';
+  const seg = s => encodeURIComponent(s);
+
+  // ------------------------------------------------------------------ session
+  try { session = JSON.parse(localStorage.getItem(CLEF)); } catch (e) { session = null; }
+  function garder(s) {
+    session = s;
+    try { if (s) localStorage.setItem(CLEF, JSON.stringify(s)); else localStorage.removeItem(CLEF); } catch (e) { /* stockage bloqué */ }
+  }
+  async function jeton() {
+    if (!session) return null;
+    if (session.expires_at * 1000 - Date.now() < 60000) {
+      try {
+        const r = await brut('/auth/v1/token?grant_type=refresh_token', { methode: 'POST', corps: { refresh_token: session.refresh_token }, sansJeton: true });
+        garder({ access_token: r.access_token, refresh_token: r.refresh_token, expires_at: r.expires_at, user: r.user });
+      } catch (e) { garder(null); profil = null; return null; }
+    }
+    return session.access_token;
+  }
+  async function brut(chemin, { methode = 'GET', corps, entetes, sansJeton, binaire } = {}) {
+    const h = Object.assign({ apikey: CLE }, entetes);
+    if (!sansJeton) { const j = await jeton(); h.Authorization = 'Bearer ' + (j || CLE); } else h.Authorization = 'Bearer ' + CLE;
+    if (corps !== undefined && !(corps instanceof Blob)) { h['Content-Type'] = 'application/json'; corps = JSON.stringify(corps); }
+    const r = await fetch(SB + chemin, { method: methode, headers: h, body: corps });
+    if (binaire && r.ok) return r.blob();
+    const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { /* vide */ }
+    if (!r.ok) throw new Error((j && (j.msg || j.message || j.error_description || j.error || j.erreur)) || ('erreur ' + r.status));
+    return j;
+  }
+
+  // ------------------------------------------------------------------ connexion
+  async function seConnecter(identifiant, mdp) {
+    const id = identifiant.trim().toLowerCase();
+    const email = id.includes('@') ? id : id + DOMAINE;
+    try {
+      const r = await brut('/auth/v1/token?grant_type=password', { methode: 'POST', corps: { email, password: mdp }, sansJeton: true });
+      garder({ access_token: r.access_token, refresh_token: r.refresh_token, expires_at: r.expires_at, user: r.user });
+    } catch (e) { throw new Error(/invalid login|credentials/i.test(e.message) ? 'Identifiant ou mot de passe incorrect.' : e.message); }
+    await chargerProfil();
+  }
+  async function chargerProfil() {
+    if (!session) { profil = null; return; }
+    try {
+      const p = await brut('/rest/v1/profils?select=*,groupes(nom)&id=eq.' + session.user.id);
+      profil = p && p[0];
+      if (!profil) { garder(null); throw new Error('Ce compte n\'est pas encore activé : demandez à votre formateur.'); }
+    } catch (e) { profil = null; throw e; }
+  }
+  function deconnecter() { garder(null); profil = null; voir = null; resultats = null; message = null; onglet = 'fichiers'; dessiner(); }
+
+  // ------------------------------------------------------------------ fichiers
+  async function listerFichiers(uid) {
+    const lots = await Promise.all(DOSSIERS.map(([d]) => brut('/storage/v1/object/list/fichiers', { methode: 'POST', corps: { prefix: uid + '/' + d, limit: 500, sortBy: { column: 'name', order: 'asc' } } }).catch(() => [])));
+    const tout = [];
+    lots.forEach((liste, i) => (liste || []).filter(o => o.name && o.id).forEach(o => tout.push({ dossier: DOSSIERS[i][0], nom: o.name, taille: (o.metadata && o.metadata.size) || 0, date: o.updated_at || o.created_at })));
+    return tout;
+  }
+  async function envoyer(uid, dossier, fichier) {
+    if (fichier.size > TAILLE_MAX) throw new Error(fichier.name + ' : fichier trop gros (10 Mo maximum).');
+    const nom = nomSur(fichier.name);
+    await brut('/storage/v1/object/fichiers/' + uid + '/' + dossier + '/' + seg(nom), { methode: 'POST', corps: fichier, entetes: { 'x-upsert': 'true', 'Content-Type': fichier.type || 'application/octet-stream' } });
+    return nom;
+  }
+  async function telecharger(uid, dossier, nom) {
+    const blob = await brut('/storage/v1/object/authenticated/fichiers/' + uid + '/' + dossier + '/' + seg(nom), { binaire: true });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  async function supprimerFichier(uid, dossier, nom) {
+    await brut('/storage/v1/object/fichiers', { methode: 'DELETE', corps: { prefixes: [uid + '/' + dossier + '/' + nom] } });
+  }
+
+  // ------------------------------------------------------------------ gestion formateur
+  async function chargerGestion() {
+    groupes = await brut('/rest/v1/groupes?select=*&order=nom');
+    apprenants = await brut('/rest/v1/profils?select=*&role=eq.apprenant&order=nom_affiche');
+    if (!groupes.some(g => g.id === groupeCourant)) groupeCourant = groupes[0] ? groupes[0].id : null;
+  }
+  async function api(action, donnees) {
+    const j = await jeton();
+    const r = await fetch('/api/comptes', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + j }, body: JSON.stringify(Object.assign({ action }, donnees)) });
+    const t = await r.text(); let json = null; try { json = JSON.parse(t); } catch (e) { /* page d'erreur */ }
+    if (!r.ok) throw new Error((json && json.erreur) || (r.status === 404 ? 'Fonction de gestion des comptes introuvable (site ouvert hors ligne ?).' : 'erreur ' + r.status));
+    return json;
+  }
+
+  // ------------------------------------------------------------------ affichage
+  function signaler(texte, erreur) { message = texte ? { texte, erreur: !!erreur } : null; const z = $('#espace-msg'); if (z) { z.className = 'espace-msg' + (message ? (erreur ? ' err' : ' ok') : ''); z.textContent = message ? message.texte : ''; } }
+  function occupe(oui) { racine.classList.toggle('occupe', oui); }
+  async function action(f) { occupe(true); signaler(''); try { await f(); } catch (e) { signaler(e.message, true); } occupe(false); }
+
+  function dessiner() {
+    if (etiquette) etiquette.textContent = profil ? profil.nom_affiche : 'Mon espace';
+    if (!profil) return dessinerConnexion();
+    const formateur = profil.role === 'formateur';
+    racine.innerHTML = `
+      <div class="espace-haut"><div><h1>${formateur ? 'Espace formateur' : 'Mon espace'}</h1>
+        <p class="intro">${echap(profil.nom_affiche)}${profil.groupes ? ' · groupe ' + echap(profil.groupes.nom) : ''}</p></div>
+        <div class="espace-actions"><button class="e-btn" id="e-mdp">Changer mon mot de passe</button><button class="e-btn" id="e-quitter">Se déconnecter</button></div></div>
+      <div id="espace-msg" class="espace-msg"></div>
+      ${formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet === 'fichiers'}">Mes fichiers</button><button data-o="gestion" aria-current="${onglet === 'gestion'}">Groupes et apprenants</button></div>` : ''}
+      <div id="espace-corps"></div>`;
+    $('#e-quitter').onclick = deconnecter;
+    $('#e-mdp').onclick = changerMdp;
+    racine.querySelectorAll('.espace-onglets button').forEach(b => b.onclick = () => { onglet = b.dataset.o; voir = null; dessiner(); });
+    if (formateur && onglet === 'gestion') { if (voir) dessinerFichiers(voir.id, voir.nom, false); else action(async () => { await chargerGestion(); dessinerGestion(); }); }
+    else dessinerFichiers(profil.id, null, true);
+    if (message) signaler(message.texte, message.erreur);
+  }
+
+  function dessinerConnexion() {
+    racine.innerHTML = `
+      <div class="espace-connexion">
+        <h1>Mon espace</h1>
+        <p class="intro">Connectez-vous pour retrouver vos fichiers (schémas, programmes…) sur n'importe quel ordinateur. Identifiant et mot de passe vous sont donnés par votre formateur. Sans compte, le site fonctionne comme avant : vos travaux restent dans ce navigateur.</p>
+        <form id="e-form">
+          <label>Identifiant<input id="e-id" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="prenom.nom"></label>
+          <label>Mot de passe<input id="e-mdp1" type="password" autocomplete="current-password" required></label>
+          <button class="e-btn principal" type="submit">Se connecter</button>
+        </form>
+        <div id="espace-msg" class="espace-msg"></div>
+      </div>`;
+    $('#e-form').onsubmit = ev => { ev.preventDefault(); action(async () => { await seConnecter($('#e-id').value, $('#e-mdp1').value); dessiner(); }); };
+  }
+
+  function changerMdp() {
+    const n = prompt('Nouveau mot de passe (8 caractères minimum) :');
+    if (!n) return;
+    if (n.length < 8) { signaler('Mot de passe trop court (8 caractères minimum).', true); return; }
+    action(async () => { await brut('/auth/v1/user', { methode: 'PUT', corps: { password: n } }); signaler('Mot de passe changé.'); });
+  }
+
+  async function dessinerFichiers(uid, titre, modifiable) {
+    const zone = $('#espace-corps');
+    zone.innerHTML = `<div class="espace-carte">
+      ${titre ? `<div class="espace-retour"><button class="e-btn" id="e-retour">← Retour à la liste</button><h2>Fichiers de ${echap(titre)}</h2></div>` : '<h2>Mes fichiers</h2>'}
+      ${modifiable ? `<div class="espace-envoi"><label>Dossier <select id="e-dossier">${DOSSIERS.map(([d, n]) => `<option value="${d}">${echap(n)}</option>`).join('')}</select></label>
+        <input type="file" id="e-fichier" multiple hidden><button class="e-btn principal" id="e-choisir">⬆ Ajouter des fichiers</button>
+        <span class="espace-note">10 Mo maximum par fichier. Un fichier de même nom est remplacé.</span></div>` : ''}
+      <div id="e-liste"><p class="espace-note">Chargement…</p></div></div>`;
+    if (titre) $('#e-retour').onclick = () => { voir = null; dessiner(); };
+    const rafraichir = async () => {
+      let liste; try { liste = await listerFichiers(uid); } catch (e) { $('#e-liste').innerHTML = ''; signaler(e.message, true); return; }
+      if (!liste.length) { $('#e-liste').innerHTML = '<p class="espace-note">Aucun fichier pour l\'instant.</p>'; return; }
+      $('#e-liste').innerHTML = DOSSIERS.map(([d, n]) => {
+        const l = liste.filter(f => f.dossier === d); if (!l.length) return '';
+        return `<h3>${echap(n)}</h3><table class="espace-table">${l.map((f, i) => `<tr><td>${echap(f.nom)}</td><td>${taille(f.taille)}</td><td>${f.date ? new Date(f.date).toLocaleDateString('fr-FR') : ''}</td>
+          <td class="droite"><button class="e-btn" data-t="${d}|${echap(f.nom)}">Télécharger</button>${modifiable ? ` <button class="e-btn danger" data-s="${d}|${echap(f.nom)}">Supprimer</button>` : ''}</td></tr>`).join('')}</table>`;
+      }).join('');
+      $('#e-liste').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const [d, nom] = b.dataset.t.split('|'); action(() => telecharger(uid, d, nom)); });
+      $('#e-liste').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const [d, nom] = b.dataset.s.split('|'); if (confirm('Supprimer « ' + nom + ' » ?')) action(async () => { await supprimerFichier(uid, d, nom); await rafraichir(); }); });
+    };
+    if (modifiable) {
+      $('#e-choisir').onclick = () => $('#e-fichier').click();
+      $('#e-fichier').onchange = ev => {
+        const fichiers = [...ev.target.files]; ev.target.value = ''; if (!fichiers.length) return;
+        action(async () => { for (const f of fichiers) await envoyer(uid, $('#e-dossier').value, f); signaler(fichiers.length + ' fichier(s) enregistré(s).'); await rafraichir(); });
+      };
+    }
+    rafraichir();
+  }
+
+  function dessinerGestion() {
+    const zone = $('#espace-corps');
+    const mesApprenants = apprenants.filter(a => a.groupe_id === groupeCourant);
+    zone.innerHTML = `
+      <div class="espace-carte"><h2>Groupes</h2>
+        <div class="espace-envoi"><select id="g-liste">${groupes.map(g => `<option value="${g.id}"${g.id === groupeCourant ? ' selected' : ''}>${echap(g.nom)} (${apprenants.filter(a => a.groupe_id === g.id).length})</option>`).join('') || '<option value="">Aucun groupe</option>'}</select>
+          <button class="e-btn danger" id="g-suppr"${groupeCourant ? '' : ' disabled'}>Supprimer ce groupe</button>
+          <input id="g-nom" placeholder="Nouveau groupe (ex. CAP1 2026)" maxlength="60"><button class="e-btn" id="g-creer">Créer le groupe</button></div></div>
+      ${groupeCourant ? `<div class="espace-carte"><h2>Apprenants du groupe</h2>
+        ${mesApprenants.length ? `<table class="espace-table"><tr><th>Nom</th><th>Identifiant</th><th></th></tr>${mesApprenants.map(a => `<tr><td>${echap(a.nom_affiche)}</td><td><code>${echap(a.identifiant)}</code></td>
+          <td class="droite"><button class="e-btn" data-f="${a.id}">Fichiers</button> <button class="e-btn" data-r="${a.id}">Nouveau mot de passe</button> <button class="e-btn danger" data-x="${a.id}">Supprimer</button></td></tr>`).join('')}</table>` : '<p class="espace-note">Aucun apprenant dans ce groupe.</p>'}
+        <h3>Ajouter des apprenants</h3>
+        <p class="espace-note">Un apprenant par ligne : <b>Prénom Nom</b>. L'identifiant (prenom.nom) et un mot de passe sont créés automatiquement. Seuls le prénom et l'initiale du nom sont conservés.</p>
+        <textarea id="a-noms" rows="5" placeholder="Camille Martin&#10;Lucas Le Gall"></textarea>
+        <button class="e-btn principal" id="a-creer">Créer les comptes</button></div>` : '<p class="espace-note">Créez d\'abord un groupe.</p>'}
+      ${resultats ? `<div class="espace-carte resultats"><h2>Comptes créés</h2><p class="espace-note"><b>Notez-les maintenant :</b> les mots de passe ne seront plus affichés (vous pourrez en générer de nouveaux).</p>
+        <table class="espace-table"><tr><th>Nom</th><th>Identifiant</th><th>Mot de passe</th></tr>${resultats.map(r => `<tr><td>${echap(r.nom_affiche || '')}</td><td><code>${echap(r.identifiant || '')}</code></td><td>${r.erreur ? '<span class="err">' + echap(r.erreur) + '</span>' : '<code>' + echap(r.motDePasse) + '</code>'}</td></tr>`).join('')}</table>
+        <button class="e-btn" id="r-copier">Copier</button> <button class="e-btn" id="r-imprimer">Imprimer</button> <button class="e-btn" id="r-fermer">Fermer</button></div>` : ''}`;
+
+    $('#g-liste').onchange = e => { groupeCourant = e.target.value; dessinerGestion(); };
+    $('#g-creer').onclick = () => { const nom = $('#g-nom').value.trim(); if (nom) action(async () => { await brut('/rest/v1/groupes', { methode: 'POST', corps: { nom, formateur_id: profil.id } }); await chargerGestion(); groupeCourant = (groupes.find(g => g.nom === nom) || {}).id || groupeCourant; dessinerGestion(); }); };
+    $('#g-suppr').onclick = () => {
+      const g = groupes.find(x => x.id === groupeCourant); const n = mesApprenants.length;
+      if (g && confirm('Supprimer le groupe « ' + g.nom + ' » ?' + (n ? '\nLes ' + n + ' apprenants restent mais ne sont plus dans aucun groupe : supprimez-les d\'abord si besoin.' : ''))) action(async () => { await brut('/rest/v1/groupes?id=eq.' + g.id, { methode: 'DELETE' }); await chargerGestion(); dessinerGestion(); });
+    };
+    zone.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.f); voir = { id: a.id, nom: a.nom_affiche }; dessiner(); });
+    zone.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.r); if (confirm('Générer un nouveau mot de passe pour ' + a.nom_affiche + ' ?')) action(async () => { const r = await api('reinit', { id: a.id }); resultats = [{ nom_affiche: a.nom_affiche, identifiant: r.identifiant, motDePasse: r.motDePasse }]; dessinerGestion(); }); });
+    zone.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.x); if (confirm('Supprimer le compte de ' + a.nom_affiche + ' et tous ses fichiers ? Cette action est définitive.')) action(async () => { await api('supprimer', { id: a.id }); await chargerGestion(); dessinerGestion(); }); });
+    const ac = $('#a-creer');
+    if (ac) ac.onclick = () => {
+      const lignes = $('#a-noms').value.split('\n').map(l => l.trim()).filter(Boolean); if (!lignes.length) return;
+      action(async () => {
+        const res = [];
+        for (const l of lignes) {
+          const m = l.split(/\s+/); const prenom = m.shift(), nom = m.join(' ');
+          if (!nom) { res.push({ nom_affiche: l, erreur: 'écrire « Prénom Nom »' }); continue; }
+          try { res.push(await api('creer', { prenom, nom, groupe_id: groupeCourant })); } catch (e) { res.push({ nom_affiche: l, erreur: e.message }); }
+        }
+        resultats = res; await chargerGestion(); dessinerGestion(); zone.querySelector('.resultats') && zone.querySelector('.resultats').scrollIntoView();
+      });
+    };
+    if (resultats) {
+      const texte = () => resultats.filter(r => !r.erreur).map(r => r.nom_affiche + '\t' + r.identifiant + '\t' + r.motDePasse).join('\n');
+      $('#r-copier').onclick = () => { navigator.clipboard.writeText(texte()).then(() => signaler('Copié : collez-le dans un tableur ou un document.')); };
+      $('#r-imprimer').onclick = () => {
+        const w = window.open('', '_blank'); if (!w) return;
+        w.document.write('<title>Comptes</title><style>body{font:15px Arial}table{border-collapse:collapse}td,th{border:1px solid #888;padding:6px 12px;text-align:left}</style><h2>Identifiants de connexion — ' + echap((groupes.find(g => g.id === groupeCourant) || {}).nom || '') + '</h2><table><tr><th>Nom</th><th>Identifiant</th><th>Mot de passe</th></tr>' +
+          resultats.filter(r => !r.erreur).map(r => '<tr><td>' + echap(r.nom_affiche) + '</td><td>' + echap(r.identifiant) + '</td><td>' + echap(r.motDePasse) + '</td></tr>').join('') + '</table>');
+        w.document.close(); w.print();
+      };
+      $('#r-fermer').onclick = () => { resultats = null; dessinerGestion(); };
+    }
+  }
+
+  // ------------------------------------------------------------------ démarrage
+  (async () => {
+    if (session) { try { await chargerProfil(); } catch (e) { /* session invalide : retour à la connexion */ } }
+    dessiner();
+  })();
+  window.Espace = { session: () => session, profil: () => profil };
+})();

@@ -1,11 +1,17 @@
-# Construit la page d'accueil du site (index.html à la racine du dépôt)
-# en insérant les polices Barlow embarquées à la place du repère /*POLICES*/ du modèle.
+# Construit la page d'accueil du site (index.html à la racine du dépôt) :
+# insère les polices Barlow embarquées (/*POLICES*/) et le code de « Mon espace » (/*ESPACE*/, espace.js) dans le modèle.
 $d = $PSScriptRoot
 $ErrorActionPreference = 'Stop'
 $enc = New-Object System.Text.UTF8Encoding($false)
-$modele = [IO.File]::ReadAllText("$d\site-index-modele.html", $enc)
-$polices = [IO.File]::ReadAllText("$d\polices-barlow.css", $enc)
-if (-not $modele.Contains('/*POLICES*/')) { throw 'repère /*POLICES*/ introuvable' }
+$html = [IO.File]::ReadAllText("$d\site-index-modele.html", $enc)
+$morceaux = [ordered]@{
+  '/*POLICES*/' = "$d\polices-barlow.css"
+  '/*ESPACE*/'  = "$d\espace.js"
+}
+foreach ($repere in $morceaux.Keys) {
+  if (-not $html.Contains($repere)) { throw "repère $repere introuvable" }
+  $html = $html.Replace($repere, [IO.File]::ReadAllText($morceaux[$repere], $enc))
+}
 $dest = Join-Path $d '..\..\index.html'
-[IO.File]::WriteAllText($dest, $modele.Replace('/*POLICES*/', $polices), $enc)
+[IO.File]::WriteAllText($dest, $html, $enc)
 "OK $((Get-Item $dest).Length) octets -> index.html"
