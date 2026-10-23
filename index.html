@@ -328,6 +328,15 @@
     await brut('/storage/v1/object/fichiers', { methode: 'DELETE', corps: { prefixes: [uid + '/' + dossier + '/' + nom] } });
   }
 
+  // « NOM Prénom » (mots en majuscules = nom) ou « Prénom Nom » (aucun mot en majuscules : le 1er mot est le prénom)
+  function separerNom(ligne) {
+    const mots = ligne.trim().split(/\s+/);
+    const majuscules = m => /[A-ZÀ-Ý]/.test(m) && m === m.toUpperCase();
+    const nom = mots.filter(majuscules), prenom = mots.filter(m => !majuscules(m));
+    if (nom.length && prenom.length) return { prenom: prenom.join(' '), nom: nom.join(' ') };
+    return { prenom: mots[0], nom: mots.slice(1).join(' ') };
+  }
+
   // ------------------------------------------------------------------ gestion formateur
   async function chargerGestion() {
     groupes = await brut('/rest/v1/groupes?select=*&order=nom');
@@ -430,8 +439,8 @@
         ${mesApprenants.length ? `<table class="espace-table"><tr><th>Nom</th><th>Identifiant</th><th></th></tr>${mesApprenants.map(a => `<tr><td>${echap(a.nom_affiche)}</td><td><code>${echap(a.identifiant)}</code></td>
           <td class="droite"><button class="e-btn" data-f="${a.id}">Fichiers</button> <button class="e-btn" data-r="${a.id}">Nouveau mot de passe</button> <button class="e-btn danger" data-x="${a.id}">Supprimer</button></td></tr>`).join('')}</table>` : '<p class="espace-note">Aucun apprenant dans ce groupe.</p>'}
         <h3>Ajouter des apprenants</h3>
-        <p class="espace-note">Un apprenant par ligne : <b>Prénom Nom</b>. L'identifiant (prenom.nom) et un mot de passe sont créés automatiquement. Seuls le prénom et l'initiale du nom sont conservés.</p>
-        <textarea id="a-noms" rows="5" placeholder="Camille Martin&#10;Lucas Le Gall"></textarea>
+        <p class="espace-note">Un apprenant par ligne, vous pouvez coller une liste de classe : <b>NOM Prénom</b> (nom en majuscules) ou <b>Prénom Nom</b>. L'identifiant (prenom.nom) et un mot de passe sont créés automatiquement. Seuls le prénom et l'initiale du nom sont conservés.</p>
+        <textarea id="a-noms" rows="5" placeholder="MARTIN Camille&#10;DE GHELLINCK Malo&#10;Lucas Le Gall"></textarea>
         <button class="e-btn principal" id="a-creer">Créer les comptes</button></div>` : '<p class="espace-note">Créez d\'abord un groupe.</p>'}
       <div class="espace-carte"><h2>Ajouter un collègue formateur</h2>
         <p class="espace-note">Il se connectera avec son adresse e-mail et le mot de passe affiché ci-dessous (à lui transmettre ; il pourra le changer). Il aura les mêmes droits que vous, sur ses propres groupes.</p>
@@ -459,7 +468,7 @@
       action(async () => {
         const res = [];
         for (const l of lignes) {
-          const m = l.split(/\s+/); const prenom = m.shift(), nom = m.join(' ');
+          const { prenom, nom } = separerNom(l);
           if (!nom) { res.push({ nom_affiche: l, erreur: 'écrire « Prénom Nom »' }); continue; }
           try { res.push(await api('creer', { prenom, nom, groupe_id: groupeCourant })); } catch (e) { res.push({ nom_affiche: l, erreur: e.message }); }
         }
