@@ -12,9 +12,11 @@ const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';   //
 class Refus extends Error { constructor(msg, code) { super(msg); this.code = code || 400; } }
 
 async function sb(chemin, { methode = 'GET', corps, jeton, entetes } = {}) {
+  // Les nouvelles clés secrètes (sb_secret_…) ne sont pas des jetons JWT : elles ne se passent que dans « apikey ».
+  const auth = jeton ? { Authorization: 'Bearer ' + jeton } : (CLE.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + CLE });
   const r = await fetch(SB + chemin, {
     method: methode,
-    headers: Object.assign({ apikey: CLE, Authorization: 'Bearer ' + (jeton || CLE), 'Content-Type': 'application/json' }, entetes),
+    headers: Object.assign({ apikey: CLE, 'Content-Type': 'application/json' }, auth, entetes),
     body: corps === undefined ? undefined : JSON.stringify(corps)
   });
   const texte = await r.text();
