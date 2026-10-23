@@ -433,6 +433,9 @@
         <p class="espace-note">Un apprenant par ligne : <b>Prénom Nom</b>. L'identifiant (prenom.nom) et un mot de passe sont créés automatiquement. Seuls le prénom et l'initiale du nom sont conservés.</p>
         <textarea id="a-noms" rows="5" placeholder="Camille Martin&#10;Lucas Le Gall"></textarea>
         <button class="e-btn principal" id="a-creer">Créer les comptes</button></div>` : '<p class="espace-note">Créez d\'abord un groupe.</p>'}
+      <div class="espace-carte"><h2>Ajouter un collègue formateur</h2>
+        <p class="espace-note">Il se connectera avec son adresse e-mail et le mot de passe affiché ci-dessous (à lui transmettre ; il pourra le changer). Il aura les mêmes droits que vous, sur ses propres groupes.</p>
+        <div class="espace-envoi"><input id="f-nom" placeholder="Prénom Nom" maxlength="60"><input id="f-mail" type="email" placeholder="adresse e-mail" maxlength="120"><button class="e-btn" id="f-creer">Créer le compte</button></div></div>
       ${resultats ? `<div class="espace-carte resultats"><h2>Comptes créés</h2><p class="espace-note"><b>Notez-les maintenant :</b> les mots de passe ne seront plus affichés (vous pourrez en générer de nouveaux).</p>
         <table class="espace-table"><tr><th>Nom</th><th>Identifiant</th><th>Mot de passe</th></tr>${resultats.map(r => `<tr><td>${echap(r.nom_affiche || '')}</td><td><code>${echap(r.identifiant || '')}</code></td><td>${r.erreur ? '<span class="err">' + echap(r.erreur) + '</span>' : '<code>' + echap(r.motDePasse) + '</code>'}</td></tr>`).join('')}</table>
         <button class="e-btn" id="r-copier">Copier</button> <button class="e-btn" id="r-imprimer">Imprimer</button> <button class="e-btn" id="r-fermer">Fermer</button></div>` : ''}`;
@@ -446,6 +449,10 @@
     zone.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.f); voir = { id: a.id, nom: a.nom_affiche }; dessiner(); });
     zone.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.r); if (confirm('Générer un nouveau mot de passe pour ' + a.nom_affiche + ' ?')) action(async () => { const r = await api('reinit', { id: a.id }); resultats = [{ nom_affiche: a.nom_affiche, identifiant: r.identifiant, motDePasse: r.motDePasse }]; dessinerGestion(); }); });
     zone.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.x); if (confirm('Supprimer le compte de ' + a.nom_affiche + ' et tous ses fichiers ? Cette action est définitive.')) action(async () => { await api('supprimer', { id: a.id }); await chargerGestion(); dessinerGestion(); }); });
+    $('#f-creer').onclick = () => {
+      const nom = $('#f-nom').value.trim(), email = $('#f-mail').value.trim(); if (!nom || !email) return;
+      action(async () => { resultats = [await api('creerFormateur', { nom, email })]; dessinerGestion(); });
+    };
     const ac = $('#a-creer');
     if (ac) ac.onclick = () => {
       const lignes = $('#a-noms').value.split('\n').map(l => l.trim()).filter(Boolean); if (!lignes.length) return;
