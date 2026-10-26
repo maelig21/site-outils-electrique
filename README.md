@@ -1,4 +1,4 @@
-# Outils électricité
+# MEV – Maquette Électrique Virtuelle
 
 Site regroupant six applications pédagogiques pour l'électricité du bâtiment (nom et logo à définir) :
 
