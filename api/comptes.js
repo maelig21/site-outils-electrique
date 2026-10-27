@@ -83,13 +83,36 @@ async function viderFichiers(id) {
   }
 }
 
+// Inscription d'un formateur : seul le code d'invitation (variable Vercel CODE_FORMATEUR, choisie par vous) ouvre l'accès.
+async function inscrireFormateur({ code, nom, email, motDePasse: mdp }) {
+  const attendu = process.env.CODE_FORMATEUR;
+  if (!attendu) throw new Refus('L\'inscription des formateurs est fermée (aucun code d\'invitation défini).', 403);
+  const empreinte = t => crypto.createHash('sha256').update(String(t || '').trim()).digest();
+  if (!crypto.timingSafeEqual(empreinte(code), empreinte(attendu))) {
+    await new Promise(r => setTimeout(r, 1500));                        // freine les essais au hasard
+    throw new Refus('Code d\'invitation incorrect.', 403);
+  }
+  email = String(email || '').trim().toLowerCase(); nom = String(nom || '').trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !nom) throw new Refus('nom et adresse e-mail valides obligatoires');
+  if (String(mdp || '').length < 8) throw new Refus('mot de passe trop court (8 caractères minimum)');
+  const u = await sb('/auth/v1/admin/users', { methode: 'POST', corps: { email, password: mdp, email_confirm: true } });
+  try {
+    await sb('/rest/v1/profils', { methode: 'POST', corps: { id: u.id, identifiant: email, nom_affiche: nom, role: 'formateur' } });
+  } catch (e) {
+    await sb('/auth/v1/admin/users/' + u.id, { methode: 'DELETE' }).catch(() => {});
+    throw e;
+  }
+  return { id: u.id, identifiant: email };
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     if (req.method !== 'POST') throw new Refus('méthode non permise', 405);
     if (!CLE) throw new Refus('SUPABASE_SERVICE_ROLE_KEY non configurée dans Vercel', 500);
-    const fid = await formateur(req);
     const d = req.body || {};
+    if (d.action === 'inscrireFormateur') return res.status(200).json(await inscrireFormateur(d));   // sans connexion : protégé par le code d'invitation
+    const fid = await formateur(req);
     let rep;
     if (d.action === 'creer') rep = await creer(fid, d);
     else if (d.action === 'reinit') {

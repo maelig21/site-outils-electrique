@@ -79,3 +79,6 @@ create policy "fichiers : ceux de mes apprenants" on storage.objects for select 
 -- Liste des applications visibles par les apprenants du groupe (choisie par le formateur sur le site).
 alter table public.groupes add column if not exists applications text[]
   not null default '{knx,logo,zelio,automatisme,maquettes,electriques}';
+
+-- Exemples et corrigés visibles pour les apprenants du groupe (décoché par défaut : le travail n'est pas mâché).
+alter table public.groupes add column if not exists montrer_exemples boolean not null default false;

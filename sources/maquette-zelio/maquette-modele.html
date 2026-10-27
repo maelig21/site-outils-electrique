@@ -1452,6 +1452,7 @@ for (const [titre, filtre] of [['Pour la box 3D', ex => ex.box], ['Pour le modul
 }
 $('#liste-ex').style.maxHeight = 'calc(100vh - 90px)'; $('#liste-ex').style.overflowY = 'auto';
 $('#btn-ex').addEventListener('click', e => { e.stopPropagation(); $('#menu-ex').classList.toggle('ouvert'); });
+try { const a = JSON.parse(localStorage.getItem('mev:acces')); if (a && a.role === 'apprenant' && !a.exemples) $('#menu-ex').style.display = 'none'; } catch (e) { /* pas de compte : tout est visible */ }  // exemples masqués pour les groupes d'apprenants sans « exemples et corrigés »
 document.addEventListener('click', e => { if (!e.target.closest('#menu-ex')) $('#menu-ex').classList.remove('ouvert'); });
 
 construireEntrees(); construireSorties(); construireModule(); construireLadder(); demarrer(true);

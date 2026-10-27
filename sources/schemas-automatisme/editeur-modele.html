@@ -775,9 +775,12 @@ $('#choix').addEventListener('change', async e => {
 });
 
 // ---------------------------------------------------------------- simulation des montages en logique câblée (SchemaPlic .sch)
+// Exemples et corrigés masqués pour les apprenants dont le groupe ne les a pas autorisés (voir « Mon espace »)
+const EXEMPLES_OK = (() => { try { const a = JSON.parse(localStorage.getItem('mev:acces')); return !(a && a.role === 'apprenant' && !a.exemples); } catch (e) { return true; } })();
+if (!EXEMPLES_OK) $('#exemple').style.display = 'none';
 let simulation = null;
 function modeSimulation(oui) {
-  if (oui && !simulation) simulation = SimulateurSch.panneau($('#simulation'), { base: 'schemas-moteurs/' });
+  if (oui && !simulation) simulation = SimulateurSch.panneau($('#simulation'), EXEMPLES_OK ? { base: 'schemas-moteurs/' } : { exemples: [] });
   document.body.classList.toggle('mode-sim', oui);
   $('#simulation').hidden = !oui; $('.travail').hidden = oui;
   $('#mode-sim').textContent = oui ? '✏ Retour à l\'éditeur' : '⚡ Simulation logique câblée';
@@ -855,7 +858,7 @@ preparerCalques();
 construirePalette();
 aideDefaut();
 try { doc = memoire.lire('brouillon', null); if (!doc || doc.format !== 'schema-automatisme') doc = null; } catch (e) { doc = null; }
-if (!doc) doc = exemple();
+if (!doc) doc = EXEMPLES_OK ? exemple() : nouveauDoc();
 charger(doc);
 requestAnimationFrame(ajuster);
 </script>

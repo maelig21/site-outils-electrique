@@ -230,7 +230,7 @@
   <section class="vue" id="automatisme" data-src="applications/schemas-automatisme.html" data-titre="Schémas d'automatisme"></section>
   <section class="vue" id="maquettes"data-src="applications/schemas-maquettes.html" data-titre="Schémas de maquettes"></section>
   <section class="vue" id="electriques" data-src="applications/schemas-electriques.html" data-titre="Schémas électriques"></section>
-  <section class="vue" id="espace" data-titre="Mon espace"><div class="page"><div id="espace-page"></div></div></section>
+  <section class="vue" id="espace" data-titre="Mon espace"><div class="page"><div id="espace-page"><p class="intro">Chargement…</p></div></div></section>
 </main>
 
 <script>
@@ -241,7 +241,7 @@
   const VUES = ['accueil', 'knx', 'logo', 'zelio', 'automatisme', 'maquettes', 'electriques', 'espace'];
   const seul = document.getElementById('seul');
   function afficher(id) {
-    if (!VUES.includes(id) || (window.Espace && !Espace.autorise(id))) id = 'accueil';
+    if (!VUES.includes(id) || (window.Espace && !Espace.autorise(id))) id = (window.Espace && !Espace.autorise('accueil')) ? 'espace' : 'accueil';
     document.querySelectorAll('.vue').forEach(v => v.classList.toggle('active', v.id === id));
     document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.aller === id ? 'page' : 'false'));
     const v = document.getElementById(id);

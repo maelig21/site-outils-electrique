@@ -2043,6 +2043,7 @@
 
   (function () {
     var select = document.getElementById('schema-select');
+    try { var acces = JSON.parse(localStorage.getItem('mev:acces')); if (acces && acces.role === 'apprenant' && !acces.exemples) { var og = select.querySelector('optgroup[label^="Commande de moteurs"]'); if (og) og.remove(); } } catch (e) { /* pas de compte : tout est visible */ }
     var cards = Array.prototype.slice.call(document.querySelectorAll('.schema-card'));
     var sections = Array.prototype.slice.call(document.querySelectorAll('.schema-section'));
 

@@ -61,7 +61,9 @@
   async function chargerProfil() {
     if (!session) { profil = null; return; }
     try {
-      const p = await brut('/rest/v1/profils?select=*,groupes(nom,applications)&id=eq.' + session.user.id);
+      let p;
+      try { p = await brut('/rest/v1/profils?select=*,groupes(nom,applications,montrer_exemples)&id=eq.' + session.user.id); }
+      catch (e) { p = await brut('/rest/v1/profils?select=*,groupes(nom,applications)&id=eq.' + session.user.id); }   // base pas encore à jour
       profil = p && p[0];
       if (!profil) { garder(null); throw new Error('Ce compte n\'est pas encore activé : demandez à votre formateur.'); }
     } catch (e) { profil = null; throw e; }
@@ -120,20 +122,37 @@
 
   // ------------------------------------------------------------------ accès aux applications (choisi par le formateur pour chaque groupe)
   const APPS = [['knx', 'Maquette KNX'], ['logo', 'Maquette LOGO!'], ['zelio', 'Maquette Zelio'], ['automatisme', 'Schémas d\'automatisme'], ['maquettes', 'Schémas de maquettes'], ['electriques', 'Schémas électriques']];
-  // Un apprenant connecté ne voit que les applications de son groupe ; les formateurs et les visiteurs non connectés voient tout.
+  // Mur de connexion : sans compte, seule la page « Mon espace » (connexion) est accessible.
+  // Un apprenant connecté ne voit que les applications de son groupe ; les formateurs voient tout.
+  // (Protection de l'affichage seulement : les fichiers du site restent atteignables par leur adresse directe.)
+  let pret = false;                                                   // vrai quand la session a été vérifiée au démarrage
+  const demande = location.hash.slice(1);
+  const cible = demande && demande !== 'espace' ? demande : 'accueil'; // page demandée à l'arrivée, ouverte après la connexion
   function autorise(id) {
-    if (!APPS.some(a => a[0] === id) || !profil || profil.role !== 'apprenant') return true;
+    if (id === 'espace') return true;
+    if (!pret || !profil) return false;
+    if (!APPS.some(a => a[0] === id) || profil.role !== 'apprenant') return true;
     const l = profil.groupes && profil.groupes.applications;
     return !Array.isArray(l) || l.includes(id);
   }
+  // Les applications (même ouvertes seules dans un autre onglet) lisent localStorage « mev:acces » :
+  // un apprenant dont le groupe n'a pas coché « exemples et corrigés » ne voit pas les programmes tout faits.
+  function publierAcces() {
+    try {
+      if (!profil) localStorage.removeItem('mev:acces');
+      else localStorage.setItem('mev:acces', JSON.stringify(profil.role === 'apprenant'
+        ? { role: 'apprenant', exemples: !!(profil.groupes && profil.groupes.montrer_exemples) } : { role: 'formateur', exemples: true }));
+    } catch (e) { /* stockage bloqué */ }
+  }
   function appliquerAcces() {
-    APPS.forEach(([id]) => {
+    publierAcces();
+    [['accueil']].concat(APPS).forEach(([id]) => {
       const ok = autorise(id);
       document.querySelectorAll('nav button[data-aller="' + id + '"]').forEach(b => { b.hidden = !ok; b.style.display = ok ? '' : 'none'; });
       document.querySelectorAll('.carte .bouton[data-aller="' + id + '"]').forEach(b => { const c = b.closest('.carte'); if (c) c.style.display = ok ? '' : 'none'; });
     });
     const actif = document.querySelector('.vue.active');
-    if (actif && !autorise(actif.id)) location.hash = '#accueil';
+    if (actif && !autorise(actif.id)) location.hash = profil ? '#accueil' : '#espace';
   }
 
   function dessiner() {
@@ -160,15 +179,46 @@
     racine.innerHTML = `
       <div class="espace-connexion">
         <h1>Mon espace</h1>
-        <p class="intro">Connectez-vous pour retrouver vos fichiers (schémas, programmes…) sur n'importe quel ordinateur. Les apprenants se connectent avec l'identifiant et le mot de passe donnés par leur formateur ; les formateurs avec leur adresse e-mail. Sans compte, le site fonctionne comme avant : vos travaux restent dans ce navigateur.</p>
+        <p class="intro">Connectez-vous pour retrouver vos fichiers (schémas, programmes…) sur n'importe quel ordinateur. Les apprenants se connectent avec l'identifiant et le mot de passe donnés par leur formateur ; les formateurs avec leur adresse e-mail. Le site est réservé aux comptes : il faut se connecter pour utiliser les applications.</p>
         <form id="e-form">
           <label>Identifiant ou adresse e-mail<input id="e-id" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="apprenant : prenom.nom · formateur : adresse e-mail"></label>
           <label>Mot de passe<input id="e-mdp1" type="password" autocomplete="current-password" required></label>
           <button class="e-btn principal" type="submit">Se connecter</button>
         </form>
+        <p class="espace-note">Vous êtes formateur et n'avez pas de compte ? <a href="#espace" id="e-inscrire">Créer un compte formateur</a></p>
         <div id="espace-msg" class="espace-msg"></div>
       </div>`;
-    $('#e-form').onsubmit = ev => { ev.preventDefault(); action(async () => { await seConnecter($('#e-id').value, $('#e-mdp1').value); dessiner(); }); };
+    $('#e-form').onsubmit = ev => { ev.preventDefault(); action(async () => { await seConnecter($('#e-id').value, $('#e-mdp1').value); dessiner(); location.hash = '#' + cible; }); };
+    $('#e-inscrire').onclick = ev => { ev.preventDefault(); dessinerInscription(); };
+  }
+
+  // Inscription d'un formateur : le code d'invitation est donné par un collègue formateur (variable CODE_FORMATEUR dans Vercel)
+  function dessinerInscription() {
+    racine.innerHTML = `
+      <div class="espace-connexion">
+        <h1>Créer un compte formateur</h1>
+        <p class="intro">Réservé aux formateurs : demandez le code d'invitation à un collègue. Les apprenants n'ont pas à s'inscrire : leur formateur leur crée un compte.</p>
+        <form id="e-form">
+          <label>Prénom Nom<input id="i-nom" autocomplete="name" required maxlength="60"></label>
+          <label>Adresse e-mail<input id="i-mail" type="email" autocomplete="email" required maxlength="120"></label>
+          <label>Mot de passe (8 caractères minimum)<input id="i-mdp" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label>Code d'invitation<input id="i-code" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+          <button class="e-btn principal" type="submit">Créer mon compte</button>
+          <button class="e-btn" type="button" id="i-retour">← Retour à la connexion</button>
+        </form>
+        <div id="espace-msg" class="espace-msg"></div>
+      </div>`;
+    $('#i-retour').onclick = dessinerConnexion;
+    $('#e-form').onsubmit = ev => {
+      ev.preventDefault();
+      action(async () => {
+        const email = $('#i-mail').value.trim(), mdp = $('#i-mdp').value;
+        const r = await fetch('/api/comptes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'inscrireFormateur', code: $('#i-code').value, nom: $('#i-nom').value, email, motDePasse: mdp }) });
+        const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { /* page d'erreur */ }
+        if (!r.ok) throw new Error((j && j.erreur) || (r.status === 404 ? 'Fonction d\'inscription introuvable (site ouvert hors ligne ?).' : 'erreur ' + r.status));
+        await seConnecter(email, mdp); dessiner(); location.hash = '#' + cible;
+      });
+    };
   }
 
   function changerMdp() {
@@ -221,7 +271,9 @@
         ${groupeCourant ? `<h3>Applications accessibles à ce groupe</h3>
         <p class="espace-note">Les apprenants du groupe, une fois connectés, ne voient que les applications cochées.</p>
         <div class="espace-apps">${APPS.map(([a, n]) => `<label><input type="checkbox" data-app="${a}"${autorise2(a) ? ' checked' : ''}> ${echap(n)}</label>`).join('')}
-        <button class="e-btn" id="g-apps">Enregistrer</button></div>` : ''}</div>
+        </div>
+        <p class="espace-note"><label><input type="checkbox" id="g-exemples"${gc && gc.montrer_exemples ? ' checked' : ''}> <b>Afficher les exemples et corrigés</b> (programmes d'exemple LOGO! et Zelio, montages de moteurs tout faits). Décoché : les apprenants doivent le construire eux-mêmes.</label></p>
+        <button class="e-btn" id="g-apps">Enregistrer</button>` : ''}</div>
       ${groupeCourant ? `<div class="espace-carte"><h2>Apprenants du groupe</h2>
         ${mesApprenants.length ? `<table class="espace-table"><tr><th>Nom</th><th>Identifiant</th><th></th></tr>${mesApprenants.map(a => `<tr><td>${echap(a.nom_affiche)}</td><td><code>${echap(a.identifiant)}</code></td>
           <td class="droite"><button class="e-btn" data-f="${a.id}">Fichiers</button> <button class="e-btn" data-r="${a.id}">Nouveau mot de passe</button> <button class="e-btn danger" data-x="${a.id}">Supprimer</button></td></tr>`).join('')}</table>` : '<p class="espace-note">Aucun apprenant dans ce groupe.</p>'}
@@ -240,7 +292,7 @@
     if (ga) ga.onclick = () => {
       const liste = [...zone.querySelectorAll('[data-app]')].filter(c => c.checked).map(c => c.dataset.app);
       action(async () => {
-        await brut('/rest/v1/groupes?id=eq.' + groupeCourant, { methode: 'PATCH', corps: { applications: liste } }).catch(e => { throw new Error(/applications/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase (SQL Editor) la requête « alter table public.groupes add column applications… » (fichier supabase/schema.sql).' : e.message); });
+        await brut('/rest/v1/groupes?id=eq.' + groupeCourant, { methode: 'PATCH', corps: { applications: liste, montrer_exemples: $('#g-exemples').checked } }).catch(e => { throw new Error(/applications|montrer_exemples/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase (SQL Editor) les requêtes « alter table public.groupes add column … » à la fin de supabase/schema.sql.' : e.message); });
         await chargerGestion(); signaler('Accès enregistré pour ce groupe.'); dessinerGestion();
       });
     };
@@ -286,7 +338,9 @@
   // ------------------------------------------------------------------ démarrage
   (async () => {
     if (session) { try { await chargerProfil(); } catch (e) { /* session invalide : retour à la connexion */ } }
+    pret = true;
     dessiner();
+    if (profil && document.querySelector('.vue.active').id === 'espace' && cible !== 'espace') location.hash = '#' + cible;   // retour à la page demandée
   })();
   window.Espace = { session: () => session, profil: () => profil, autorise };
 })();
