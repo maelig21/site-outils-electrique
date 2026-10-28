@@ -80,8 +80,16 @@
   .p-rangee { margin-bottom: 6mm; break-inside: avoid; }
   .p-titre { font: 2.8mm Arial, sans-serif; color: #555; margin-bottom: 1mm; }
   .p-ligne { display: flex; flex-wrap: wrap; align-items: flex-start; }
-  .p-eti { box-sizing: border-box; border: .25mm solid #777; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden;
-    font-family: Arial, Helvetica, sans-serif; line-height: 1.15; color: #000; background: #fff; flex: none; padding: 0 .4mm; }
+  .p-eti { box-sizing: border-box; border: .25mm solid #777; position: relative; overflow: hidden; font-family: Arial, Helvetica, sans-serif; line-height: 1.15; color: #000; background: #fff; flex: none; }
+  .p-ico { position: absolute; display: block; }
+  .p-txt { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; }
+  .biblio summary { cursor: pointer; font-weight: 600; }
+  .bib-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; }
+  .bib-grille.ico { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); max-height: none; }
+  .bib { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; font-size: 12px; line-height: 1.15; text-align: center; color: var(--text); min-height: 52px; }
+  .bib:hover { border-color: var(--primary); }
+  .bib.on { border-color: var(--sel); box-shadow: 0 0 0 2px var(--sel) inset; }
+  .bib svg { width: 28px; height: 28px; flex: none; }
   @media print {
     html, body { height: auto; overflow: visible; background: #fff; display: block; }
     body > *:not(#planche) { display: none !important; }
@@ -222,10 +230,55 @@ const COULEURS = ['#2F7DE1', '#D0573A', '#1FA35B', '#8E5BD0', '#E8A317', '#0E9AA
 // Couleurs de circuit : fond léger (économise l'encre) ; chaque teinte désigne une famille de circuits.
 const TEINTES = { jaune: ['Éclairage', '#FFF3A8'], bleu: ['Prises', '#BBD9FF'], rouge: ['Cuisson, gros appareils', '#FFC4BE'], orange: ['Chauffage, eau chaude', '#FFD9A8'],
   vert: ['Ventilation, extérieur', '#BFE8C9'], violet: ['Volets, portail, commandes', '#DCCBF5'], gris: ['Protection, communication', '#D9DEE1'] };
-const LIBELLES = [['Éclairage', 'jaune'], ['Éclairage extérieur', 'jaune'], ['Prises 16 A', 'bleu'], ['Prises 20 A', 'bleu'], ['Prises cuisine', 'bleu'], ['Plaque de cuisson 32 A', 'rouge'],
-  ['Four', 'rouge'], ['Lave-linge', 'rouge'], ['Lave-vaisselle', 'rouge'], ['Sèche-linge', 'rouge'], ['Congélateur', 'rouge'], ['Chauffe-eau', 'orange'], ['Convecteurs', 'orange'],
-  ['Radiateurs', 'orange'], ['VMC', 'vert'], ['Volets roulants', 'violet'], ['Portail', 'violet'], ['Sonnette', 'gris'], ['Alarme', 'gris'], ['Box / TV', 'gris'], ['Borne de recharge', 'rouge'],
-  ['Parafoudre', 'gris'], ['Disjoncteur de branchement', 'gris'], ['Inter diff 40 A 30 mA', 'gris'], ['Inter diff 63 A 30 mA', 'gris'], ['Télérupteur', 'violet'], ['Contacteur HC / HP', 'orange'], ['Réserve', '']];
+// Pictogrammes (dessinés pour ce site, traits simples en 24 x 24) : reconnaissables au premier coup d'œil, même en petit sur une étiquette.
+const ICONES = {
+  lampe: ['Éclairage', '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'],
+  lampeext: ['Éclairage extérieur', '<path d="M9 17h6M10 20h4M12 6a4.5 4.5 0 0 0-2.6 8.2c.4.4.7.9.7 1.5h3.8c0-.6.3-1.1.7-1.5A4.5 4.5 0 0 0 12 6zM12 1.5v1.5M3.5 7H5M19 7h1.5M5.6 2.6l1 1M18.4 2.6l-1 1"/>'],
+  prise: ['Prise', '<circle cx="12" cy="12" r="9"/><circle cx="9" cy="11" r="1.1"/><circle cx="15" cy="11" r="1.1"/><path d="M12 5.5v2M10 16h4"/>'],
+  plaque: ['Plaque de cuisson', '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="2.5"/><circle cx="15.5" cy="8.5" r="2"/><circle cx="8.5" cy="15.5" r="2"/><circle cx="15.5" cy="15.5" r="2.5"/>'],
+  four: ['Four', '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><rect x="6.5" y="11.5" width="11" height="6" rx="1"/><path d="M7 6.5h.01M10 6.5h.01"/>'],
+  lavelinge: ['Lave-linge', '<rect x="4" y="2.5" width="16" height="19" rx="2"/><path d="M4 7h16M7 4.8h.01M10 4.8h.01"/><circle cx="12" cy="14" r="4.5"/><path d="M9.6 14c1.2-1.2 2.4 1.2 4.8 0"/>'],
+  lavevaisselle: ['Lave-vaisselle', '<rect x="4" y="2.5" width="16" height="19" rx="2"/><path d="M4 7h16M7 4.8h.01M10 4.8h.01M8 11.5v7M12 11.5v7M16 11.5v7"/>'],
+  sechelinge: ['Sèche-linge', '<rect x="4" y="2.5" width="16" height="19" rx="2"/><path d="M4 7h16M7 4.8h.01M10 4.8h.01"/><circle cx="12" cy="14" r="4.5"/><path d="M9.5 12.5c1-1.2 2-1.2 3 0s2 1.2 3 0M9.5 15.5c1-1.2 2-1.2 3 0s2 1.2 3 0"/>'],
+  frigo: ['Réfrigérateur / congélateur', '<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M6 10h12M9 5.5v2M9 12.5v3"/>'],
+  chauffeeau: ['Chauffe-eau', '<rect x="6" y="3" width="12" height="18" rx="5"/><path d="M12 9c-2.2 2.6-2.2 5.2 0 6.2 2.2-1 2.2-3.6 0-6.2z"/>'],
+  radiateur: ['Chauffage', '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 7v10M10.5 7v10M14 7v10M17.5 7v10M6 20v-3M18 20v-3"/>'],
+  clim: ['Climatisation / PAC', '<rect x="3" y="5" width="18" height="7" rx="2"/><path d="M6 15c0 2-1 3-1 5M12 15v5M18 15c0 2 1 3 1 5"/>'],
+  vmc: ['VMC / ventilation', '<circle cx="12" cy="12" r="9"/><path d="M12 12c0-4 1-6 3-6s2 3-3 6zM12 12c4 0 6 1 6 3s-3 2-6-3zM12 12c0 4-1 6-3 6s-2-3 3-6zM12 12c-4 0-6-1-6-3s3-2 6 3z"/>'],
+  volet: ['Volet roulant', '<rect x="4" y="3" width="16" height="3" rx="1"/><path d="M5 8h14M5 11h14M5 14h14M5 17h14M12 18.5v2.5M10 21h4"/>'],
+  portail: ['Portail', '<path d="M3 21V5M21 21V5M3 9h9v9H3M21 9h-9v9h9M3 13.5h9M21 13.5h-9"/>'],
+  sonnette: ['Sonnette', '<path d="M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5zM10 20a2 2 0 0 0 4 0"/>'],
+  alarme: ['Alarme / sécurité', '<path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M9.5 12l2 2 3.5-4"/>'],
+  box: ['Box internet / VDI', '<path d="M4 9a12 12 0 0 1 16 0M7 12.5a7.5 7.5 0 0 1 10 0M10 16a3 3 0 0 1 4 0M12 19.5h.01"/>'],
+  tv: ['Télévision', '<rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M8 21h8M12 17v4"/>'],
+  borne: ['Borne de recharge', '<rect x="6" y="3" width="10" height="15" rx="2"/><path d="M11 6l-2 3h4l-2 3M4 21h14M16 8h2.5v5a2 2 0 0 1-2 2"/>'],
+  parafoudre: ['Parafoudre', '<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>'],
+  disjoncteur: ['Disjoncteur', '<rect x="7" y="2.5" width="10" height="19" rx="1.5"/><rect x="10" y="6" width="4" height="5" rx=".8"/><path d="M12 14v4"/>'],
+  differentiel: ['Interrupteur différentiel', '<rect x="5" y="2.5" width="14" height="19" rx="1.5"/><rect x="8" y="5.5" width="8" height="5" rx=".8"/><circle cx="12" cy="15" r="1.6"/><path d="M8 19h8"/>'],
+  telerupteur: ['Télérupteur', '<rect x="4" y="7" width="16" height="10" rx="1.5"/><path d="M7 12h2l2-3 2 6 2-3h2"/>'],
+  contacteur: ['Contacteur / heures creuses', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+  reserve: ['Réserve / libre', '<rect x="5" y="3" width="14" height="18" rx="2" stroke-dasharray="3 2.5"/>']
+};
+// Appareils courants : désignation, couleur de circuit et image proposées d'un clic.
+const LIBELLES = [['Éclairage', 'jaune', 'lampe'], ['Éclairage extérieur', 'jaune', 'lampeext'], ['Prises 16 A', 'bleu', 'prise'], ['Prises 20 A', 'bleu', 'prise'], ['Prises cuisine', 'bleu', 'prise'],
+  ['Plaque de cuisson 32 A', 'rouge', 'plaque'], ['Four', 'rouge', 'four'], ['Lave-linge', 'rouge', 'lavelinge'], ['Lave-vaisselle', 'rouge', 'lavevaisselle'], ['Sèche-linge', 'rouge', 'sechelinge'],
+  ['Congélateur', 'rouge', 'frigo'], ['Chauffe-eau', 'orange', 'chauffeeau'], ['Convecteurs', 'orange', 'radiateur'], ['Radiateurs', 'orange', 'radiateur'], ['Climatisation', 'orange', 'clim'],
+  ['VMC', 'vert', 'vmc'], ['Volets roulants', 'violet', 'volet'], ['Portail', 'violet', 'portail'], ['Sonnette', 'gris', 'sonnette'], ['Alarme', 'gris', 'alarme'], ['Box / TV', 'gris', 'box'],
+  ['Borne de recharge', 'rouge', 'borne'], ['Parafoudre', 'gris', 'parafoudre'], ['Disjoncteur de branchement', 'gris', 'disjoncteur'], ['Inter diff 40 A 30 mA', 'gris', 'differentiel'],
+  ['Inter diff 63 A 30 mA', 'gris', 'differentiel'], ['Télérupteur', 'violet', 'telerupteur'], ['Contacteur HC / HP', 'orange', 'contacteur'], ['Réserve', '', 'reserve']];
+// Image proposée d'après les mots de la désignation tapée à la main (sans accents, en minuscules).
+const MOTS_ICONES = [['lave.?vaisselle', 'lavevaisselle'], ['lave.?linge|machine a laver', 'lavelinge'], ['seche.?linge', 'sechelinge'], ['plaque|cuisson|induction', 'plaque'], ['four', 'four'],
+  ['congel|frigo|refrig', 'frigo'], ['chauffe.?eau|cumulus|ballon', 'chauffeeau'], ['clim|pompe a chaleur|\\bpac\\b', 'clim'], ['convecteur|radiateur|chauffage|seche.?serviette', 'radiateur'],
+  ['vmc|ventil|hotte', 'vmc'], ['volet|store', 'volet'], ['portail|garage', 'portail'], ['sonnette|carillon', 'sonnette'], ['alarme|securite|detecteur', 'alarme'],
+  ['box|internet|wifi|vdi|rj45|telephone', 'box'], ['\\btv\\b|tele', 'tv'], ['borne|irve|recharge|vehicule', 'borne'], ['parafoudre|foudre', 'parafoudre'],
+  ['differentiel|\\bdiff\\b|30 ?ma', 'differentiel'], ['disjoncteur|branchement', 'disjoncteur'], ['telerupteur', 'telerupteur'], ['contacteur|heures creuses|\\bhc\\b', 'contacteur'],
+  ['reserve|libre', 'reserve'], ['exterieur|jardin|terrasse', 'lampeext'], ['prise', 'prise'], ['eclairage|lumiere|lampe|spot|\\bled\\b|luminaire', 'lampe']];
+function devinerIcone(texte) {
+  const t = String(texte || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const m = MOTS_ICONES.find(([re]) => new RegExp(re).test(t)); return m ? m[1] : '';
+}
+const ATTR_ICONE = 'fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+const iconeSvg = (cle, x, y, s) => `<svg x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 24 24" ${ATTR_ICONE} pointer-events="none">${ICONES[cle][1]}</svg>`;
 const teinte = a => (a && a.couleur && TEINTES[a.couleur]) ? TEINTES[a.couleur][1] : '#fff';
 
 // Gabarits : largeur d'un module, hauteur et retrait de découpe. Les gabarits « maison » sont enregistrés dans ce navigateur.
@@ -260,6 +313,24 @@ function policeMm(texte, largeurMm, hauteurMm) {
   const lignes = String(texte || '').split('\n'), n = Math.max(lignes.length, 1), car = Math.max(...lignes.map(l => l.length), 1);
   const parLargeur = (largeurMm - 1.2) / (car * 0.55), parHauteur = (hauteurMm - 1.2) / (n * 1.18);
   return Math.max(1.6, Math.min(4.4, parLargeur, parHauteur));
+}
+// Disposition d'une étiquette (en mm, depuis son coin haut-gauche) : image à gauche du texte si la largeur le permet, sinon image au-dessus ; image seule centrée.
+function agencement(a) {
+  const W = largeurMm(a), H = doc.hauteur, ic = a.icone && ICONES[a.icone] ? a.icone : null;
+  if (!ic) return { W, H, texte: { x: 0, y: 0, w: W, h: H } };
+  if (!String(a.texte || '').trim()) { const s = Math.max(2, Math.min(H - 2, W - 2, 11)); return { W, H, icone: { x: (W - s) / 2, y: (H - s) / 2, s }, texte: { x: 0, y: 0, w: W, h: H } }; }
+  if (W >= 30) { const s = Math.min(H - 2.4, 9); return { W, H, icone: { x: 1.2, y: (H - s) / 2, s }, texte: { x: s + 2.4, y: 0, w: W - s - 3.6, h: H } }; }
+  const s = Math.max(2, Math.min(W - 2.4, H * 0.5, 7)); return { W, H, icone: { x: (W - s) / 2, y: 0.7, s }, texte: { x: 0, y: s + 1, w: W, h: Math.max(2, H - s - 1.4) } };
+}
+function contenuSvg(a, x, y0, k) {                        // dessin d'une étiquette dans la bande (k = pixels par mm)
+  const L = agencement(a); let s = '';
+  if (L.icone) s += iconeSvg(a.icone, x + L.icone.x * k, y0 + L.icone.y * k, L.icone.s * k);
+  if (String(a.texte || '').trim()) {
+    const lignes = String(a.texte).split('\n'), fs = policeMm(a.texte, L.texte.w, L.texte.h) * k, cx = x + (L.texte.x + L.texte.w / 2) * k, cy = y0 + (L.texte.y + L.texte.h / 2) * k;
+    const y = cy - ((lignes.length - 1) * fs * 1.15) / 2 + fs * 0.35;
+    s += `<text text-anchor="middle" font-family="Arial" font-size="${fs}" fill="#000" pointer-events="none">${lignes.map((l, i) => `<tspan x="${cx}" y="${y + i * fs * 1.15}">${esc(l)}</tspan>`).join('')}</text>`;
+  }
+  return s;
 }
 
 // ---------------------------------------------------------------- enregistrement automatique
@@ -388,12 +459,11 @@ const pxMm = () => PX / doc.pas;
 function bandeSvg(r, glisse) {
   const hMm = doc.hauteur, H = 20 + hMm * pxMm() + 6, W = r.modules * PX, y0 = 18, h = hMm * pxMm();
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" data-r="${r.id}" role="img" aria-label="Rangée de ${r.modules} modules">`;
-  for (let i = 0; i < r.modules; i++) s += `<rect x="${i * PX}" y="${y0}" width="${PX}" height="${h}" fill="none" stroke="#9aa7ad" stroke-dasharray="3 3" stroke-width=".8"/><text x="${i * PX + PX / 2}" y="12" text-anchor="middle" font-size="10" fill="#7b878d" font-family="Arial">${i + 1}</text>`;
+  for (let i = 0; i < r.modules; i++) s += `<rect x="${i * PX}" y="${y0}" width="${PX}" height="${h}" fill="none" stroke="#9aa7ad" stroke-dasharray="3 3" stroke-width=".8"/><line x1="${i * PX + PX / 2}" y1="${y0 + h - 5}" x2="${i * PX + PX / 2}" y2="${y0 + h}" stroke="#b8c2c7" stroke-width=".8"/><text x="${i * PX + PX / 2}" y="12" text-anchor="middle" font-size="10" fill="#7b878d" font-family="Arial">${i + 1}</text>`;
   appareilsDe(r.id).forEach(a => {
-    const x = a.debut * PX, w = a.largeur * PX, on = sel && sel.a === a.id, wMm = largeurMm(a), fs = policeMm(a.texte, wMm, hMm) * pxMm();
-    const lignes = String(a.texte || '').split('\n'), y = y0 + h / 2 - ((lignes.length - 1) * fs * 1.15) / 2 + fs * 0.35;
-    s += `<g data-a="${a.id}" style="cursor:pointer"><rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${doc.couleurs ? teinte(a) : '#fff'}" stroke="${on ? '#2F7DE1' : '#333'}" stroke-width="${on ? 3 : 1.3}"/>
-      <text text-anchor="middle" font-family="Arial" font-size="${fs}" fill="#000" pointer-events="none">${lignes.map((l, k) => `<tspan x="${x + w / 2}" y="${y + k * fs * 1.15}">${esc(l)}</tspan>`).join('')}</text></g>`;
+    const x = a.debut * PX, w = a.largeur * PX, on = sel && sel.a === a.id;
+    s += `<g data-a="${a.id}" style="cursor:pointer"><rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${doc.couleurs ? teinte(a) : '#fff'}" stroke="${on ? '#2F7DE1' : '#333'}" stroke-width="${on ? 3 : 1.3}"/>${contenuSvg(a, x, y0, pxMm())}</g>`;
+    if (on) s += `<rect data-h="${a.id}" x="${x + w - 7}" y="${y0}" width="14" height="${h}" rx="4" fill="#2F7DE1" fill-opacity=".5" style="cursor:ew-resize"><title>Tirer pour agrandir ou réduire (par demi-module)</title></rect>`;
   });
   if (glisse) { const d = Math.min(glisse.from, glisse.to), f = Math.max(glisse.from, glisse.to); s += `<rect x="${d * PX}" y="${y0}" width="${(f - d + 1) * PX}" height="${h}" fill="#2F7DE1" fill-opacity=".25" stroke="#2F7DE1" stroke-width="2"/>`; }
   return s + '</svg>';
@@ -403,12 +473,22 @@ function editeurHtml(r) {
   if (!a) return '<p class="note">Faites glisser la souris (ou le doigt) sur les modules d\'une rangée pour créer une étiquette ; cliquez une étiquette pour la modifier.</p>';
   return `<div class="edit" data-e="${a.id}">
     <label class="champ" style="margin:0">Désignation (Entrée = 2e ligne)<textarea rows="2" data-f="texte" maxlength="80">${esc(a.texte)}</textarea></label>
-    <label class="champ" style="margin:0">Largeur<input type="number" min="1" max="${r.modules}" data-f="largeur" value="${a.largeur}"> <small>modules (${(largeurMm(a)).toLocaleString('fr-FR')} mm)</small></label>
-    <label class="champ" style="margin:0">Position<input type="number" min="1" max="${r.modules}" data-f="debut" value="${a.debut + 1}"> <small>1er module</small></label>
-    <div class="large"><select data-f="modele"><option value="">Libellés courants…</option>${LIBELLES.map(l => `<option>${esc(l[0])}</option>`).join('')}</select>
+    <label class="champ" style="margin:0">Largeur<input type="number" min="0.5" max="${r.modules}" step="0.5" data-f="largeur" value="${a.largeur}"> <small>modules (${(largeurMm(a)).toLocaleString('fr-FR')} mm)</small></label>
+    <label class="champ" style="margin:0">Position<input type="number" min="1" max="${r.modules}" step="0.5" data-f="debut" value="${a.debut + 1}"> <small>1er module</small></label>
+    <div class="large">
+      <button class="btn petit" data-act="moins" title="Réduire d'un demi-module">− ½ module</button><button class="btn petit" data-act="plus" title="Agrandir d'un demi-module (absorbe l'étiquette voisine si besoin)">+ ½ module</button>
+      <button class="btn petit" data-act="fusionner" title="Fusionner avec l'étiquette de droite : une seule cellule plus large">⇔ Fusionner avec la suivante</button>
       <select data-f="couleur" title="Couleur de circuit"><option value="">Couleur : aucune</option>${Object.keys(TEINTES).map(k => `<option value="${k}"${a.couleur === k ? ' selected' : ''}>${esc(k)} — ${esc(TEINTES[k][0])}</option>`).join('')}</select>
-      <button class="btn petit" data-act="dupliquer">⧉ Dupliquer à droite</button><button class="btn petit danger" data-act="supprimer">Supprimer l'étiquette</button></div></div>`;
+      <button class="btn petit" data-act="dupliquer">⧉ Dupliquer à droite</button><button class="btn petit danger" data-act="supprimer">Supprimer l'étiquette</button></div>
+    <details class="large biblio"${biblioOuverte ? ' open' : ''}><summary>Images et appareils courants</summary>
+      <p class="note" style="margin:6px 0">Cliquez un <b>appareil</b> : désignation, couleur et image se remplissent. Ou gardez votre texte et choisissez seulement une <b>image</b>.</p>
+      <input type="search" data-f="filtre" placeholder="Rechercher un appareil…" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:6px 9px;margin-bottom:6px">
+      <div class="bib-grille">${LIBELLES.map((l, i) => `<button type="button" class="bib" data-bib="${i}" title="${esc(l[0])}"><svg viewBox="0 0 24 24" ${ATTR_ICONE.replace('#000', 'currentColor')}>${ICONES[l[2]][1]}</svg><span>${esc(l[0])}</span></button>`).join('')}</div>
+      <p class="note" style="margin:10px 0 4px">Image seule (pour une désignation tapée à la main) :</p>
+      <div class="bib-grille ico">${Object.keys(ICONES).map(k => `<button type="button" class="bib${a.icone === k ? ' on' : ''}" data-ico="${k}" title="${esc(ICONES[k][0])}"><svg viewBox="0 0 24 24" ${ATTR_ICONE.replace('#000', 'currentColor')}>${ICONES[k][1]}</svg></button>`).join('')}
+        <button type="button" class="bib${a.icone === '' ? ' on' : ''}" data-ico="" title="Aucune image"><span>Aucune</span></button></div></details></div>`;
 }
+let biblioOuverte = true;
 function dessinerRangees() {
   $('#rangees').innerHTML = doc.rangees.map((r, i) => `<section class="carte" data-carte="${r.id}">
     <div class="rang-titre"><h2>Rangée ${i + 1} <small style="font-weight:400;color:var(--text-2)">· ${r.modules} modules · ${(r.modules * doc.pas).toLocaleString('fr-FR')} mm</small></h2></div>
@@ -423,7 +503,33 @@ function majGlisse(g) {
   t.setAttribute('x', d * PX); t.setAttribute('y', 18); t.setAttribute('width', n * PX); t.setAttribute('height', hMm * pxMm());
 }
 
-const centre = $('#rangees'); let glisse = null;
+// Aperçu de l'agrandissement par la poignée (même principe : un rectangle ajouté, la bande n'est pas redessinée)
+function majPrevis(rid, debut, largeur) {
+  const svg = document.querySelector('svg[data-r="' + rid + '"]'); if (!svg) return;
+  let t = svg.querySelector('.gl'); if (!t) { t = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); t.setAttribute('class', 'gl'); t.setAttribute('fill', '#2F7DE1'); t.setAttribute('fill-opacity', '.25'); t.setAttribute('stroke', '#2F7DE1'); t.setAttribute('stroke-width', '2'); t.setAttribute('pointer-events', 'none'); svg.appendChild(t); }
+  t.setAttribute('x', debut * PX); t.setAttribute('y', 18); t.setAttribute('width', largeur * PX); t.setAttribute('height', doc.hauteur * pxMm());
+}
+// Agrandir une étiquette absorbe les étiquettes voisines de droite qu'elle recouvre (on ne peut pas recouvrir celles de gauche).
+function absorbees(a, nl) { return doc.appareils.filter(x => x.rangee === a.rangee && x.id !== a.id && x.debut < a.debut + nl && a.debut < x.debut + x.largeur); }
+function appliquerLargeur(a, nl, confirmer) {
+  const r = rangee(a.rangee); nl = Math.max(0.5, Math.min(nl, r.modules - a.debut));
+  const g = absorbees(a, nl);
+  if (g.length) {
+    if (g.some(x => x.debut < a.debut)) return false;
+    const noms = g.map(x => '« ' + (String(x.texte || '').split('\n')[0] || 'vide') + ' »').join(', ');
+    if (confirmer && !confirm('Agrandir cette étiquette supprime ' + (g.length > 1 ? 'les étiquettes voisines' : 'l\'étiquette voisine') + ' : ' + noms + '. Continuer ?')) return false;
+    doc.appareils = doc.appareils.filter(x => !g.includes(x));
+  }
+  a.largeur = nl; return true;
+}
+function fusionner(a) {                                   // une seule cellule du début de « a » jusqu'à la fin de l'étiquette suivante
+  const suivante = appareilsDe(a.rangee).find(x => x.debut >= a.debut + a.largeur - 1e-9);
+  if (!suivante) { alert('Il n\'y a pas d\'étiquette à droite à fusionner.'); return; }
+  if (!String(a.texte || '').trim()) { a.texte = suivante.texte; if (a.icone === undefined) a.icone = suivante.icone; if (!a.couleur) a.couleur = suivante.couleur; }
+  a.largeur = suivante.debut + suivante.largeur - a.debut; doc.appareils = doc.appareils.filter(x => x !== suivante);
+}
+
+const centre = $('#rangees'); let glisse = null, redim = null;
 const cellule = (e, r) => { const b = e.target.closest('svg').getBoundingClientRect(); return Math.max(0, Math.min(r.modules - 1, Math.floor((e.clientX - b.left) / (b.width / r.modules)))); };
 function etendre(rid, from, to) {                         // tronque la sélection aux modules libres, à partir de « from »
   const pas = to >= from ? 1 : -1; let fin = from;
@@ -432,16 +538,24 @@ function etendre(rid, from, to) {                         // tronque la sélecti
 }
 centre.addEventListener('pointerdown', e => {
   const svg = e.target.closest('svg[data-r]'); if (!svg) return;
-  const r = rangee(+svg.dataset.r), a = e.target.closest('[data-a]');
+  const r = rangee(+svg.dataset.r), a = e.target.closest('[data-a]'), poignee = e.target.closest('[data-h]');
+  if (poignee) { const ap = doc.appareils.find(x => x.id === +poignee.dataset.h); redim = { a: ap, r, nl: ap.largeur }; try { svg.setPointerCapture(e.pointerId); } catch (x) { /* pointeur non capturable */ } return; }
   if (a) { sel = { r: r.id, a: +a.dataset.a }; rafraichir(); return; }
   const i = cellule(e, r); if (!libre(r.id, i, 1)) return;
   glisse = { r: r.id, from: i, to: i }; try { svg.setPointerCapture(e.pointerId); } catch (x) { /* pointeur non capturable */ } majGlisse(glisse);
 });
 centre.addEventListener('pointermove', e => {
+  if (redim) {                                            // agrandissement à la poignée, par demi-module
+    const b = e.target.closest('svg').getBoundingClientRect(), mod = (e.clientX - b.left) / (b.width / redim.r.modules);
+    const nl = Math.max(0.5, Math.min(redim.r.modules - redim.a.debut, Math.round((mod - redim.a.debut) * 2) / 2));
+    if (nl !== redim.nl) { redim.nl = nl; majPrevis(redim.r.id, redim.a.debut, nl); }
+    return;
+  }
   if (!glisse) return; const r = rangee(glisse.r), to = etendre(r.id, glisse.from, cellule(e, r));
   if (to !== glisse.to) { glisse.to = to; majGlisse(glisse); }
 });
 centre.addEventListener('pointerup', () => {
+  if (redim) { const d = redim; redim = null; if (d.nl !== d.a.largeur) appliquerLargeur(d.a, d.nl, true); rafraichir(); return; }
   if (!glisse) return; const g = glisse; glisse = null;
   const debut = Math.min(g.from, g.to), largeur = Math.abs(g.to - g.from) + 1;
   const a = { id: doc.suivant++, rangee: g.r, debut, largeur, texte: '' };
@@ -449,27 +563,49 @@ centre.addEventListener('pointerup', () => {
   const t = document.querySelector('[data-e="' + a.id + '"] textarea'); if (t) t.focus();
 });
 centre.addEventListener('input', e => {                   // saisie dans le panneau d'édition (sans le redessiner : le focus reste)
-  const f = e.target.dataset.f, bloc = e.target.closest('[data-e]'); if (!f || !bloc || f === 'modele') return;
+  const f = e.target.dataset.f, bloc = e.target.closest('[data-e]'); if (!f || !bloc) return;
+  if (f === 'filtre') {                                   // recherche dans la bibliothèque d'appareils
+    const norm = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(), q = norm(e.target.value);
+    bloc.querySelectorAll('.bib-grille:not(.ico) .bib').forEach(b => { b.style.display = norm(b.title).includes(q) ? '' : 'none'; }); return;
+  }
   const a = doc.appareils.find(x => x.id === +bloc.dataset.e); if (!a) return; const r = rangee(a.rangee);
-  if (f === 'texte') a.texte = e.target.value;
-  else { const v = Math.round(+e.target.value); if (!(v >= 1)) return; const d = f === 'debut' ? v - 1 : a.debut, l = f === 'largeur' ? v : a.largeur; if (!libre(r.id, d, l, a.id)) { e.target.style.outline = '2px solid var(--err)'; return; } e.target.style.outline = ''; a.debut = d; a.largeur = l; }
+  if (f === 'texte') {
+    a.texte = e.target.value;
+    if (a.icone === undefined || a.iconeAuto) {            // image proposée d'après les mots tapés, tant qu'on n'en a pas choisi une soi-même
+      const g = devinerIcone(a.texte); if (g) { a.icone = g; a.iconeAuto = true; } else if (a.iconeAuto) { delete a.icone; delete a.iconeAuto; }
+    }
+  } else {
+    const v = Math.round(+e.target.value * 2) / 2; if (!(v >= 0.5)) return;                  // demi-modules : certains appareils occupent 2,5 places
+    const d = f === 'debut' ? v - 1 : a.debut, l = f === 'largeur' ? v : a.largeur;
+    if (!libre(r.id, d, l, a.id)) { e.target.style.outline = '2px solid var(--err)'; return; } e.target.style.outline = ''; a.debut = d; a.largeur = l;
+  }
   majBande(r.id); dessinerPhoto(); resume(); sauver();
 });
 centre.addEventListener('change', e => {
   const f = e.target.dataset.f, bloc = e.target.closest('[data-e]'); if (!f || !bloc) return;
   const a = doc.appareils.find(x => x.id === +bloc.dataset.e); if (!a) return;
-  if (f === 'modele' && e.target.value) {
-    const l = LIBELLES.find(x => x[0] === e.target.value); a.texte = e.target.value; if (l && l[1] && !a.couleur) a.couleur = l[1]; rafraichir();
-  } else if (f === 'couleur') { a.couleur = e.target.value; majBande(a.rangee); dessinerPhoto(); sauver(); }
-  else if (f === 'largeur' || f === 'debut') rafraichir();
+  if (f === 'couleur') { a.couleur = e.target.value; majBande(a.rangee); dessinerPhoto(); sauver(); }
+  else if (f === 'largeur') {                             // trop large : la valeur absorbe les voisines de droite (avec confirmation)
+    const v = Math.round(+e.target.value * 2) / 2; if (v >= 0.5) appliquerLargeur(a, v, true); rafraichir();
+  } else if (f === 'debut') rafraichir();
 });
+centre.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.biblio')) biblioOuverte = e.target.open; }, true);
 centre.addEventListener('click', e => {
+  const bib = e.target.closest('[data-bib]'), ico = e.target.closest('[data-ico]');
+  if ((bib || ico) && sel) {                              // bibliothèque : appareil complet, ou image seule
+    const c = doc.appareils.find(x => x.id === sel.a); if (!c) return;
+    if (bib) { const l = LIBELLES[+bib.dataset.bib]; c.texte = l[0]; if (l[1]) c.couleur = l[1]; c.icone = l[2]; } else c.icone = ico.dataset.ico;
+    delete c.iconeAuto; rafraichir(); return;
+  }
   const b = e.target.closest('[data-act]'); if (!b || !sel) return;
   const a = doc.appareils.find(x => x.id === sel.a); if (!a) return;
+  if (b.dataset.act === 'plus') { appliquerLargeur(a, a.largeur + 0.5, true); rafraichir(); return; }
+  if (b.dataset.act === 'moins') { if (a.largeur > 0.5) a.largeur -= 0.5; rafraichir(); return; }
+  if (b.dataset.act === 'fusionner') { fusionner(a); rafraichir(); return; }
   if (b.dataset.act === 'supprimer') { doc.appareils = doc.appareils.filter(x => x !== a); sel = null; rafraichir(); }
   if (b.dataset.act === 'dupliquer') {
     if (!libre(a.rangee, a.debut + a.largeur, a.largeur)) { alert('Pas assez de place à droite pour dupliquer cette étiquette.'); return; }
-    const c = { id: doc.suivant++, rangee: a.rangee, debut: a.debut + a.largeur, largeur: a.largeur, texte: a.texte, couleur: a.couleur }; doc.appareils.push(c); sel = { r: c.rangee, a: c.id }; rafraichir();
+    const c = { id: doc.suivant++, rangee: a.rangee, debut: a.debut + a.largeur, largeur: a.largeur, texte: a.texte, couleur: a.couleur, icone: a.icone }; doc.appareils.push(c); sel = { r: c.rangee, a: c.id }; rafraichir();
   }
 });
 document.addEventListener('keydown', e => {
@@ -488,7 +624,7 @@ function imprimer(testSeulement) {
   const utile = doc.orientation === 'paysage' ? 277 : 190;
   let h = `<div class="p-regle">${esc(doc.nom)} — contrôle : cette barre doit mesurer exactement <b>100 mm</b> (sinon, imprimez en « Taille réelle / 100 % », pas « Ajuster »).<div class="barre-100"></div></div>`;
   if (!testSeulement) doc.rangees.forEach((r, i) => {
-    const liste = appareilsDe(r.id).map(a => ({ debut: a.debut, largeur: a.largeur, texte: a.texte, fond: doc.couleurs ? teinte(a) : '#fff' }));
+    const liste = appareilsDe(r.id).map(a => ({ debut: a.debut, largeur: a.largeur, texte: a.texte, icone: a.icone, fond: doc.couleurs ? teinte(a) : '#fff' }));
     if (doc.vides) {                                        // un emplacement libre = une étiquette vide, de la largeur du trou
       let k = 0; while (k < r.modules) {
         if (liste.some(x => x.debut <= k && k < x.debut + x.largeur)) { k++; continue; }
@@ -498,8 +634,10 @@ function imprimer(testSeulement) {
     }
     liste.sort((x, y) => x.debut - y.debut); if (!liste.length) return;
     h += `<div class="p-rangee"><div class="p-titre">Rangée ${i + 1} — ${r.modules} modules</div><div class="p-ligne">` + liste.map(a => {
-      const w = largeurMm(a), fs = policeMm(a.texte, w, doc.hauteur);
-      return `<div class="p-eti" style="width:${w}mm;height:${doc.hauteur}mm;font-size:${fs.toFixed(2)}mm;background:${a.fond}">${esc(a.texte).split('\n').join('<br>')}</div>`;
+      const L = agencement(a), fs = policeMm(a.texte, L.texte.w, L.texte.h);
+      const ico = L.icone ? `<svg class="p-ico" style="left:${L.icone.x}mm;top:${L.icone.y}mm;width:${L.icone.s}mm;height:${L.icone.s}mm" viewBox="0 0 24 24" ${ATTR_ICONE}>${ICONES[a.icone][1]}</svg>` : '';
+      const txt = String(a.texte || '').trim() ? `<div class="p-txt" style="left:${L.texte.x}mm;top:${L.texte.y}mm;width:${L.texte.w}mm;height:${L.texte.h}mm;font-size:${fs.toFixed(2)}mm">${esc(a.texte).split('\n').join('<br>')}</div>` : '';
+      return `<div class="p-eti" style="width:${L.W}mm;height:${L.H}mm;background:${a.fond}">${ico}${txt}</div>`;
     }).join('') + '</div></div>';
   });
   const larges = doc.appareils.filter(a => largeurMm(a) > utile).length;
