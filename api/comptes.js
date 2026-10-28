@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const SB = process.env.SUPABASE_URL || 'https://rbawulhabkujhwqysfwl.supabase.co';
 const CLE = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const DOMAINE = '@apprenants.example.com';           // même valeur dans sources/accueil/espace.js (identifiant -> adresse interne)
-const DOSSIERS = ['divers', 'logo', 'zelio', 'automatisme', 'electriques', 'maquettes', 'knx'];
+const DOSSIERS = ['divers', 'logo', 'zelio', 'automatisme', 'electriques', 'maquettes', 'knx', 'etiquettes'];
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sans 0/O, 1/l/I
 
 class Refus extends Error { constructor(msg, code) { super(msg); this.code = code || 400; } }

@@ -259,7 +259,7 @@
   const CLEF = 'mev:session';
   const TAILLE_MAX = 10 * 1024 * 1024;
   const DOSSIERS = [['divers', 'Divers'], ['logo', 'LOGO!'], ['zelio', 'Zelio'], ['automatisme', 'Schémas d\'automatisme'],
-    ['electriques', 'Schémas électriques'], ['maquettes', 'Schémas de maquettes'], ['knx', 'KNX']];
+    ['electriques', 'Schémas électriques'], ['maquettes', 'Schémas de maquettes'], ['knx', 'KNX'], ['etiquettes', 'Étiquettes de tableau']];
 
   const racine = document.getElementById('espace-page');
   const etiquette = document.getElementById('espace-nom');
@@ -278,6 +278,7 @@
     try { if (s) localStorage.setItem(CLEF, JSON.stringify(s)); else localStorage.removeItem(CLEF); } catch (e) { /* stockage bloqué */ }
   }
   async function jeton() {
+    try { const s = JSON.parse(localStorage.getItem(CLEF)); if (s) session = s; } catch (e) { /* garde la session en mémoire */ }   // une application a pu renouveler le jeton
     if (!session) return null;
     if (session.expires_at * 1000 - Date.now() < 60000) {
       try {

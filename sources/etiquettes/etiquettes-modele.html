@@ -98,6 +98,8 @@
   <button class="btn" id="ouvrir" title="Ouvrir un tableau enregistré (.etiquettes.json)">📂 Ouvrir</button>
   <input type="file" id="choix" accept=".json" hidden>
   <button class="btn" id="enregistrer" title="Enregistrer le tableau dans un fichier">💾 Enregistrer</button>
+  <button class="btn" id="ligne-enreg" title="Enregistrer le tableau dans Mon espace (en ligne)" hidden>☁ Enregistrer en ligne</button>
+  <button class="btn" id="ligne-ouvrir" title="Ouvrir un tableau enregistré dans Mon espace" hidden>☁ Ouvrir en ligne</button>
   <button class="btn principal" id="imprimer" title="Imprimer les étiquettes à leur taille réelle">🖨 Imprimer les étiquettes</button>
   <span class="info" id="info">Brouillon enregistré automatiquement dans ce navigateur</span>
 </div>
@@ -107,11 +109,23 @@
     <section>
       <h3>Tableau</h3>
       <label class="champ">Nom du tableau<input id="nom" maxlength="60"></label>
-      <label class="champ">Hauteur des étiquettes
-        <select id="hauteur"><option value="9">9 mm</option><option value="12">12 mm</option><option value="15">15 mm</option><option value="18">18 mm</option></select></label>
       <label class="champ">Feuille A4
         <select id="orientation"><option value="paysage">Paysage (277 mm utiles)</option><option value="portrait">Portrait (190 mm utiles)</option></select></label>
-      <div class="fixe">Un module = <b>17,5 mm</b> de large. Chaque étiquette fait « modules × 17,5 mm » : taille fixe, non modifiable.</div>
+    </section>
+    <section>
+      <h3>Gabarit des étiquettes</h3>
+      <label class="champ">Gabarit<select id="gabarit"></select></label>
+      <label class="champ">Largeur d'un module (mm)<input id="pas" type="number" min="10" max="30" step="0.1"></label>
+      <label class="champ">Hauteur des étiquettes (mm)<input id="hauteur" type="number" min="5" max="60" step="0.5"></label>
+      <label class="champ">Retrait de découpe (mm)<input id="retrait" type="number" min="0" max="3" step="0.1"></label>
+      <div class="fixe">Largeur d'une étiquette = <b>modules × largeur du module − retrait</b>. Ces valeurs sont <b>imprimées telles quelles, en millimètres</b> : l'application ne réduit jamais les étiquettes. Mesurez votre coffret ou votre porte-étiquette et enregistrez le gabarit.</div>
+      <button class="btn petit" id="gab-enreg" style="margin-top:8px">Enregistrer ce gabarit…</button>
+      <button class="btn petit danger" id="gab-suppr" style="margin-top:8px" hidden>Supprimer ce gabarit</button>
+    </section>
+    <section>
+      <h3>Impression</h3>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:6px"><input type="checkbox" id="couleurs"> <span>Imprimer les couleurs de circuit (fond coloré léger)</span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="vides"> <span>Étiquettes vides pour les modules libres</span></label>
     </section>
     <section>
       <h3>Rangées</h3>
@@ -143,14 +157,32 @@
   </main>
 </div>
 <div id="planche" aria-hidden="true"></div>
+<dialog id="fen-ligne" style="border:1px solid var(--line);border-radius:14px;padding:18px;max-width:520px;width:92%;background:var(--surface);color:var(--text)">
+  <h2 style="margin:0 0 8px">Mes tableaux en ligne</h2>
+  <div id="ligne-liste"></div>
+  <div style="text-align:right;margin-top:12px"><button class="btn" id="ligne-fermer">Fermer</button></div>
+</dialog>
 
 <script>
+/*ESPACEFICHIERS*/
+</script>
+<script>
 'use strict';
-const MODULE_MM = 17.5;                                  // largeur normalisée d'un module DIN
+const PAS_DEFAUT = 17.5;                                // largeur normalisée d'un module DIN (réglable : gabarit)
 const COULEURS = ['#2F7DE1', '#D0573A', '#1FA35B', '#8E5BD0', '#E8A317', '#0E9AA7', '#C2410C', '#6B7280'];
-const LIBELLES = ['Éclairage', 'Éclairage extérieur', 'Prises 16 A', 'Prises 20 A', 'Prises cuisine', 'Plaque de cuisson 32 A', 'Four', 'Lave-linge', 'Lave-vaisselle', 'Sèche-linge',
-  'Congélateur', 'Chauffe-eau', 'Convecteurs', 'Radiateurs', 'VMC', 'Volets roulants', 'Portail', 'Sonnette', 'Alarme', 'Box / TV', 'Borne de recharge', 'Parafoudre',
-  'Disjoncteur de branchement', 'Inter diff 40 A 30 mA', 'Inter diff 63 A 30 mA', 'Télérupteur', 'Contacteur HC / HP', 'Réserve'];
+// Couleurs de circuit : fond léger (économise l'encre) ; chaque teinte désigne une famille de circuits.
+const TEINTES = { jaune: ['Éclairage', '#FFF3A8'], bleu: ['Prises', '#BBD9FF'], rouge: ['Cuisson, gros appareils', '#FFC4BE'], orange: ['Chauffage, eau chaude', '#FFD9A8'],
+  vert: ['Ventilation, extérieur', '#BFE8C9'], violet: ['Volets, portail, commandes', '#DCCBF5'], gris: ['Protection, communication', '#D9DEE1'] };
+const LIBELLES = [['Éclairage', 'jaune'], ['Éclairage extérieur', 'jaune'], ['Prises 16 A', 'bleu'], ['Prises 20 A', 'bleu'], ['Prises cuisine', 'bleu'], ['Plaque de cuisson 32 A', 'rouge'],
+  ['Four', 'rouge'], ['Lave-linge', 'rouge'], ['Lave-vaisselle', 'rouge'], ['Sèche-linge', 'rouge'], ['Congélateur', 'rouge'], ['Chauffe-eau', 'orange'], ['Convecteurs', 'orange'],
+  ['Radiateurs', 'orange'], ['VMC', 'vert'], ['Volets roulants', 'violet'], ['Portail', 'violet'], ['Sonnette', 'gris'], ['Alarme', 'gris'], ['Box / TV', 'gris'], ['Borne de recharge', 'rouge'],
+  ['Parafoudre', 'gris'], ['Disjoncteur de branchement', 'gris'], ['Inter diff 40 A 30 mA', 'gris'], ['Inter diff 63 A 30 mA', 'gris'], ['Télérupteur', 'violet'], ['Contacteur HC / HP', 'orange'], ['Réserve', '']];
+const teinte = a => (a && a.couleur && TEINTES[a.couleur]) ? TEINTES[a.couleur][1] : '#fff';
+
+// Gabarits : largeur d'un module, hauteur et retrait de découpe. Les gabarits « maison » sont enregistrés dans ce navigateur.
+const GABARITS_BASE = [{ nom: 'Standard — module DIN de 17,5 mm', pas: 17.5, hauteur: 12, retrait: 0 }, { nom: 'Pas de 18 mm (certains coffrets)', pas: 18, hauteur: 12, retrait: 0 }];
+const gabaritsPerso = () => mem.lire('gabarits', []);
+const tousGabarits = () => GABARITS_BASE.concat(gabaritsPerso());
 const $ = s => document.querySelector(s);
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c]));
 const mem = { lire(c, d) { try { const v = localStorage.getItem('mev:etiquettes:' + c); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -159,7 +191,7 @@ const mem = { lire(c, d) { try { const v = localStorage.getItem('mev:etiquettes:
 let doc, sel = null;                                      // sel = { r: id rangée, a: id appareil }
 
 function nouveauDoc() {
-  const d = { format: 'etiquettes-tableau', version: 1, nom: 'Tableau', hauteur: 12, orientation: 'paysage', rangees: [], appareils: [], photo: null, photoRatio: 0.75, suivant: 1 };
+  const d = { format: 'etiquettes-tableau', version: 2, nom: 'Tableau', pas: PAS_DEFAUT, hauteur: 12, retrait: 0, couleurs: true, vides: false, orientation: 'paysage', rangees: [], appareils: [], photo: null, photoRatio: 0.75, suivant: 1 };
   d.rangees.push(rangeeNeuve(d, 13, 0));
   return d;
 }
@@ -167,6 +199,7 @@ function rangeeNeuve(d, modules, i) {
   return { id: d.suivant++, modules, calage: { x: 0.08, y: Math.min(0.1 + 0.16 * i, 0.8), w: 0.84, h: 0.12 } };
 }
 const rangee = id => doc.rangees.find(r => r.id === id);
+const largeurMm = a => a.largeur * doc.pas - doc.retrait;      // largeur réelle imprimée d'une étiquette
 const appareilsDe = id => doc.appareils.filter(a => a.rangee === id).sort((x, y) => x.debut - y.debut);
 function libre(rid, debut, largeur, sauf) {
   const r = rangee(rid); if (!r || debut < 0 || largeur < 1 || debut + largeur > r.modules) return false;
@@ -192,14 +225,41 @@ function sauver() {
 
 // ---------------------------------------------------------------- panneau de gauche
 function dessinerGauche() {
-  $('#nom').value = doc.nom; $('#hauteur').value = String(doc.hauteur); $('#orientation').value = doc.orientation;
+  $('#nom').value = doc.nom; $('#orientation').value = doc.orientation;
+  $('#pas').value = doc.pas; $('#hauteur').value = doc.hauteur; $('#retrait').value = doc.retrait;
+  $('#couleurs').checked = !!doc.couleurs; $('#vides').checked = !!doc.vides;
+  const g = tousGabarits(), cur = g.findIndex(x => x.pas === doc.pas && x.hauteur === doc.hauteur && x.retrait === doc.retrait);
+  $('#gabarit').innerHTML = g.map((x, i) => `<option value="${i}">${esc(x.nom)}</option>`).join('') + '<option value="-1">Personnalisé</option>';
+  $('#gabarit').value = String(cur); $('#gab-suppr').hidden = cur < GABARITS_BASE.length;
   $('#rangees-liste').innerHTML = doc.rangees.map((r, i) => `<div class="rang-ligne"><b>Rangée ${i + 1}</b><input type="number" min="1" max="60" value="${r.modules}" data-mod="${r.id}" aria-label="Modules de la rangée ${i + 1}"> modules
     ${doc.rangees.length > 1 ? `<button class="btn petit danger" data-sup="${r.id}" title="Supprimer cette rangée">✕</button>` : ''}</div>`).join('');
   $('#photo-retire').hidden = !doc.photo;
   $('#photo-ajout').textContent = doc.photo ? '📷 Changer la photo' : '📷 Choisir une photo';
 }
 $('#nom').addEventListener('input', e => { doc.nom = e.target.value; sauver(); });
-$('#hauteur').addEventListener('change', e => { doc.hauteur = +e.target.value; dessinerRangees(); resume(); sauver(); });
+function reglage(champ, min, max) {                       // largeur de module, hauteur, retrait : bornés pour rester réalistes
+  $('#' + champ).addEventListener('change', e => {
+    const v = Math.round(+e.target.value * 10) / 10; if (!(v >= min && v <= max)) { e.target.value = doc[champ]; return; }
+    doc[champ] = v; tout();
+  });
+}
+reglage('pas', 10, 30); reglage('hauteur', 5, 60); reglage('retrait', 0, 3);
+$('#gabarit').addEventListener('change', e => {
+  const g = tousGabarits()[+e.target.value]; if (!g) return;
+  if (doc.appareils.length && (g.pas !== doc.pas) && !confirm('Changer la largeur du module modifie la largeur de toutes les étiquettes. Continuer ?')) { dessinerGauche(); return; }
+  doc.pas = g.pas; doc.hauteur = g.hauteur; doc.retrait = g.retrait; tout();
+});
+$('#gab-enreg').addEventListener('click', () => {
+  const nom = (prompt('Nom du gabarit (ex. « Hager 13 modules — porte-étiquette »)') || '').trim(); if (!nom) return;
+  const liste = gabaritsPerso().filter(x => x.nom !== nom); liste.push({ nom, pas: doc.pas, hauteur: doc.hauteur, retrait: doc.retrait });
+  mem.ecrire('gabarits', liste); dessinerGauche();
+});
+$('#gab-suppr').addEventListener('click', () => {
+  const g = tousGabarits()[+$('#gabarit').value]; if (!g || !confirm('Supprimer le gabarit « ' + g.nom + ' » ?')) return;
+  mem.ecrire('gabarits', gabaritsPerso().filter(x => x.nom !== g.nom)); dessinerGauche();
+});
+$('#couleurs').addEventListener('change', e => { doc.couleurs = e.target.checked; sauver(); });
+$('#vides').addEventListener('change', e => { doc.vides = e.target.checked; sauver(); });
 $('#orientation').addEventListener('change', e => { doc.orientation = e.target.value; resume(); sauver(); });
 $('#ajout-rangee').addEventListener('click', () => { doc.rangees.push(rangeeNeuve(doc, doc.rangees[doc.rangees.length - 1].modules, doc.rangees.length)); tout(); });
 $('#rangees-liste').addEventListener('change', e => {
@@ -274,15 +334,16 @@ function dessinerPhoto() {
 })();
 
 // ---------------------------------------------------------------- rangées et appareils
-const PX = 54, PX_MM = PX / MODULE_MM;                    // échelle d'affichage : un module = 54 px
+const PX = 54;                                            // affichage : un module = 54 px
+const pxMm = () => PX / doc.pas;
 function bandeSvg(r, glisse) {
-  const hMm = doc.hauteur, H = 20 + hMm * PX_MM + 6, W = r.modules * PX, y0 = 18, h = hMm * PX_MM;
+  const hMm = doc.hauteur, H = 20 + hMm * pxMm() + 6, W = r.modules * PX, y0 = 18, h = hMm * pxMm();
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" data-r="${r.id}" role="img" aria-label="Rangée de ${r.modules} modules">`;
   for (let i = 0; i < r.modules; i++) s += `<rect x="${i * PX}" y="${y0}" width="${PX}" height="${h}" fill="none" stroke="#9aa7ad" stroke-dasharray="3 3" stroke-width=".8"/><text x="${i * PX + PX / 2}" y="12" text-anchor="middle" font-size="10" fill="#7b878d" font-family="Arial">${i + 1}</text>`;
   appareilsDe(r.id).forEach(a => {
-    const x = a.debut * PX, w = a.largeur * PX, on = sel && sel.a === a.id, wMm = a.largeur * MODULE_MM, fs = policeMm(a.texte, wMm, hMm) * PX_MM;
+    const x = a.debut * PX, w = a.largeur * PX, on = sel && sel.a === a.id, wMm = largeurMm(a), fs = policeMm(a.texte, wMm, hMm) * pxMm();
     const lignes = String(a.texte || '').split('\n'), y = y0 + h / 2 - ((lignes.length - 1) * fs * 1.15) / 2 + fs * 0.35;
-    s += `<g data-a="${a.id}" style="cursor:pointer"><rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="#fff" stroke="${on ? '#2F7DE1' : '#333'}" stroke-width="${on ? 3 : 1.3}"/>
+    s += `<g data-a="${a.id}" style="cursor:pointer"><rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${doc.couleurs ? teinte(a) : '#fff'}" stroke="${on ? '#2F7DE1' : '#333'}" stroke-width="${on ? 3 : 1.3}"/>
       <text text-anchor="middle" font-family="Arial" font-size="${fs}" fill="#000" pointer-events="none">${lignes.map((l, k) => `<tspan x="${x + w / 2}" y="${y + k * fs * 1.15}">${esc(l)}</tspan>`).join('')}</text></g>`;
   });
   if (glisse) { const d = Math.min(glisse.from, glisse.to), f = Math.max(glisse.from, glisse.to); s += `<rect x="${d * PX}" y="${y0}" width="${(f - d + 1) * PX}" height="${h}" fill="#2F7DE1" fill-opacity=".25" stroke="#2F7DE1" stroke-width="2"/>`; }
@@ -293,14 +354,15 @@ function editeurHtml(r) {
   if (!a) return '<p class="note">Faites glisser la souris (ou le doigt) sur les modules d\'une rangée pour créer une étiquette ; cliquez une étiquette pour la modifier.</p>';
   return `<div class="edit" data-e="${a.id}">
     <label class="champ" style="margin:0">Désignation (Entrée = 2e ligne)<textarea rows="2" data-f="texte" maxlength="80">${esc(a.texte)}</textarea></label>
-    <label class="champ" style="margin:0">Largeur<input type="number" min="1" max="${r.modules}" data-f="largeur" value="${a.largeur}"> <small>modules (${(a.largeur * MODULE_MM).toLocaleString('fr-FR')} mm)</small></label>
+    <label class="champ" style="margin:0">Largeur<input type="number" min="1" max="${r.modules}" data-f="largeur" value="${a.largeur}"> <small>modules (${(largeurMm(a)).toLocaleString('fr-FR')} mm)</small></label>
     <label class="champ" style="margin:0">Position<input type="number" min="1" max="${r.modules}" data-f="debut" value="${a.debut + 1}"> <small>1er module</small></label>
-    <div class="large"><select data-f="modele"><option value="">Libellés courants…</option>${LIBELLES.map(l => `<option>${esc(l)}</option>`).join('')}</select>
+    <div class="large"><select data-f="modele"><option value="">Libellés courants…</option>${LIBELLES.map(l => `<option>${esc(l[0])}</option>`).join('')}</select>
+      <select data-f="couleur" title="Couleur de circuit"><option value="">Couleur : aucune</option>${Object.keys(TEINTES).map(k => `<option value="${k}"${a.couleur === k ? ' selected' : ''}>${esc(k)} — ${esc(TEINTES[k][0])}</option>`).join('')}</select>
       <button class="btn petit" data-act="dupliquer">⧉ Dupliquer à droite</button><button class="btn petit danger" data-act="supprimer">Supprimer l'étiquette</button></div></div>`;
 }
 function dessinerRangees() {
   $('#rangees').innerHTML = doc.rangees.map((r, i) => `<section class="carte" data-carte="${r.id}">
-    <div class="rang-titre"><h2>Rangée ${i + 1} <small style="font-weight:400;color:var(--text-2)">· ${r.modules} modules · ${(r.modules * MODULE_MM).toLocaleString('fr-FR')} mm</small></h2></div>
+    <div class="rang-titre"><h2>Rangée ${i + 1} <small style="font-weight:400;color:var(--text-2)">· ${r.modules} modules · ${(r.modules * doc.pas).toLocaleString('fr-FR')} mm</small></h2></div>
     <div class="bande-scroll"><div class="bande" data-bande="${r.id}">${bandeSvg(r)}</div></div><div class="zone-edit" data-zedit="${r.id}">${editeurHtml(r)}</div></section>`).join('');
 }
 function majBande(rid, glisse) { const z = document.querySelector('[data-bande="' + rid + '"]'); if (z) z.innerHTML = bandeSvg(rangee(rid), glisse); }
@@ -309,7 +371,7 @@ function majGlisse(g) {
   const svg = document.querySelector('svg[data-r="' + g.r + '"]'); if (!svg) return;
   let t = svg.querySelector('.gl'); if (!t) { t = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); t.setAttribute('class', 'gl'); t.setAttribute('fill', '#2F7DE1'); t.setAttribute('fill-opacity', '.25'); t.setAttribute('stroke', '#2F7DE1'); t.setAttribute('stroke-width', '2'); t.setAttribute('pointer-events', 'none'); svg.appendChild(t); }
   const d = Math.min(g.from, g.to), n = Math.abs(g.to - g.from) + 1, hMm = doc.hauteur;
-  t.setAttribute('x', d * PX); t.setAttribute('y', 18); t.setAttribute('width', n * PX); t.setAttribute('height', hMm * PX_MM);
+  t.setAttribute('x', d * PX); t.setAttribute('y', 18); t.setAttribute('width', n * PX); t.setAttribute('height', hMm * pxMm());
 }
 
 const centre = $('#rangees'); let glisse = null;
@@ -347,7 +409,9 @@ centre.addEventListener('input', e => {                   // saisie dans le pann
 centre.addEventListener('change', e => {
   const f = e.target.dataset.f, bloc = e.target.closest('[data-e]'); if (!f || !bloc) return;
   const a = doc.appareils.find(x => x.id === +bloc.dataset.e); if (!a) return;
-  if (f === 'modele' && e.target.value) { a.texte = e.target.value; rafraichir(); }
+  if (f === 'modele' && e.target.value) {
+    const l = LIBELLES.find(x => x[0] === e.target.value); a.texte = e.target.value; if (l && l[1] && !a.couleur) a.couleur = l[1]; rafraichir();
+  } else if (f === 'couleur') { a.couleur = e.target.value; majBande(a.rangee); dessinerPhoto(); sauver(); }
   else if (f === 'largeur' || f === 'debut') rafraichir();
 });
 centre.addEventListener('click', e => {
@@ -356,7 +420,7 @@ centre.addEventListener('click', e => {
   if (b.dataset.act === 'supprimer') { doc.appareils = doc.appareils.filter(x => x !== a); sel = null; rafraichir(); }
   if (b.dataset.act === 'dupliquer') {
     if (!libre(a.rangee, a.debut + a.largeur, a.largeur)) { alert('Pas assez de place à droite pour dupliquer cette étiquette.'); return; }
-    const c = { id: doc.suivant++, rangee: a.rangee, debut: a.debut + a.largeur, largeur: a.largeur, texte: a.texte }; doc.appareils.push(c); sel = { r: c.rangee, a: c.id }; rafraichir();
+    const c = { id: doc.suivant++, rangee: a.rangee, debut: a.debut + a.largeur, largeur: a.largeur, texte: a.texte, couleur: a.couleur }; doc.appareils.push(c); sel = { r: c.rangee, a: c.id }; rafraichir();
   }
 });
 document.addEventListener('keydown', e => {
@@ -364,7 +428,7 @@ document.addEventListener('keydown', e => {
 });
 
 function resume() {
-  const n = doc.appareils.length, mm = doc.appareils.reduce((s, a) => s + a.largeur * MODULE_MM, 0);
+  const n = doc.appareils.length, mm = doc.appareils.reduce((s, a) => s + largeurMm(a), 0);
   $('#resume').innerHTML = n ? `<b>${n}</b> étiquette${n > 1 ? 's' : ''} de <b>${doc.hauteur} mm</b> de haut, ${mm.toLocaleString('fr-FR')} mm de largeur cumulée · feuille A4 ${doc.orientation}.` : 'Aucune étiquette pour l\'instant : créez-les en faisant glisser la souris sur les modules d\'une rangée.';
 }
 function rafraichir() { dessinerPhoto(); dessinerRangees(); resume(); sauver(); }
@@ -375,13 +439,21 @@ function imprimer(testSeulement) {
   const utile = doc.orientation === 'paysage' ? 277 : 190;
   let h = `<div class="p-regle">${esc(doc.nom)} — contrôle : cette barre doit mesurer exactement <b>100 mm</b> (sinon, imprimez en « Taille réelle / 100 % », pas « Ajuster »).<div class="barre-100"></div></div>`;
   if (!testSeulement) doc.rangees.forEach((r, i) => {
-    const liste = appareilsDe(r.id); if (!liste.length) return;
+    const liste = appareilsDe(r.id).map(a => ({ debut: a.debut, largeur: a.largeur, texte: a.texte, fond: doc.couleurs ? teinte(a) : '#fff' }));
+    if (doc.vides) {                                        // un emplacement libre = une étiquette vide, de la largeur du trou
+      let k = 0; while (k < r.modules) {
+        if (liste.some(x => x.debut <= k && k < x.debut + x.largeur)) { k++; continue; }
+        let n = 0; while (k + n < r.modules && !liste.some(x => x.debut <= k + n && k + n < x.debut + x.largeur)) n++;
+        liste.push({ debut: k, largeur: n, texte: '', fond: '#fff' }); k += n;
+      }
+    }
+    liste.sort((x, y) => x.debut - y.debut); if (!liste.length) return;
     h += `<div class="p-rangee"><div class="p-titre">Rangée ${i + 1} — ${r.modules} modules</div><div class="p-ligne">` + liste.map(a => {
-      const w = a.largeur * MODULE_MM, fs = policeMm(a.texte, w, doc.hauteur);
-      return `<div class="p-eti" style="width:${w}mm;height:${doc.hauteur}mm;font-size:${fs.toFixed(2)}mm">${esc(a.texte).split('\n').join('<br>')}</div>`;
+      const w = largeurMm(a), fs = policeMm(a.texte, w, doc.hauteur);
+      return `<div class="p-eti" style="width:${w}mm;height:${doc.hauteur}mm;font-size:${fs.toFixed(2)}mm;background:${a.fond}">${esc(a.texte).split('\n').join('<br>')}</div>`;
     }).join('') + '</div></div>';
   });
-  const larges = doc.appareils.filter(a => a.largeur * MODULE_MM > utile).length;
+  const larges = doc.appareils.filter(a => largeurMm(a) > utile).length;
   if (!testSeulement && larges && !confirm(larges + ' étiquette(s) dépassent la largeur utile de la feuille (' + utile + ' mm) et seront coupées. Passer en paysage ou réduire leur largeur ? Imprimer quand même ?')) return;
   $('#planche').innerHTML = h;
   let st = $('#style-page'); if (!st) { st = document.createElement('style'); st.id = 'style-page'; document.head.appendChild(st); }
@@ -409,6 +481,34 @@ function charger(d) {
   doc.suivant = Math.max(doc.suivant || 1, ...doc.rangees.map(r => r.id + 1), ...doc.appareils.map(a => a.id + 1));
   sel = null; tout();
 }
+
+// ---------------------------------------------------------------- enregistrement en ligne (Mon espace)
+const DOSSIER_LIGNE = 'etiquettes';
+const enLigne = typeof EspaceFichiers !== 'undefined' && EspaceFichiers.connecte();
+$('#ligne-enreg').hidden = $('#ligne-ouvrir').hidden = !enLigne;
+function dire(t, err) { $('#info').textContent = t; $('#info').style.color = err ? '#FF8A80' : ''; }
+$('#ligne-enreg').addEventListener('click', async () => {
+  const nom = (doc.nom || 'tableau') + '.etiquettes.json';
+  try { dire('Enregistrement en ligne…'); await EspaceFichiers.envoyer(DOSSIER_LIGNE, nom, JSON.stringify(doc)); dire('Enregistré dans Mon espace : ' + EspaceFichiers.nomSur(nom)); }
+  catch (e) { dire('Échec de l\'enregistrement en ligne : ' + e.message, true); }
+});
+async function listeLigne() {
+  const z = $('#ligne-liste'); z.innerHTML = '<p class="note">Chargement…</p>';
+  try {
+    const l = await EspaceFichiers.lister(DOSSIER_LIGNE);
+    z.innerHTML = l.length ? l.map(f => `<div class="rang-ligne" style="justify-content:space-between;margin:6px 0"><span>${esc(f.nom.replace(/\.etiquettes\.json$/, ''))} <small style="color:var(--text-2)">${f.date ? new Date(f.date).toLocaleDateString('fr-FR') : ''}</small></span>
+      <span><button class="btn petit" data-o="${esc(f.nom)}">Ouvrir</button> <button class="btn petit danger" data-s="${esc(f.nom)}">Supprimer</button></span></div>`).join('') : '<p class="note">Aucun tableau enregistré en ligne pour l\'instant.</p>';
+  } catch (e) { z.innerHTML = '<p class="note" style="color:var(--err)">' + esc(e.message) + '</p>'; }
+}
+$('#ligne-ouvrir').addEventListener('click', () => { $('#fen-ligne').showModal(); listeLigne(); });
+$('#ligne-fermer').addEventListener('click', () => $('#fen-ligne').close());
+$('#ligne-liste').addEventListener('click', async e => {
+  const o = e.target.closest('[data-o]'), s = e.target.closest('[data-s]');
+  try {
+    if (o) { charger(JSON.parse(await EspaceFichiers.lire(DOSSIER_LIGNE, o.dataset.o))); $('#fen-ligne').close(); dire('Tableau ouvert depuis Mon espace'); }
+    if (s && confirm('Supprimer « ' + s.dataset.s + ' » de Mon espace ?')) { await EspaceFichiers.supprimer(DOSSIER_LIGNE, s.dataset.s); listeLigne(); }
+  } catch (err) { dire('Erreur : ' + err.message, true); }
+});
 
 // ---------------------------------------------------------------- démarrage
 const brouillon = mem.lire('brouillon', null);
