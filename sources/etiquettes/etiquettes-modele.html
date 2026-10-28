@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Étiquettes de tableau</title>
+<!--
+  Étiquettes de tableau électrique : on charge une photo du tableau, on cale les rangées dessus, on pose les appareils
+  (position et largeur en modules) et on tape leur désignation. Chaque étiquette est calculée en MILLIMÈTRES
+  (N modules x 17,5 mm de large, hauteur choisie) : à l'impression elle garde sa taille réelle, il n'y a pas de réduction possible.
+  FICHIER GÉNÉRÉ par sources/etiquettes/assembler.ps1 : modifier etiquettes-modele.html.
+-->
+<style>
+/*POLICES*/
+  :root {
+    --bar: #1F2529; --bar-ink: #B9C3C7; --bg: #EDF1F4; --surface: #FAFBFA; --surface-2: #F3F6F8; --text: #1C2226; --text-2: #5B666C;
+    --line: #D6DEE4; --primary: #23704A; --primary-2: #2E8A5C; --accent: #E8A317; --err: #B3261E; --sel: #2F7DE1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bar: #151A1D; --bg: #111517; --surface: #191F22; --surface-2: #20272B; --text: #E6ECEA; --text-2: #9AA7AD; --line: #2C363B;
+      --primary: #4CB27A; --primary-2: #5FC48B; --err: #FF8A80;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: Barlow, Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; display: flex; flex-direction: column; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  h2, h3, .titre { font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-weight: 600; }
+
+  .barre { background: var(--bar); color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; flex: none; }
+  .barre .titre { font-size: 19px; margin-right: 6px; }
+  .barre .info { color: var(--bar-ink); font-size: 14px; flex: 1; min-width: 120px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 13px; cursor: pointer; font-weight: 600; font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-size: 15px; white-space: nowrap; }
+  .btn:hover { border-color: var(--primary); }
+  .btn[hidden] { display: none; }
+  .btn.petit { padding: 4px 9px; font-size: 14px; }
+  .btn.danger { color: var(--err); }
+  .barre .btn { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.14); color: #fff; }
+  .barre .btn:hover { background: rgba(255,255,255,.16); }
+  .barre .btn.principal, .btn.principal { background: var(--accent); border-color: var(--accent); color: #1C2226; }
+
+  .travail { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); overflow: hidden; }
+  .gauche { background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+  .centre { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .carte { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .carte h2 { margin: 0 0 8px; font-size: 19px; }
+  .gauche h3 { margin: 0 0 6px; font-size: 16px; }
+  label.champ { display: flex; flex-direction: column; gap: 3px; font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+  label.champ input, label.champ select, label.champ textarea, .gauche input[type="number"] { border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; background: var(--surface); font-weight: 400; width: 100%; }
+  textarea { resize: vertical; }
+  .note { color: var(--text-2); font-size: 13.5px; margin: 4px 0 8px; line-height: 1.4; }
+  .fixe { background: var(--surface-2); border-radius: 9px; padding: 8px 10px; font-size: 13.5px; color: var(--text-2); }
+  .rang-liste { display: flex; flex-direction: column; gap: 8px; }
+  .rang-ligne { display: flex; align-items: center; gap: 8px; }
+  .rang-ligne b { min-width: 74px; }
+  .rang-ligne input { width: 64px; }
+
+  .photo-zone { position: relative; max-width: 900px; user-select: none; touch-action: none; }
+  .photo-zone img { width: 100%; display: block; border-radius: 8px; pointer-events: none; }
+  .photo-zone svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bande-scroll { overflow-x: auto; padding-bottom: 4px; }
+  .bande svg { display: block; touch-action: none; cursor: crosshair; }
+  .edit { display: grid; grid-template-columns: minmax(180px, 1fr) 96px 96px; gap: 10px; align-items: end; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .edit .large { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .rang-titre { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .rang-titre h2 { margin: 0; }
+  .vide { color: var(--text-2); padding: 6px 0; }
+
+  /* ----- feuille imprimée : tailles RÉELLES en millimètres ----- */
+  #planche { display: none; }
+  .p-regle { margin: 0 0 6mm; font: 3.2mm Arial, sans-serif; color: #000; }
+  .p-regle .barre-100 { width: 100mm; height: 4mm; margin-top: 1mm; border-left: .3mm solid #000; border-right: .3mm solid #000; border-bottom: .3mm solid #000;
+    background: repeating-linear-gradient(90deg, #000 0 .25mm, transparent .25mm 10mm); background-size: 100% 2mm; background-repeat: no-repeat; }
+  .p-rangee { margin-bottom: 6mm; break-inside: avoid; }
+  .p-titre { font: 2.8mm Arial, sans-serif; color: #555; margin-bottom: 1mm; }
+  .p-ligne { display: flex; flex-wrap: wrap; align-items: flex-start; }
+  .p-eti { box-sizing: border-box; border: .25mm solid #777; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden;
+    font-family: Arial, Helvetica, sans-serif; line-height: 1.15; color: #000; background: #fff; flex: none; padding: 0 .4mm; }
+  @media print {
+    html, body { height: auto; overflow: visible; background: #fff; display: block; }
+    body > *:not(#planche) { display: none !important; }
+    #planche { display: block; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @media (max-width: 860px) {
+    .travail { grid-template-columns: 1fr; overflow-y: auto; }
+    .gauche { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+    .centre { overflow: visible; }
+    body { overflow: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="barre">
+  <span class="titre">Étiquettes de tableau</span>
+  <button class="btn" id="nouveau" title="Commencer un nouveau tableau">🗋 Nouveau</button>
+  <button class="btn" id="ouvrir" title="Ouvrir un tableau enregistré (.etiquettes.json)">📂 Ouvrir</button>
+  <input type="file" id="choix" accept=".json" hidden>
+  <button class="btn" id="enregistrer" title="Enregistrer le tableau dans un fichier">💾 Enregistrer</button>
+  <button class="btn principal" id="imprimer" title="Imprimer les étiquettes à leur taille réelle">🖨 Imprimer les étiquettes</button>
+  <span class="info" id="info">Brouillon enregistré automatiquement dans ce navigateur</span>
+</div>
+
+<div class="travail">
+  <aside class="gauche">
+    <section>
+      <h3>Tableau</h3>
+      <label class="champ">Nom du tableau<input id="nom" maxlength="60"></label>
+      <label class="champ">Hauteur des étiquettes
+        <select id="hauteur"><option value="9">9 mm</option><option value="12">12 mm</option><option value="15">15 mm</option><option value="18">18 mm</option></select></label>
+      <label class="champ">Feuille A4
+        <select id="orientation"><option value="paysage">Paysage (277 mm utiles)</option><option value="portrait">Portrait (190 mm utiles)</option></select></label>
+      <div class="fixe">Un module = <b>17,5 mm</b> de large. Chaque étiquette fait « modules × 17,5 mm » : taille fixe, non modifiable.</div>
+    </section>
+    <section>
+      <h3>Rangées</h3>
+      <div class="rang-liste" id="rangees-liste"></div>
+      <button class="btn petit" id="ajout-rangee" style="margin-top:8px">+ Ajouter une rangée</button>
+    </section>
+    <section>
+      <h3>Photo du tableau</h3>
+      <p class="note">Facultatif : la photo sert à caler les rangées et à repérer la place de chaque appareil. Elle n'est pas imprimée.</p>
+      <input type="file" id="photo-choix" accept="image/*" hidden>
+      <button class="btn petit" id="photo-ajout">📷 Choisir une photo</button>
+      <button class="btn petit danger" id="photo-retire" hidden>Retirer</button>
+    </section>
+  </aside>
+
+  <main class="centre">
+    <section class="carte" id="carte-photo" hidden>
+      <h2>Calage sur la photo</h2>
+      <p class="note">Glissez chaque rectangle sur sa rangée, puis tirez le coin en bas à droite pour l'ajuster : les traits verticaux marquent les modules. Cliquez un appareil pour le modifier.</p>
+      <div class="photo-zone" id="photo-zone"><img id="photo-img" alt="Photo du tableau"><svg id="photo-svg"></svg></div>
+    </section>
+    <div id="rangees"></div>
+    <section class="carte">
+      <h2>Impression</h2>
+      <p class="note" id="resume"></p>
+      <p class="note">Les étiquettes sont imprimées à leur <b>taille réelle</b> (en millimètres) : elles ne peuvent pas être réduites par l'application. Dans la fenêtre d'impression, choisissez l'échelle <b>« 100 % » / « Taille réelle »</b> et <b>pas</b> « Ajuster à la page ». Une barre de 100 mm en haut de la feuille permet de contrôler le résultat avec une règle.</p>
+      <button class="btn" id="test-echelle">Imprimer seulement la barre de contrôle</button>
+    </section>
+  </main>
+</div>
+<div id="planche" aria-hidden="true"></div>
+
+<script>
+'use strict';
+const MODULE_MM = 17.5;                                  // largeur normalisée d'un module DIN
+const COULEURS = ['#2F7DE1', '#D0573A', '#1FA35B', '#8E5BD0', '#E8A317', '#0E9AA7', '#C2410C', '#6B7280'];
+const LIBELLES = ['Éclairage', 'Éclairage extérieur', 'Prises 16 A', 'Prises 20 A', 'Prises cuisine', 'Plaque de cuisson 32 A', 'Four', 'Lave-linge', 'Lave-vaisselle', 'Sèche-linge',
+  'Congélateur', 'Chauffe-eau', 'Convecteurs', 'Radiateurs', 'VMC', 'Volets roulants', 'Portail', 'Sonnette', 'Alarme', 'Box / TV', 'Borne de recharge', 'Parafoudre',
+  'Disjoncteur de branchement', 'Inter diff 40 A 30 mA', 'Inter diff 63 A 30 mA', 'Télérupteur', 'Contacteur HC / HP', 'Réserve'];
+const $ = s => document.querySelector(s);
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c]));
+const mem = { lire(c, d) { try { const v = localStorage.getItem('mev:etiquettes:' + c); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  ecrire(c, v) { try { localStorage.setItem('mev:etiquettes:' + c, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+
+let doc, sel = null;                                      // sel = { r: id rangée, a: id appareil }
+
+function nouveauDoc() {
+  const d = { format: 'etiquettes-tableau', version: 1, nom: 'Tableau', hauteur: 12, orientation: 'paysage', rangees: [], appareils: [], photo: null, photoRatio: 0.75, suivant: 1 };
+  d.rangees.push(rangeeNeuve(d, 13, 0));
+  return d;
+}
+function rangeeNeuve(d, modules, i) {
+  return { id: d.suivant++, modules, calage: { x: 0.08, y: Math.min(0.1 + 0.16 * i, 0.8), w: 0.84, h: 0.12 } };
+}
+const rangee = id => doc.rangees.find(r => r.id === id);
+const appareilsDe = id => doc.appareils.filter(a => a.rangee === id).sort((x, y) => x.debut - y.debut);
+function libre(rid, debut, largeur, sauf) {
+  const r = rangee(rid); if (!r || debut < 0 || largeur < 1 || debut + largeur > r.modules) return false;
+  return !doc.appareils.some(a => a.rangee === rid && a.id !== sauf && a.debut < debut + largeur && debut < a.debut + a.largeur);
+}
+
+// Taille de police (mm) qui fait tenir le texte dans l'étiquette : calculée, jamais en dessous de 1,6 mm.
+function policeMm(texte, largeurMm, hauteurMm) {
+  const lignes = String(texte || '').split('\n'), n = Math.max(lignes.length, 1), car = Math.max(...lignes.map(l => l.length), 1);
+  const parLargeur = (largeurMm - 1.2) / (car * 0.55), parHauteur = (hauteurMm - 1.2) / (n * 1.18);
+  return Math.max(1.6, Math.min(4.4, parLargeur, parHauteur));
+}
+
+// ---------------------------------------------------------------- enregistrement automatique
+let minuterie = null;
+function sauver() {
+  clearTimeout(minuterie);
+  minuterie = setTimeout(() => {
+    if (!mem.ecrire('brouillon', doc)) { const sans = Object.assign({}, doc, { photo: null }); mem.ecrire('brouillon', sans); $('#info').textContent = 'Photo trop lourde pour le brouillon automatique : enregistrez le tableau dans un fichier'; }
+    else $('#info').textContent = 'Brouillon enregistré automatiquement dans ce navigateur';
+  }, 400);
+}
+
+// ---------------------------------------------------------------- panneau de gauche
+function dessinerGauche() {
+  $('#nom').value = doc.nom; $('#hauteur').value = String(doc.hauteur); $('#orientation').value = doc.orientation;
+  $('#rangees-liste').innerHTML = doc.rangees.map((r, i) => `<div class="rang-ligne"><b>Rangée ${i + 1}</b><input type="number" min="1" max="60" value="${r.modules}" data-mod="${r.id}" aria-label="Modules de la rangée ${i + 1}"> modules
+    ${doc.rangees.length > 1 ? `<button class="btn petit danger" data-sup="${r.id}" title="Supprimer cette rangée">✕</button>` : ''}</div>`).join('');
+  $('#photo-retire').hidden = !doc.photo;
+  $('#photo-ajout').textContent = doc.photo ? '📷 Changer la photo' : '📷 Choisir une photo';
+}
+$('#nom').addEventListener('input', e => { doc.nom = e.target.value; sauver(); });
+$('#hauteur').addEventListener('change', e => { doc.hauteur = +e.target.value; dessinerRangees(); resume(); sauver(); });
+$('#orientation').addEventListener('change', e => { doc.orientation = e.target.value; resume(); sauver(); });
+$('#ajout-rangee').addEventListener('click', () => { doc.rangees.push(rangeeNeuve(doc, doc.rangees[doc.rangees.length - 1].modules, doc.rangees.length)); tout(); });
+$('#rangees-liste').addEventListener('change', e => {
+  const m = e.target.dataset.mod; if (!m) return;
+  const r = rangee(+m); let n = Math.max(1, Math.min(60, Math.round(+e.target.value) || 1));
+  const dernier = Math.max(0, ...appareilsDe(r.id).map(a => a.debut + a.largeur));
+  if (n < dernier) { n = dernier; alert('Des appareils occupent encore ' + dernier + ' modules : déplacez-les ou supprimez-les d\'abord.'); }
+  r.modules = n; tout();
+});
+$('#rangees-liste').addEventListener('click', e => {
+  const s = e.target.closest('[data-sup]'); if (!s) return;
+  const id = +s.dataset.sup, n = doc.appareils.filter(a => a.rangee === id).length;
+  if (n && !confirm('Supprimer cette rangée et ses ' + n + ' étiquettes ?')) return;
+  doc.rangees = doc.rangees.filter(r => r.id !== id); doc.appareils = doc.appareils.filter(a => a.rangee !== id);
+  if (sel && sel.r === id) sel = null; tout();
+});
+
+// ---------------------------------------------------------------- photo
+$('#photo-ajout').addEventListener('click', () => $('#photo-choix').click());
+$('#photo-retire').addEventListener('click', () => { doc.photo = null; tout(); });
+$('#photo-choix').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    doc.photo = c.toDataURL('image/jpeg', 0.8); doc.photoRatio = c.height / c.width; URL.revokeObjectURL(url); tout();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); alert('Cette image ne peut pas être lue.'); };
+  img.src = url;
+});
+
+function dessinerPhoto() {
+  $('#carte-photo').hidden = !doc.photo; if (!doc.photo) return;
+  const img = $('#photo-img'); if (img.getAttribute('src') !== doc.photo) img.src = doc.photo;
+  const H = 1000 * doc.photoRatio, svg = $('#photo-svg');
+  svg.setAttribute('viewBox', '0 0 1000 ' + H);
+  let s = '';
+  doc.rangees.forEach((r, i) => {
+    const c = r.calage, x = c.x * 1000, y = c.y * H, w = c.w * 1000, h = c.h * H, col = COULEURS[i % COULEURS.length], pas = w / r.modules;
+    s += `<g data-rg="${r.id}"><rect class="cal" x="${x}" y="${y}" width="${w}" height="${h}" fill="${col}" fill-opacity=".10" stroke="${col}" stroke-width="2.5" style="cursor:move"/>`;
+    for (let k = 1; k < r.modules; k++) s += `<line x1="${x + k * pas}" y1="${y}" x2="${x + k * pas}" y2="${y + h}" stroke="${col}" stroke-opacity=".55" stroke-width="1"/>`;
+    appareilsDe(r.id).forEach(a => {
+      const ax = x + a.debut * pas, aw = a.largeur * pas, on = sel && sel.a === a.id, fs = Math.max(5, Math.min(h * 0.3, aw / (Math.max(...String(a.texte || ' ').split('\n').map(l => l.length)) * 0.6 + 1)));
+      s += `<g data-ap="${a.id}" style="cursor:pointer"><rect x="${ax + 1}" y="${y + 1}" width="${aw - 2}" height="${h - 2}" fill="${col}" fill-opacity="${on ? .55 : .32}" stroke="${on ? '#000' : col}" stroke-width="${on ? 2.5 : 1.2}"/>
+        <text x="${ax + aw / 2}" y="${y + h / 2 + fs * 0.35}" text-anchor="middle" font-size="${fs}" font-family="Arial" fill="#000" pointer-events="none">${esc(String(a.texte || '').split('\n')[0])}</text></g>`;
+    });
+    s += `<text x="${x + 3}" y="${y - 5}" font-size="16" font-family="Arial" font-weight="700" fill="${col}">Rangée ${i + 1}</text>
+      <circle class="poi" cx="${x + w}" cy="${y + h}" r="11" fill="${col}" stroke="#fff" stroke-width="2.5" style="cursor:nwse-resize"/></g>`;
+  });
+  svg.innerHTML = s;
+}
+(function () {                                           // déplacer / redimensionner les rangées sur la photo
+  const svg = $('#photo-svg'); let g = null;
+  const pt = e => { const b = svg.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; };
+  svg.addEventListener('pointerdown', e => {
+    const ap = e.target.closest('[data-ap]'), rg = e.target.closest('[data-rg]'); if (!rg) return;
+    const r = rangee(+rg.dataset.rg), p = pt(e);
+    if (ap) { sel = { r: r.id, a: +ap.dataset.ap }; rafraichir(); return; }
+    g = { r, mode: e.target.classList.contains('poi') ? 'taille' : 'bouge', dx: p.x - r.calage.x, dy: p.y - r.calage.y };
+    try { svg.setPointerCapture(e.pointerId); } catch (x) { /* pointeur non capturable */ }
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!g) return; const p = pt(e), c = g.r.calage;
+    if (g.mode === 'bouge') { c.x = Math.max(0, Math.min(1 - c.w, p.x - g.dx)); c.y = Math.max(0, Math.min(1 - c.h, p.y - g.dy)); }
+    else { c.w = Math.max(0.1, Math.min(1 - c.x, p.x - c.x)); c.h = Math.max(0.02, Math.min(1 - c.y, p.y - c.y)); }
+    dessinerPhoto();
+  });
+  const fin = () => { if (g) { g = null; sauver(); } };
+  svg.addEventListener('pointerup', fin); svg.addEventListener('pointercancel', fin);
+})();
+
+// ---------------------------------------------------------------- rangées et appareils
+const PX = 54, PX_MM = PX / MODULE_MM;                    // échelle d'affichage : un module = 54 px
+function bandeSvg(r, glisse) {
+  const hMm = doc.hauteur, H = 20 + hMm * PX_MM + 6, W = r.modules * PX, y0 = 18, h = hMm * PX_MM;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" data-r="${r.id}" role="img" aria-label="Rangée de ${r.modules} modules">`;
+  for (let i = 0; i < r.modules; i++) s += `<rect x="${i * PX}" y="${y0}" width="${PX}" height="${h}" fill="none" stroke="#9aa7ad" stroke-dasharray="3 3" stroke-width=".8"/><text x="${i * PX + PX / 2}" y="12" text-anchor="middle" font-size="10" fill="#7b878d" font-family="Arial">${i + 1}</text>`;
+  appareilsDe(r.id).forEach(a => {
+    const x = a.debut * PX, w = a.largeur * PX, on = sel && sel.a === a.id, wMm = a.largeur * MODULE_MM, fs = policeMm(a.texte, wMm, hMm) * PX_MM;
+    const lignes = String(a.texte || '').split('\n'), y = y0 + h / 2 - ((lignes.length - 1) * fs * 1.15) / 2 + fs * 0.35;
+    s += `<g data-a="${a.id}" style="cursor:pointer"><rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="#fff" stroke="${on ? '#2F7DE1' : '#333'}" stroke-width="${on ? 3 : 1.3}"/>
+      <text text-anchor="middle" font-family="Arial" font-size="${fs}" fill="#000" pointer-events="none">${lignes.map((l, k) => `<tspan x="${x + w / 2}" y="${y + k * fs * 1.15}">${esc(l)}</tspan>`).join('')}</text></g>`;
+  });
+  if (glisse) { const d = Math.min(glisse.from, glisse.to), f = Math.max(glisse.from, glisse.to); s += `<rect x="${d * PX}" y="${y0}" width="${(f - d + 1) * PX}" height="${h}" fill="#2F7DE1" fill-opacity=".25" stroke="#2F7DE1" stroke-width="2"/>`; }
+  return s + '</svg>';
+}
+function editeurHtml(r) {
+  const a = sel && sel.r === r.id ? doc.appareils.find(x => x.id === sel.a) : null;
+  if (!a) return '<p class="note">Faites glisser la souris (ou le doigt) sur les modules d\'une rangée pour créer une étiquette ; cliquez une étiquette pour la modifier.</p>';
+  return `<div class="edit" data-e="${a.id}">
+    <label class="champ" style="margin:0">Désignation (Entrée = 2e ligne)<textarea rows="2" data-f="texte" maxlength="80">${esc(a.texte)}</textarea></label>
+    <label class="champ" style="margin:0">Largeur<input type="number" min="1" max="${r.modules}" data-f="largeur" value="${a.largeur}"> <small>modules (${(a.largeur * MODULE_MM).toLocaleString('fr-FR')} mm)</small></label>
+    <label class="champ" style="margin:0">Position<input type="number" min="1" max="${r.modules}" data-f="debut" value="${a.debut + 1}"> <small>1er module</small></label>
+    <div class="large"><select data-f="modele"><option value="">Libellés courants…</option>${LIBELLES.map(l => `<option>${esc(l)}</option>`).join('')}</select>
+      <button class="btn petit" data-act="dupliquer">⧉ Dupliquer à droite</button><button class="btn petit danger" data-act="supprimer">Supprimer l'étiquette</button></div></div>`;
+}
+function dessinerRangees() {
+  $('#rangees').innerHTML = doc.rangees.map((r, i) => `<section class="carte" data-carte="${r.id}">
+    <div class="rang-titre"><h2>Rangée ${i + 1} <small style="font-weight:400;color:var(--text-2)">· ${r.modules} modules · ${(r.modules * MODULE_MM).toLocaleString('fr-FR')} mm</small></h2></div>
+    <div class="bande-scroll"><div class="bande" data-bande="${r.id}">${bandeSvg(r)}</div></div><div class="zone-edit" data-zedit="${r.id}">${editeurHtml(r)}</div></section>`).join('');
+}
+function majBande(rid, glisse) { const z = document.querySelector('[data-bande="' + rid + '"]'); if (z) z.innerHTML = bandeSvg(rangee(rid), glisse); }
+// pendant le glissement on ne redessine que le rectangle de sélection (redessiner la bande interromprait le geste)
+function majGlisse(g) {
+  const svg = document.querySelector('svg[data-r="' + g.r + '"]'); if (!svg) return;
+  let t = svg.querySelector('.gl'); if (!t) { t = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); t.setAttribute('class', 'gl'); t.setAttribute('fill', '#2F7DE1'); t.setAttribute('fill-opacity', '.25'); t.setAttribute('stroke', '#2F7DE1'); t.setAttribute('stroke-width', '2'); t.setAttribute('pointer-events', 'none'); svg.appendChild(t); }
+  const d = Math.min(g.from, g.to), n = Math.abs(g.to - g.from) + 1, hMm = doc.hauteur;
+  t.setAttribute('x', d * PX); t.setAttribute('y', 18); t.setAttribute('width', n * PX); t.setAttribute('height', hMm * PX_MM);
+}
+
+const centre = $('#rangees'); let glisse = null;
+const cellule = (e, r) => { const b = e.target.closest('svg').getBoundingClientRect(); return Math.max(0, Math.min(r.modules - 1, Math.floor((e.clientX - b.left) / (b.width / r.modules)))); };
+function etendre(rid, from, to) {                         // tronque la sélection aux modules libres, à partir de « from »
+  const pas = to >= from ? 1 : -1; let fin = from;
+  for (let k = from + pas; pas > 0 ? k <= to : k >= to; k += pas) { if (!libre(rid, k, 1)) break; fin = k; }
+  return fin;
+}
+centre.addEventListener('pointerdown', e => {
+  const svg = e.target.closest('svg[data-r]'); if (!svg) return;
+  const r = rangee(+svg.dataset.r), a = e.target.closest('[data-a]');
+  if (a) { sel = { r: r.id, a: +a.dataset.a }; rafraichir(); return; }
+  const i = cellule(e, r); if (!libre(r.id, i, 1)) return;
+  glisse = { r: r.id, from: i, to: i }; try { svg.setPointerCapture(e.pointerId); } catch (x) { /* pointeur non capturable */ } majGlisse(glisse);
+});
+centre.addEventListener('pointermove', e => {
+  if (!glisse) return; const r = rangee(glisse.r), to = etendre(r.id, glisse.from, cellule(e, r));
+  if (to !== glisse.to) { glisse.to = to; majGlisse(glisse); }
+});
+centre.addEventListener('pointerup', () => {
+  if (!glisse) return; const g = glisse; glisse = null;
+  const debut = Math.min(g.from, g.to), largeur = Math.abs(g.to - g.from) + 1;
+  const a = { id: doc.suivant++, rangee: g.r, debut, largeur, texte: '' };
+  doc.appareils.push(a); sel = { r: g.r, a: a.id }; rafraichir();
+  const t = document.querySelector('[data-e="' + a.id + '"] textarea'); if (t) t.focus();
+});
+centre.addEventListener('input', e => {                   // saisie dans le panneau d'édition (sans le redessiner : le focus reste)
+  const f = e.target.dataset.f, bloc = e.target.closest('[data-e]'); if (!f || !bloc || f === 'modele') return;
+  const a = doc.appareils.find(x => x.id === +bloc.dataset.e); if (!a) return; const r = rangee(a.rangee);
+  if (f === 'texte') a.texte = e.target.value;
+  else { const v = Math.round(+e.target.value); if (!(v >= 1)) return; const d = f === 'debut' ? v - 1 : a.debut, l = f === 'largeur' ? v : a.largeur; if (!libre(r.id, d, l, a.id)) { e.target.style.outline = '2px solid var(--err)'; return; } e.target.style.outline = ''; a.debut = d; a.largeur = l; }
+  majBande(r.id); dessinerPhoto(); resume(); sauver();
+});
+centre.addEventListener('change', e => {
+  const f = e.target.dataset.f, bloc = e.target.closest('[data-e]'); if (!f || !bloc) return;
+  const a = doc.appareils.find(x => x.id === +bloc.dataset.e); if (!a) return;
+  if (f === 'modele' && e.target.value) { a.texte = e.target.value; rafraichir(); }
+  else if (f === 'largeur' || f === 'debut') rafraichir();
+});
+centre.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || !sel) return;
+  const a = doc.appareils.find(x => x.id === sel.a); if (!a) return;
+  if (b.dataset.act === 'supprimer') { doc.appareils = doc.appareils.filter(x => x !== a); sel = null; rafraichir(); }
+  if (b.dataset.act === 'dupliquer') {
+    if (!libre(a.rangee, a.debut + a.largeur, a.largeur)) { alert('Pas assez de place à droite pour dupliquer cette étiquette.'); return; }
+    const c = { id: doc.suivant++, rangee: a.rangee, debut: a.debut + a.largeur, largeur: a.largeur, texte: a.texte }; doc.appareils.push(c); sel = { r: c.rangee, a: c.id }; rafraichir();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Delete' && sel && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { doc.appareils = doc.appareils.filter(x => x.id !== sel.a); sel = null; rafraichir(); }
+});
+
+function resume() {
+  const n = doc.appareils.length, mm = doc.appareils.reduce((s, a) => s + a.largeur * MODULE_MM, 0);
+  $('#resume').innerHTML = n ? `<b>${n}</b> étiquette${n > 1 ? 's' : ''} de <b>${doc.hauteur} mm</b> de haut, ${mm.toLocaleString('fr-FR')} mm de largeur cumulée · feuille A4 ${doc.orientation}.` : 'Aucune étiquette pour l\'instant : créez-les en faisant glisser la souris sur les modules d\'une rangée.';
+}
+function rafraichir() { dessinerPhoto(); dessinerRangees(); resume(); sauver(); }
+function tout() { dessinerGauche(); rafraichir(); }
+
+// ---------------------------------------------------------------- impression à la taille réelle
+function imprimer(testSeulement) {
+  const utile = doc.orientation === 'paysage' ? 277 : 190;
+  let h = `<div class="p-regle">${esc(doc.nom)} — contrôle : cette barre doit mesurer exactement <b>100 mm</b> (sinon, imprimez en « Taille réelle / 100 % », pas « Ajuster »).<div class="barre-100"></div></div>`;
+  if (!testSeulement) doc.rangees.forEach((r, i) => {
+    const liste = appareilsDe(r.id); if (!liste.length) return;
+    h += `<div class="p-rangee"><div class="p-titre">Rangée ${i + 1} — ${r.modules} modules</div><div class="p-ligne">` + liste.map(a => {
+      const w = a.largeur * MODULE_MM, fs = policeMm(a.texte, w, doc.hauteur);
+      return `<div class="p-eti" style="width:${w}mm;height:${doc.hauteur}mm;font-size:${fs.toFixed(2)}mm">${esc(a.texte).split('\n').join('<br>')}</div>`;
+    }).join('') + '</div></div>';
+  });
+  const larges = doc.appareils.filter(a => a.largeur * MODULE_MM > utile).length;
+  if (!testSeulement && larges && !confirm(larges + ' étiquette(s) dépassent la largeur utile de la feuille (' + utile + ' mm) et seront coupées. Passer en paysage ou réduire leur largeur ? Imprimer quand même ?')) return;
+  $('#planche').innerHTML = h;
+  let st = $('#style-page'); if (!st) { st = document.createElement('style'); st.id = 'style-page'; document.head.appendChild(st); }
+  st.textContent = '@page { size: A4 ' + (doc.orientation === 'paysage' ? 'landscape' : 'portrait') + '; margin: 10mm; }';
+  setTimeout(() => window.print(), 60);
+}
+$('#imprimer').addEventListener('click', () => {
+  if (!doc.appareils.length) { alert('Créez d\'abord au moins une étiquette.'); return; }
+  imprimer(false);
+});
+$('#test-echelle').addEventListener('click', () => imprimer(true));
+
+// ---------------------------------------------------------------- fichiers
+function telecharger(texte, nom) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texte], { type: 'application/json' })); a.download = nom; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+$('#enregistrer').addEventListener('click', () => telecharger(JSON.stringify(doc), (doc.nom || 'tableau').replace(/[^\w.-]+/g, '-') + '.etiquettes.json'));
+$('#ouvrir').addEventListener('click', () => $('#choix').click());
+$('#choix').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { charger(JSON.parse(await f.text())); } catch (err) { alert('Impossible d\'ouvrir ce fichier : ' + err.message + '.'); }
+});
+$('#nouveau').addEventListener('click', () => { if (doc.appareils.length && !confirm('Commencer un nouveau tableau ? Le tableau actuel sera remplacé (enregistrez-le d\'abord si besoin).')) return; doc = nouveauDoc(); sel = null; tout(); });
+function charger(d) {
+  if (!d || d.format !== 'etiquettes-tableau' || !Array.isArray(d.rangees) || !Array.isArray(d.appareils)) throw new Error('ce n\'est pas un tableau d\'étiquettes');
+  doc = Object.assign(nouveauDoc(), d);
+  doc.suivant = Math.max(doc.suivant || 1, ...doc.rangees.map(r => r.id + 1), ...doc.appareils.map(a => a.id + 1));
+  sel = null; tout();
+}
+
+// ---------------------------------------------------------------- démarrage
+const brouillon = mem.lire('brouillon', null);
+try { charger(brouillon); } catch (e) { doc = nouveauDoc(); tout(); }
+</script>
+</body>
+</html>

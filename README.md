@@ -10,6 +10,7 @@ Site regroupant six applications pédagogiques pour l'électricité du bâtiment
 | Schémas de maquettes | `applications/schemas-maquettes.html` | Implantation, cotes, nomenclature, impression A4 |
 | Schémas d'automatisme | `applications/schemas-automatisme.html` | Éditeur de schémas LOGO!/Zelio, test dans la maquette, simulation des montages en logique câblée (SchemaPlic .sch) |
 | Schémas électriques | `applications/schemas-electriques.html` | Prises, interrupteurs, voyants, va-et-vient, chauffe-eau, commande de moteurs en logique câblée |
+| Étiquettes de tableau | `applications/etiquettes-tableau.html` | Étiquettes de tableau électrique (modules 17,5 mm) imprimées à la taille réelle, photo du tableau pour caler les rangées (GÉNÉRÉ par `sources/etiquettes/assembler.ps1`) |
 
 Ouvrir `index.html` dans Chrome, Edge ou Firefox : rien à installer.
 Chaque application est un fichier HTML autonome (fonctionne aussi hors ligne).

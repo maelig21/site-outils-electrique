@@ -82,3 +82,8 @@ alter table public.groupes add column if not exists applications text[]
 
 -- Exemples et corrigés visibles pour les apprenants du groupe (décoché par défaut : le travail n'est pas mâché).
 alter table public.groupes add column if not exists montrer_exemples boolean not null default false;
+
+-- Nouvelle application « Étiquettes de tableau » : ajoutée par défaut aux nouveaux groupes.
+alter table public.groupes alter column applications set default '{knx,logo,zelio,automatisme,maquettes,electriques,etiquettes}';
+-- Pour l'activer dans les groupes déjà créés (sinon, cochez-la dans « Applications accessibles à ce groupe ») :
+-- update public.groupes set applications = array_append(applications, 'etiquettes') where not ('etiquettes' = any(applications));
