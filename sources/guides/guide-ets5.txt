@@ -8,8 +8,8 @@
 @objectif Créer des adresses de groupe et les lier aux objets de communication.
 @objectif Programmer une installation, l'exporter et la tester.
 @formateur Maëlig Oger
-@date 21/10/2026
-@version 2
+@date 01/11/2026
+@version 3
 # COMMENT UTILISER CE GUIDE
 Ce guide se fait **seul, à ton rythme**. Tu n'as jamais utilisé ETS ? Pas de problème : on part de zéro.
 - Lis chaque partie **dans l'ordre**. Ne saute pas la partie 1 : sans elle, ETS reste incompréhensible.
@@ -19,12 +19,30 @@ Ce guide se fait **seul, à ton rythme**. Tu n'as jamais utilisé ETS ? Pas de p
 - À la fin de chaque mission, l'encadré ✅ te dit comment **vérifier** ton travail.
 ii 💡 Si tu n'as pas de matériel KNX à côté de toi, tu testeras ton travail dans la **Maquette KNX virtuelle** (voir le second guide « Utiliser la maquette KNX virtuelle »).
 | Partie | Contenu | Durée indicative |
+| 0 | Avant de commencer : ce qu'il te faut | 5 min |
 | 1 | Comprendre KNX avant d'ouvrir ETS | 30 min |
 | 2 | Découvrir ETS5 | 20 min |
 | 3 | Mission 1 : ton premier projet, une lampe commandée par un bouton | 1 h 30 |
 | 4 | Missions 2 à 5 : aller plus loin | 2 h et plus |
 | 5 | Les erreurs fréquentes et leurs solutions | à consulter |
 | 6 | Auto-évaluation | 10 min |
+---
+# PARTIE 0 – AVANT DE COMMENCER
+## 0.1 Ce qu'il te faut
+Ce guide suppose que **tout est déjà prêt sur ton poste**. Vérifie-le avant la mission 1, pour ne pas bloquer au milieu d'une étape.
+☐ **ETS5** est installé sur l'ordinateur (icône verte « ETS »). Sans ETS, tu peux lire les parties 1 et 2, mais pas faire les missions.
+☐ Les catalogues **Legrand** et **Zennio** sont importés (tu les vérifies en 2.2).
+☐ Un **dossier** est prévu pour enregistrer tes projets. Ton formateur te dit lequel (dossier du poste ou **Mon espace** du site MEV).
+☐ Pour tester sans matériel : un **identifiant** et un **mot de passe** du site MEV (voir le second guide).
+ii 💡 Tout cela se prépare **une seule fois** par poste. Si un point manque, ne cherche pas à le résoudre seul : demande à ton formateur.
+## 0.2 Tu travailles sur ton propre ordinateur ?
+- **ETS** est le logiciel officiel de l'association KNX (knx.org). Il existe une version **Demo**, limitée à 5 appareils par projet, suffisante pour tous les exercices de ce guide. Demande à ton formateur quelle version installer.
+- Les catalogues des fabricants s'ajoutent depuis ETS (voir l'encadré en 2.2). Il faut pour cela un compte gratuit sur **my.knx.org**.
+- Ne sois pas inquiet si ton écran ne ressemble pas exactement au guide : les boutons peuvent changer de place d'une version à l'autre. Cherche le **nom** du bouton ou du panneau.
+## 0.3 Comment lire les noms et les numéros du guide
+- Les noms entre **gras** sont des **boutons ou des panneaux** à repérer à l'écran.
+- Les numéros comme « objet n°2 » ou « n°6 » sont ceux de **l'appareil réglé comme dans le guide**. Si tu changes un paramètre, d'autres objets peuvent apparaître et les numéros ne seront plus les mêmes. Dans ce cas, repère l'objet par son **nom** (par exemple « Canal 1 – Commutation »).
+- Un mot que tu ne comprends pas ? Retourne au tableau du **1.3**.
 ---
 # PARTIE 1 – COMPRENDRE KNX AVANT D'OUVRIR ETS
 ## 1.1 Installation classique ou installation KNX ?
@@ -192,7 +210,7 @@ L'export crée un fichier **.knxproj** : c'est ta sauvegarde. C'est aussi lui qu
 ☐ Mon fichier TP1_NOM_Prénom.knxproj est enregistré.
 ## 3.10 Tester
 - **Avec la vraie box** : appuie sur le canal 1 du bouton. L1 s'allume, le voyant aussi. Nouvel appui : tout s'éteint. Pour voir les télégrammes : **Diagnostic** → **Moniteur de groupe**.
-- **Sans matériel** : ouvre la **Maquette KNX virtuelle** (site « Outils électricité », onglet Maquette KNX), clique sur **Ouvrir un projet ETS** et choisis ton fichier .knxproj. Programme ensuite chaque appareil (adresse physique avec le bouton Prog, puis application) et teste. Tout est expliqué dans le second guide.
+- **Sans matériel** : ouvre la **Maquette KNX virtuelle** (site MEV, entrée Maquette KNX du menu ; ton formateur te donne l'adresse et ton identifiant), clique sur **Ouvrir un projet ETS** et choisis ton fichier .knxproj. Programme ensuite chaque appareil (adresse physique avec le bouton Prog, puis application) et teste. Tout est expliqué dans le second guide.
 ✅ Vérifie : à chaque appui, le moniteur affiche un télégramme sur **1/1/1** envoyé par **1.1.1**, puis un télégramme sur **1/2/1** envoyé par **1.1.2**. Si c'est le cas, ta mission 1 est réussie !
 ---
 # PARTIE 4 – ALLER PLUS LOIN

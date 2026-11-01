@@ -8,19 +8,23 @@
 @objectif Tester l'installation et lire le moniteur de bus.
 @objectif Trouver sur quelle sortie est câblée une charge et rechercher l'origine d'un dysfonctionnement.
 @formateur Maëlig Oger
-@date 21/10/2026
-@version 2
+@date 01/11/2026
+@version 3
 # AVANT DE COMMENCER
 La **Maquette KNX virtuelle** est une installation KNX en 3D dans l'ordinateur : tableau avec ses actionneurs, boutons, lampes, volet, chauffage. Elle sert à **tester ta programmation ETS5 sans matériel**, exactement comme sur une vraie maquette.
-- Elle s'ouvre dans **Microsoft Edge** ou **Google Chrome**.
+- Elle fait partie du site **MEV (Maquette Électrique Virtuelle)** et s'ouvre dans **Microsoft Edge** ou **Google Chrome**.
+- Le site est **réservé aux comptes** : ton formateur te donne un **identifiant** et un **mot de passe**.
 - Ton travail est **enregistré automatiquement** dans le navigateur de ton poste.
 - Elle reconnaît les vrais appareils de la box : boutons **Legrand**, **Zennio MINiBOX**, **Hager TXA624C**, **Zennio DIMinBOX**. Leurs paramètres ETS sont lus et respectés.
 ii 💡 Pré-requis : avoir fait le guide **ETS5 – Programmer une installation KNX en autonomie**, au moins jusqu'à l'export du projet (partie 3.9).
 ## Ouvrir la maquette
-1. Ouvre le site **Outils électricité** donné par le formateur (fichier **index.html**), puis clique sur l'onglet **Maquette KNX**.
-2. Si la fenêtre **« Qui travaille sur ce poste ? »** s'affiche : tape ton **nom**, ton **prénom** et ton **groupe**, puis clique sur **Commencer**.
-3. La maquette s'affiche avec la vue 3D en haut, le panneau de travail à gauche et le moniteur de bus en bas.
+1. Ouvre l'adresse du site **MEV** donnée par ton formateur (ou scanne le QR code du site). Tape ton **identifiant** (de la forme prenom.nom) et ton **mot de passe**, puis clique sur **Se connecter**.
+2. Clique sur **Maquette KNX** dans le menu.
+3. Si la fenêtre **« Qui travaille sur ce poste ? »** s'affiche : tape ton **nom**, ton **prénom** et ton **groupe**, puis clique sur **Commencer**.
+4. La maquette s'affiche avec la vue 3D en haut, le panneau de travail à gauche et le moniteur de bus en bas.
 ☐ La maquette est ouverte et mon nom est affiché en haut.
+ii 💡 Tu n'as pas ton identifiant, ou tu l'as oublié ? Demande-le à ton formateur : les apprenants ne créent pas leur compte eux-mêmes. Dans **Mon espace**, le bouton **Changer mon mot de passe** te permet de choisir le tien.
+ii 💡 L'entrée **Maquette KNX** n'apparaît pas dans le menu ? Ton formateur choisit les applications ouvertes à chaque groupe : ton groupe n'y a peut-être pas encore accès. Préviens-le.
 ## L'écran en un coup d'œil
 | Zone | Ce qu'on y trouve |
 | Barre du haut | **Ouvrir un projet ETS**, choix de la **cabine**, mode **Apprenti / Formateur**, **Fichier** (sauvegardes), **?** (visite guidée) |
@@ -180,6 +184,8 @@ Il contient la **mission** donnée par le formateur, les **tests de fonctionneme
 # PARTIE 9 – ENREGISTRER ET RENDRE SON TRAVAIL
 - Ton travail est **enregistré automatiquement** dans le navigateur de ce poste.
 - Pour le garder ou le reprendre sur un autre poste : **Fichier** → **Exporter la sauvegarde (.json)**. Pour le rouvrir : **Fichier** → **Charger une sauvegarde**.
+- Pour retrouver tes fichiers sur **n'importe quel ordinateur**, dépose-les dans **Mon espace** (menu du site) : clique sur **Ajouter des fichiers**, choisis le dossier **KNX**, puis ton fichier **.knxproj** ou ta sauvegarde **.json** (10 Mo maximum par fichier). Sur un autre poste, connecte-toi et clique sur **Télécharger**.
+- Un fichier déposé avec le même nom en **remplace** un ancien : donne un nom différent à chaque version si tu veux garder les anciennes.
 - Quand tu as terminé : **Vérifier** → **Terminer et enregistrer l'évaluation**.
 ☐ J'ai exporté ma sauvegarde sous le nom MISSION_NOM_Prénom.
 ---

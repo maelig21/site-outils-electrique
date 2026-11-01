@@ -1,6 +1,6 @@
 # Construit un guide Word à partir d'un fichier de contenu balisé.
 #  - par défaut : sur le gabarit A4 portrait du CFA (en-tête obligatoire, charte CFA) ;
-#  - avec -Neutre : document vierge aux couleurs du site « Outils électricité », sans charte ni nom d'établissement.
+#  - avec -Neutre : document vierge aux couleurs du site MEV, sans charte ni nom d'établissement.
 # Le gabarit d'origine n'est jamais modifié : on travaille sur une copie.
 param([string]$Contenu, [string]$SortieDocx, [string]$SortiePdf, [switch]$Neutre,
   [string]$Gabarit = 'C:\Users\maelig.oger\OneDrive - Batiment CFA Bretagne\Documents\Cours\_ressources_cfa\Gabarit A4 portrait.docx')
@@ -110,7 +110,7 @@ try {
   if ($Neutre) {
     # Page de garde neutre : bandeau, titre, objectifs, version (ni diplôme, ni compétences, ni nom de formateur)
     Reset-Para 'Normal'; $sel.ParagraphFormat.SpaceBefore = 120; $sel.ParagraphFormat.SpaceAfter = 6
-    $sel.Font.Size = 11; $sel.Font.Bold = 1; $sel.Font.Color = $VERT; $sel.TypeText('OUTILS ÉLECTRICITÉ  ·  GUIDE'); $sel.TypeParagraph()
+    $sel.Font.Size = 11; $sel.Font.Bold = 1; $sel.Font.Color = $VERT; $sel.TypeText('MEV  ·  GUIDE'); $sel.TypeParagraph()
     Reset-Para 'Normal'; $sel.ParagraphFormat.SpaceAfter = 18
     $bt = $sel.ParagraphFormat.Borders.Item(-3); $bt.LineStyle = 1; $bt.LineWidth = 36; $bt.Color = $JAUNE
     $sel.Font.Size = 26; $sel.Font.Bold = 1; $sel.Font.Color = $BLEU
@@ -217,7 +217,7 @@ try {
   # Numéro de page en pied de page (si absent)
   $pied = $d.Sections.Item(1).Footers.Item(1)
   if ($Neutre) {
-    $pied.Range.Text = 'Outils électricité  ·  ' + ($meta['titre'] -replace '^GUIDE\s*([–-]\s*)?', '').ToLower() -replace 'knx', 'KNX' -replace 'ets5', 'ETS5'
+    $pied.Range.Text = 'MEV  ·  ' + ($meta['titre'] -replace '^GUIDE\s*([–-]\s*)?', '').ToLower() -replace 'knx', 'KNX' -replace 'ets5', 'ETS5'
     $pied.Range.Font.Name = 'Arial'; $pied.Range.Font.Size = 8; $pied.Range.Font.Color = $GRIS_FONCE
   }
   if ($pied.PageNumbers.Count -eq 0 -and $pied.Range.Fields.Count -eq 0) { $null = $pied.PageNumbers.Add(2, $true) }
