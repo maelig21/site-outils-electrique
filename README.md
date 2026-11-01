@@ -119,6 +119,7 @@ pwsh -File sources/accueil/construire-accueil.ps1
 ```
 
 **Guides** : modifier `sources/guides/guide-*.txt`, puis lancer `construire-guide.ps1` (nécessite Microsoft Word).
+Les captures d'écran se placent avec une ligne « [image] dossier/fichier.png | légende » dans le fichier de contenu (chemin relatif à ce fichier) ;les originaux d'ETS5 sont dans `sources/guides/captures-ets5/` (la barre des tâches Windows est retirée et l'image réduite à la construction).
 Les PDF du site (`documents/`) sont en **version neutre** (couleurs du site, sans nom d'établissement) :
 
 ```powershell

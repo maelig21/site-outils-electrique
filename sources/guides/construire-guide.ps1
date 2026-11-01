@@ -10,6 +10,24 @@ $ErrorActionPreference = 'Stop'   # toute commande Word refusée arrête la cons
 $travail = Join-Path ([IO.Path]::GetTempPath()) ('guide-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $travail | Out-Null
 $docxTravail = Join-Path $travail 'guide.docx'; $pdfTravail = Join-Path $travail 'guide.pdf'
+
+# Prépare une capture d'écran pour le guide : retire la barre des tâches Windows (en bas), réduit à 1400 px de large, enregistre en JPEG.
+Add-Type -AssemblyName System.Drawing
+function Convert-Capture([string]$source, [string]$destination) {
+  $img = [System.Drawing.Image]::FromFile($source)
+  try {
+    $h = [int]($img.Height * 0.947)
+    $k = [Math]::Min(1.0, 1400.0 / $img.Width)
+    $bmp = New-Object System.Drawing.Bitmap([int]($img.Width * $k), [int]($h * $k))
+    $g = [System.Drawing.Graphics]::FromImage($bmp); $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.DrawImage($img, (New-Object System.Drawing.Rectangle(0, 0, $bmp.Width, $bmp.Height)), 0, 0, $img.Width, $h, [System.Drawing.GraphicsUnit]::Pixel)
+    $g.Dispose()
+    $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+    $params = New-Object System.Drawing.Imaging.EncoderParameters(1)
+    $params.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]88)
+    $bmp.Save($destination, $codec, $params); $bmp.Dispose()
+  } finally { $img.Dispose() }
+}
 if (-not $Neutre) { Copy-Item -LiteralPath $Gabarit -Destination $docxTravail -Force }
 
 # Couleurs (format BGR de Word). Les noms désignent un rôle : BLEU = couleur principale, JAUNE = soulignement / attention.
@@ -183,6 +201,25 @@ try {
     if ($l -match '^☐ (.*)$') {
       Reset-Para 'Guide Texte'; $sel.ParagraphFormat.LeftIndent = 8
       $sel.Font.Color = $BLEU; $sel.TypeText('☐  '); $sel.Font.Color = 0; Write-Rich $Matches[1]; $sel.TypeParagraph(); $i++; continue
+    }
+    if ($l -match '^\[image\] ([^|]+?)\s*(\|\s*(.*))?$') {
+      # Capture d'écran : « [image] dossier/fichier.png | légende » (chemin relatif au fichier de contenu)
+      $src = Join-Path (Split-Path -Parent (Resolve-Path -LiteralPath $Contenu)) $Matches[1].Trim()
+      $legende = $Matches[3]
+      if (-not (Test-Path -LiteralPath $src)) { throw "Image introuvable : $src" }
+      $jpg = Join-Path $travail ([IO.Path]::GetFileNameWithoutExtension($src) + '.jpg')
+      Convert-Capture $src $jpg
+      Reset-Para 'Guide Texte'; $sel.ParagraphFormat.Alignment = 1; $sel.ParagraphFormat.SpaceBefore = 6; $sel.ParagraphFormat.SpaceAfter = 2; $sel.ParagraphFormat.KeepWithNext = -1
+      $pic = $sel.InlineShapes.AddPicture($jpg, $false, $true)
+      $pic.LockAspectRatio = -1; if ($pic.Width -gt 440) { $pic.Width = 440 }
+      $sel.TypeParagraph()
+      Reset-Para 'Guide Texte'; $sel.ParagraphFormat.Alignment = 1; $sel.ParagraphFormat.KeepWithNext = 0; $sel.ParagraphFormat.SpaceAfter = 8
+      $sel.Font.Size = 9; $sel.Font.Italic = 1; $sel.Font.Color = $GRIS_FONCE
+      if ($legende) { $sel.TypeText($legende) }
+      $sel.TypeParagraph()
+      $sel.ParagraphFormat.Alignment = 0; $sel.ParagraphFormat.KeepWithNext = 0
+      $sel.Font.Size = 11; $sel.Font.Italic = 0; $sel.Font.Color = 0
+      $i++; continue
     }
     if ($l -match '^\|') {
       $rows = @(); while ($i -lt $corps.Count -and $corps[$i] -match '^\|') { $c = $corps[$i].Trim().Trim('|') -split '\s\|\s|\|'; $rows += , @($c | ForEach-Object { $_.Trim() }); $i++ }
