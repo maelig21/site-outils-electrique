@@ -1610,6 +1610,8 @@ const AutoCabin = (() => {
   const fmtTime = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const devTitle = rd => esc(rd.dev.name || rd.dev.product || rd.pa);
   const isFormateur = () => S.mode === 'formateur';
+  // corrigés masqués pour les apprenants dont le groupe n'a pas « exemples et corrigés » (compte du site MEV)
+  const corrigesMasques = () => { try { const a = JSON.parse(localStorage.getItem('mev:acces')); return !!(a && a.role === 'apprenant' && !a.exemples); } catch (e) { return false; } };
 
   // ---------------------------------------------------------------- environnement
   function sunPos(t, lat = 47.66, lon = -2.76) {
@@ -2784,7 +2786,7 @@ const AutoCabin = (() => {
       <p class="muted small">Chaque exercice installe des appareils simulés dans la cabine, sans liaisons. L'apprenti relie les adresses du plan d'adressage ; les tests et la comparaison au corrigé vérifient son travail.</p>
       ${KnxLibrary.LIB.map(sc => `<div class="card"><div class="row between"><b>${esc(sc.title)}</b><span class="badge">${esc(sc.theme)} · ${esc(sc.duree)}</span></div>
         <div class="muted small" style="margin:4px 0">${esc(sc.objectifs)}</div>
-        <div class="row"><button class="btn sm pri" data-act="lib-load" data-id="${sc.id}">Charger</button><button class="btn sm" data-act="lib-sol" data-id="${sc.id}">Charger avec le corrigé</button></div></div>`).join('')}</div>`;
+        <div class="row"><button class="btn sm pri" data-act="lib-load" data-id="${sc.id}">Charger</button>${corrigesMasques() ? '' : `<button class="btn sm" data-act="lib-sol" data-id="${sc.id}">Charger avec le corrigé</button>`}</div></div>`).join('')}</div>`;
   }
   function loadScenario(id, withSol) {
     const sc = KnxLibrary.LIB.find(x => x.id === id); if (!sc) return;
@@ -3427,7 +3429,7 @@ const AutoCabin = (() => {
           inp.click();
         },
         'opt-bso': () => { S.settings.atelierBso = t.checked; scene3d.applyOptions(); scene3d.placePlates(); renderAll(); save(); toast(t.checked ? 'BSO ajouté à la cabine.' : 'BSO retiré de la cabine.'); },
-        'lib-load': () => loadScenario(ds.id, false), 'lib-sol': () => loadScenario(ds.id, true),
+        'lib-load': () => loadScenario(ds.id, false), 'lib-sol': () => { if (!corrigesMasques()) loadScenario(ds.id, true); },
         'bus-readpa': () => { const r = sim.readPA(); toast(r.length ? `Adresse(s) en mode programmation : ${r.join(', ')}` : 'Aucun appareil ne répond : aucune LED de programmation allumée.', 4000); renderBus(); },
         'bus-clear': () => { busMeas = {}; renderBus(); },
         'bus-volt': () => { const v = sim.voltage(ds.pa); busMeas[ds.pa] = { volt: v }; (S.cfg.measures = S.cfg.measures || []).push({ pa: ds.pa, kind: 'tension', at: Date.now() }); save(); if (S.ui.center !== 'bus') toast(`Tension bus aux bornes de ${ds.pa} : ${v.toFixed(1)} V DC`); sim.log({ type: 'sys', src: 'Multimètre', ga: '—', value: `Tension bus aux bornes de ${ds.pa} : ${v.toFixed(1)} V DC` }); renderBus(); },
