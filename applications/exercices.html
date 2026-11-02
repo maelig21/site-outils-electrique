@@ -413,6 +413,16 @@
   { aide: ['Utilise un relais auxiliaire M1 pour mémoriser « obstacle détecté pendant la fermeture ».', 'Une ligne par mémoire, comme pour un moteur à deux sens.'],
     corrige: ['001 : contact **I6** (↓), contact **I7 inversé**, bobine **Q5**.', '002 : contact **Q5** (maintien, ↓).', '003 : contact **M1** (réouverture sur obstacle).', '004 : contact **Q6**, contact **I9 inversé**, bobine **M1**.', '005 : contact **I7**, bobine **T1** (retard à l\'enclenchement, 10 s).', '006 : contact **T1** (↓), contact **I8 inversé**, contact **Q5 inversé**, bobine **Q6**.', '007 : contact **Q6** (maintien).', '008 : contact **Q5** (↓) ; 009 : contact **Q6**, bobine **Q7**.', 'Solution proposée : à valider sur la maquette portail avant de la donner.'] });
 
+  paire({ id: 'portail-feu', titre: 'Portail avec feu orange de pré-signalisation', niveau: 3, duree: '60 min',
+    objectifs: ['Retarder un démarrage.', 'Faire clignoter une signalisation pendant un cycle.'],
+    contexte: 'Pour la sécurité des piétons, le portail ne démarre plus immédiatement. Un appui sur **S4** lance le cycle : le **feu orange H3 clignote** (1 s allumé, 1 s éteint) et, **3 secondes plus tard**, le portail s\'ouvre (**KM3**). H3 continue de clignoter pendant tout le mouvement. À l\'arrivée sur le fin de course **SQ1**, le portail s\'arrête et le feu s\'éteint.',
+    entrees: [E.S4, E.SQ1], sorties: [S.KM3, S.H3],
+    criteres: ['H3 clignote dès l\'appui sur S4.', 'KM3 (Q5) ne démarre qu\'après 3 s.', 'H3 clignote jusqu\'à l\'arrivée sur SQ1.', 'À SQ1, Q5 et Q7 retombent.', 'Le test a été fait en temps accéléré.'] },
+  { aide: ['Une mémoire (RS) représente « le cycle est en cours » ; tout le reste en dépend.', 'Deux blocs dépendent de cette mémoire : une temporisation de 3 s et un clignotant.'],
+    corrige: ['**RS cycle (B1)** : S ← I6 ; R ← I7 (fin de course : vaut 1 à l\'arrivée, sans NON).', '**Retard à l\'enclenchement (B2)**, 3 s : Trg ← B1. Sortie de B2 → **Q5**.', '**Générateur d\'impulsions asynchrone (B3)**, 1 s / 1 s : En ← B1. Sortie de B3 → **Q7**.', 'Quand I7 passe à 1, B1 retombe : B2 et B3 s\'arrêtent, Q5 et Q7 retombent.'] },
+  { aide: ['Une mémoire M1 « cycle en cours », en auto-maintien, coupée par le fin de course.', 'Un temporisateur de 3 s pour le moteur, deux temporisateurs qui se relancent pour le clignotement.'],
+    corrige: ['001 : contact **I6** (↓), contact **I7 inversé**, bobine **M1**.', '002 : contact **M1** (maintien).', '003 : contact **M1**, bobine **T1** (retard à l\'enclenchement, 3 s).', '004 : contact **T1**, bobine **Q5**.', '005 : contact **M1**, contact **T3 inversé**, bobine **T2** (retard à l\'enclenchement, 1 s).', '006 : contact **T2**, bobine **T3** (retard à l\'enclenchement, 1 s).', '007 : contact **T2**, bobine **Q7**.', 'Solution proposée : à valider sur la maquette portail avant de la donner.'] });
+
   // volet roulant : câblage du « Module seul » de la maquette (pas de volet sur la box)
   const VOLET_E = [['I1', 'BP1', 'Bouton montée (contact à fermeture)'], ['I2', 'BP2', 'Bouton descente (contact à fermeture)'], ['I3', 'BP3', 'Bouton stop (contact à fermeture)']];
   const VOLET_S = [['Q1', 'KM▲', 'Moteur du volet : montée'], ['Q2', 'KM▼', 'Moteur du volet : descente']];
