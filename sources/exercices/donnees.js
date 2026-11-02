@@ -29,7 +29,7 @@
       liste.push({
         id: techno + '-' + b.id, techno, type: b.type || 'programmer', niveau: b.niveau, duree: b.duree, titre: b.titre, comp: b.comp || 'CO4, CO5, CO7 (Titre Pro EEB : CP8)',
         objectifs: b.objectifs, contexte: b.contexte,
-        tableaux: [Object.assign({ titre: 'Câblage de la box' }, tabES(b.entrees || [], b.sorties || [], zelio))].concat(spec.tableaux || []),
+        tableaux: [Object.assign({ titre: b.cablage || 'Câblage de la box' }, tabES(b.entrees || [], b.sorties || [], zelio))].concat(spec.tableaux || []),
         consignes: spec.consignes || [
           'Avec ' + logiciel + ', crée un nouveau programme ' + langage + '.',
           'Écris le programme qui répond au cahier des charges.',
@@ -229,6 +229,21 @@
     corrige: ['**RS ouverture (B_O)** : S ← OU(I6 ; ET(B_F ; NON(I9))) ; R ← I7.', '**Retard à l\'enclenchement (B_T)**, 10 s : Trg ← I7.', '**RS fermeture (B_F)** : S ← B_T ; R ← OU(I8 ; B_O).', 'Sorties : Q5 ← B_O ; Q6 ← B_F ; Q7 ← OU(B_O ; B_F).', 'Solution proposée : à valider sur la maquette portail avant de la donner. Le sujet utilise des boucles de rétroaction entre blocs.'] },
   { aide: ['Utilise un relais auxiliaire M1 pour mémoriser « obstacle détecté pendant la fermeture ».', 'Une ligne par mémoire, comme pour un moteur à deux sens.'],
     corrige: ['001 : contact **I6** (↓), contact **I7 inversé**, bobine **Q5**.', '002 : contact **Q5** (maintien, ↓).', '003 : contact **M1** (réouverture sur obstacle).', '004 : contact **Q6**, contact **I9 inversé**, bobine **M1**.', '005 : contact **I7**, bobine **T1** (retard à l\'enclenchement, 10 s).', '006 : contact **T1** (↓), contact **I8 inversé**, contact **Q5 inversé**, bobine **Q6**.', '007 : contact **Q6** (maintien).', '008 : contact **Q5** (↓) ; 009 : contact **Q6**, bobine **Q7**.', 'Solution proposée : à valider sur la maquette portail avant de la donner.'] });
+
+  // volet roulant : câblage du « Module seul » de la maquette (pas de volet sur la box)
+  const VOLET_E = [['I1', 'BP1', 'Bouton montée (contact à fermeture)'], ['I2', 'BP2', 'Bouton descente (contact à fermeture)'], ['I3', 'BP3', 'Bouton stop (contact à fermeture)']];
+  const VOLET_S = [['Q1', 'KM▲', 'Moteur du volet : montée'], ['Q2', 'KM▼', 'Moteur du volet : descente']];
+  paire({ id: 'volet-roulant', cablage: 'Entrées et sorties du module (mode « Module seul »)', titre: 'Volet roulant : montée, descente et arrêt automatique', niveau: 3, duree: '60 min',
+    objectifs: ['Verrouiller deux sens de marche.', 'Arrêter un mouvement par temporisation.'],
+    contexte: 'Un **volet roulant** est commandé par trois boutons : **BP1** monte, **BP2** descend, **BP3** arrête. Le volet ne doit **jamais** monter et descendre en même temps : pour changer de sens, il faut d\'abord appuyer sur stop. Comme il n\'y a pas de fin de course, le moteur doit s\'arrêter **tout seul après 25 secondes** (la course complète dure 20 s). Dans la maquette, utilise le mode **Module seul**.',
+    entrees: VOLET_E, sorties: VOLET_S,
+    criteres: ['BP1 monte, BP2 descend, BP3 arrête.', 'Un appui sur BP2 pendant la montée (et inversement) ne fait rien.', 'Le moteur s\'arrête seul au bout de 25 s.', 'Q1 et Q2 ne sont jamais à 1 en même temps.', 'Le test de la temporisation a été fait en temps accéléré.'] },
+  { consignes: ['Avec LOGO!Soft Comfort, crée un nouveau programme en logigramme (FBD).', 'Écris le programme qui répond au cahier des charges.', 'Teste-le en **simulation**, puis (facultatif) avec la maquette LOGO! en mode **Module seul**.', 'Enregistre ton fichier sous le nom **NOM_Prenom_volet-roulant**.'],
+    aide: ['Un RS par sens, comme pour un moteur à deux sens.', 'BP3 est un contact à **fermeture** : il vaut 1 **quand on appuie**, comme un bouton vert.', 'Un bloc « retard à l\'enclenchement » démarre quand le moteur tourne ; sa sortie arrête les deux sens.'],
+    corrige: ['**RS montée (B1)** : S ← ET(I1 ; NON(B2)) ; R ← OU(I3 ; B3).', '**RS descente (B2)** : S ← ET(I2 ; NON(B1)) ; R ← OU(I3 ; B3).', '**Retard à l\'enclenchement (B3)**, 25 s : Trg ← OU(B1 ; B2).', 'Q1 ← B1 ; Q2 ← B2.', 'Ici I3 est à **fermeture** : **pas de NON** sur le stop (à ne pas confondre avec S3 de la box).', 'À vérifier avec votre version du logiciel : les liaisons entre B1 et B2 forment une boucle de rétroaction.'] },
+  { consignes: ['Avec Zelio Soft, crée un nouveau programme en langage à contacts (LD).', 'Écris le programme qui répond au cahier des charges.', 'Teste-le en **simulation**, puis (facultatif) avec la maquette Zelio en mode **Module seul**.', 'Enregistre ton fichier sous le nom **NOM_Prenom_volet-roulant**.'],
+    aide: ['Deux lignes d\'auto-maintien, une par sens, avec un contact **inversé** de l\'autre sens.', 'BP3 est un contact à **fermeture** : pour arrêter, il faut un contact **inversé** de I3 en série.', 'Un temporisateur T1 « retard à l\'enclenchement » (type A) démarre quand un sens est actif.'],
+    corrige: ['001 : contact **I1** (↓), contact **I3 inversé**, contact **Q2 inversé**, contact **T1 inversé**, bobine **Q1**.', '002 : contact **Q1** (maintien).', '003 : contact **I2** (↓), contact **I3 inversé**, contact **Q1 inversé**, contact **T1 inversé**, bobine **Q2**.', '004 : contact **Q2** (maintien).', '005 : contact **Q1** (↓), bobine **T1** (type A, retard à l\'enclenchement, 25 s).', '006 : contact **Q2**.', 'Ici I3 est à **fermeture** : il faut un contact **inversé** en série pour l\'arrêt (à ne pas confondre avec S3 de la box).'] });
 
   // ---- KNX
   liste.push(Object.assign({}, kBase, { id: 'knx-va-et-vient', type: 'programmer', niveau: 1, duree: '35 min', titre: 'Un éclairage commandé de deux endroits',
