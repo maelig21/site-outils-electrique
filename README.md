@@ -127,8 +127,8 @@ Les PDF du site (`documents/`) sont en **version neutre** (couleurs du site, san
 ```powershell
 pwsh -File sources/guides/construire-guide.ps1 -Neutre -Contenu sources/guides/guide-ets5.txt -SortieDocx ets5.docx -SortiePdf "documents/Guide ETS5 - Programmer une installation KNX en autonomie.pdf"
 pwsh -File sources/guides/construire-guide.ps1 -Neutre -Contenu sources/guides/guide-maquette.txt -SortieDocx maquette.docx -SortiePdf "documents/Guide - Utiliser la maquette KNX virtuelle.pdf"
-pwsh -File sources/guides/construire-guide.ps1 -Neutre -Contenu sources/guides/guide-logo.txt -SortieDocx logo.docx -SortiePdf "documents/Guide - Programmer un automate LOGO! (maquette virtuelle).pdf"
-pwsh -File sources/guides/construire-guide.ps1 -Neutre -Contenu sources/guides/guide-zelio.txt -SortieDocx zelio.docx -SortiePdf "documents/Guide - Programmer un relais Zelio (maquette virtuelle).pdf"
+pwsh -File sources/guides/construire-guide.ps1 -Neutre -Contenu sources/guides/guide-logo.txt -SortieDocx logo.docx -SortiePdf "documents/Guide - Prendre en main LOGO!Soft Comfort.pdf"
+pwsh -File sources/guides/construire-guide.ps1 -Neutre -Contenu sources/guides/guide-zelio.txt -SortieDocx zelio.docx -SortiePdf "documents/Guide - Prendre en main Zelio Soft.pdf"
 ```
 
 Sans `-Neutre`, le guide est construit sur le gabarit Word d'un établissement (paramètre `-Gabarit`),
