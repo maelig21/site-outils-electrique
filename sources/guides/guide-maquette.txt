@@ -31,7 +31,7 @@ ii 💡 L'entrée **Maquette KNX** n'apparaît pas dans le menu ? Ton formateur 
 | Menu de gauche | **Piloter**, **Programmer**, **Vérifier**, **Dépanner**, **Ambiance** |
 | Vue 3D | Boutons **3D / Plan / Ligne bus**, **Vue d'ensemble / Tableau / Commandes**, en bas **Télégrammes / Sans plafond / Câblage**, en haut à droite l'**horloge** |
 | Bas de l'écran | **Moniteur de bus** et **Chronogramme** |
-[image] captures-maquette-knx/0-ecran-ensemble.jpg | L'écran de la maquette : menu à gauche, vue 3D au centre, moniteur de bus en bas.
+[image] captures-maquette-knx/0-ecran-ensemble.png | L'écran de la maquette : menu à gauche, vue 3D au centre, moniteur de bus en bas.
 ---
 # PARTIE 1 – SE REPÉRER DANS LA MAQUETTE
 ## 1.1 Se déplacer en 3D
@@ -62,7 +62,7 @@ En bas de l'écran, le **moniteur de bus** affiche chaque télégramme, comme le
 - **Écrire** et **Lire** envoient toi-même un télégramme sur une adresse de groupe, comme avec ETS.
 ## 1.4 Voir les télégrammes en 3D
 Avec le bouton **Télégrammes** activé, chaque télégramme est dessiné : un **rond jaune** part du bouton et va jusqu'à l'actionneur, puis une **impulsion rouge** va de l'actionneur à la lampe. La lampe s'allume **quand l'impulsion arrive**.
-[image] captures-maquette-knx/1-telegrammes-3d-et-moniteur.jpg | Un appui sur un bouton : le télégramme (rond jaune) part dans la 3D et s'inscrit dans le moniteur de bus.
+[image] captures-maquette-knx/1-telegrammes-3d-et-moniteur.png | Un appui sur « On » : le télégramme (rond jaune) part du bouton vers l'actionneur, l'impulsion rouge va à la lampe, qui s'allume. Le moniteur affiche les deux télégrammes.
 ii 💡 Désactive **Télégrammes** pour que tout réagisse instantanément.
 ---
 # PARTIE 2 – LE PRINCIPE À RETENIR
@@ -82,7 +82,7 @@ Dans ETS5 : **Fermer le Projet** → **Vue d'ensemble** → **Projets** → sél
 3. Un message confirme l'import : « … importé : 4 appareils, 11 adresses ».
 4. La **cabine adaptée au projet** est construite : tableau, boutons, lampes, volet selon ton projet.
 5. Tous les appareils sont en **sortie d'usine** : rien ne fonctionne encore. C'est normal (partie 2).
-[image] captures-maquette-knx/3-2-projet-importe.jpg | Le message d'import et la « cabine adaptée au projet » : les 4 appareils sont à programmer.
+[image] captures-maquette-knx/3-2-projet-importe.png | Le message d'import et la « cabine adaptée au projet » : les 4 appareils sont à programmer.
 ☐ Mon projet est importé.
 ## 3.3 Contrôler ce qui a été lu
 Ouvre **Programmer** → **Appareils**, puis clique sur un appareil pour voir sa fiche :
@@ -98,26 +98,26 @@ Tout se fait dans **Programmer** → **Appareils**, dans le cadre **Programmatio
 | Application à programmer | Programmer l'application |
 | Modifié – à reprogrammer | Le projet a changé : reprogrammer l'application |
 | À jour (vert) | Rien : l'appareil fonctionne avec le projet actuel |
-[image] captures-maquette-knx/4-liste-appareils-sortie-usine.jpg | Programmer → Appareils : chaque appareil affiche son état et ses boutons.
+[image] captures-maquette-knx/4-liste-appareils-sortie-usine.png | Programmer → Appareils : chaque appareil affiche son état et ses boutons.
 ## 4.1 Programmer l'adresse physique
 1. Sur la ligne de l'appareil, clique sur **Programmer l'adresse physique**.
 2. La fiche de l'appareil s'entoure de **jaune**, et l'appareil est entouré de jaune dans la 3D. Un cadre orange indique : **« ETS attend l'appui sur un bouton de programmation »**.
 3. Appuie sur le bouton **Prog** de l'appareil (voir 4.2).
 4. Le moniteur affiche **« Adresse physique 1.1.x programmée »**. La LED de programmation s'éteint.
-[image] captures-maquette-knx/4-1-attente-bouton-prog.jpg | Le cadre orange attend l'appui sur le bouton Prog de l'appareil (ici, avec les raccourcis « Prog … »).
-[image] captures-maquette-knx/4-1-adresse-programmee.jpg | Le message confirme l'adresse physique 1.1.1 ; il reste à programmer l'application.
+[image] captures-maquette-knx/4-1-attente-bouton-prog.png | Le cadre orange attend l'appui sur le bouton Prog de l'appareil (ici, avec les raccourcis « Prog … »).
+[image] captures-maquette-knx/4-1-adresse-programmee.png | Le message confirme l'adresse physique 1.1.1 ; il reste à programmer l'application.
 ## 4.2 Où est le bouton Prog ?
 - **Bouton-poussoir** (plaque au mur) : comme en vrai, le bouton Prog est **derrière**. Dans l'onglet Programmer, **clique sur la plaque en 3D** : elle sort du mur et se retourne. Clique sur le bouton rouge **PROG** : la petite **LED** rouge à côté s'allume. Clique **à côté** de la plaque pour la remettre en place.
 - **Module du tableau** (actionneur) : clique sur le module en 3D, puis sur **Bouton prog.** dans la fenêtre qui s'ouvre. Tu peux aussi passer par la vue **Ligne bus** (partie 8).
 - **Raccourci** : le cadre orange propose aussi un bouton **Prog …** pour chaque appareil.
-[image] captures-maquette-knx/4-2-bouton-prog-derriere-plaque.jpg | Derrière la plaque : le bouton rouge PROG et sa LED, comme sur une vraie installation.
+[image] captures-maquette-knx/4-2-bouton-prog-derriere-plaque.png | Derrière la plaque : le bouton rouge PROG et sa LED, comme sur une vraie installation.
 !! ⚠️ Si tu appuies sur le bouton Prog du **mauvais appareil**, c'est lui qui reçoit l'adresse. Le moniteur te le signale.
 ## 4.3 Programmer l'application
 1. Clique sur **Programmer l'application**.
 2. Le téléchargement dure une seconde, puis l'état passe à **À jour**.
 3. Fais-le pour **tous les appareils**.
-[image] captures-maquette-knx/4-3-appareil-a-jour.jpg | Après « Programmer l'application » : l'appareil 1.1.1 passe à « À jour ».
-[image] captures-maquette-knx/4-4-tous-a-jour.jpg | Les quatre appareils sont « À jour » : l'installation peut fonctionner.
+[image] captures-maquette-knx/4-3-appareil-a-jour.png | Après « Programmer l'application » : l'appareil 1.1.1 passe à « À jour ».
+[image] captures-maquette-knx/4-4-tous-a-jour.png | Les quatre appareils sont « À jour » : l'installation peut fonctionner.
 ☐ Tous mes appareils sont « À jour ».
 ## 4.4 Les messages d'erreur, comme dans ETS
 | Message | Ce qui se passe |
@@ -133,7 +133,7 @@ Ouvre **Piloter**. La partie **Boutons et entrées** affiche chaque bouton avec 
 - **Clic** sur une touche = **appui court**. **Maintenir** le clic = **appui long** (volet, variation…).
 - Sous chaque touche : sa **fonction** (ex. « Commutation · court : inversion »), l'**adresse envoyée** (ex. **→ 1/1/1 L1**) et l'**état reçu** (ex. **état ← 1/2/1 L1**).
 - Tu peux aussi cliquer directement sur les touches des plaques dans la **3D**.
-[image] captures-maquette-knx/5-1-piloter-boutons.jpg | Piloter : chaque touche indique sa fonction, l'adresse envoyée (→) et l'état reçu (←).
+[image] captures-maquette-knx/5-1-piloter-boutons.png | Piloter : chaque touche indique sa fonction, l'adresse envoyée (→) et l'état reçu (←).
 ## 5.2 Commander directement les sorties
 La partie **Visu** (en bas de Piloter) commande les sorties sans passer par les boutons : **On / Off**, **▲ ■ ▼** pour un volet, curseur en %. Pratique pour vérifier qu'une sortie et sa lampe fonctionnent.
 ## 5.3 Vérifier le résultat
@@ -141,7 +141,7 @@ La partie **Visu** (en bas de Piloter) commande les sorties sans passer par les 
 2. Regarde la **3D** : la lampe s'allume, le volet bouge.
 3. Regarde le **voyant** de la touche : il suit le retour d'état.
 4. Regarde le **moniteur** : l'ordre part sur l'adresse de commande, puis l'actionneur renvoie l'état.
-[image] captures-maquette-knx/5-3-moniteur-telegrammes.jpg | Le moniteur : les lignes violettes racontent la programmation ETS, puis l'ordre (1/1/1) et le retour d'état (1/2/1).
+[image] captures-maquette-knx/5-3-moniteur-telegrammes.png | Le moniteur après des appuis sur « On » puis « Off » : l'ordre part sur 1/1/1, puis la MINiBOX renvoie l'état sur 1/2/1. Les lignes violettes racontent la programmation ETS.
 ✅ Vérifie : la maquette fait **exactement** ce que tu as prévu dans ETS. Sinon, l'erreur vient de ta programmation : corrige-la dans ETS, exporte, ouvre de nouveau le projet et reprogramme.
 ---
 # PARTIE 6 – CABINE ATELIER : TROUVER LES SORTIES
@@ -152,7 +152,7 @@ Dans la **Cabine atelier type**, le câblage est **fixe**, comme sur une vraie m
 4. La fenêtre **Tableau · repères des fils** dessine chaque module avec ses sorties **S1, S2…** et, sous chaque sortie, le fil qui part avec son repère.
 5. Lis sur quelle sortie part le fil de la charge voulue (exemple : **L3** part de la sortie **S3** de l'**Actionneur 1**).
 6. Programme cette sortie dans ETS.
-[image] captures-maquette-knx/6-cablage-atelier.jpg | Cabine atelier type avec « Câblage » : chaque charge porte un repère (L1 à L4, LV1…) relié à une sortie.
+[image] captures-maquette-knx/6-cablage-atelier.png | Cabine atelier type avec « Câblage » : chaque charge porte un repère (L1 à L4, LV1…) relié à une sortie.
 ii 💡 Au-dessus de chaque module, la fenêtre indique l'appareil de ton projet qui y est installé (ex. « 1.1.3 · MINiBOX 40 v3 »). Le fil d'une sortie passe en **orange** quand elle est active.
 !! ⚠️ C'est le **numéro de sortie** programmé dans ETS qui compte. Si tu programmes la sortie 2 en pensant allumer L1, c'est **L2** qui s'allume.
 ---
@@ -169,7 +169,7 @@ L'onglet **Ambiance** sert à tester les fonctions qui dépendent de l'heure ou 
 | Gel | L'alarme gel, le chauffage hors-gel |
 - La **manche à air** à côté de la cabine montre la force du vent ; la pluie et les nuages se voient en 3D. Le **bandeau** en bas à droite de la 3D résume l'heure, la luminosité, la température et le vent.
 - **Horloge** (en haut à droite de la 3D) : **×10**, **×60**, **×600** accélèrent le temps. Indispensable pour tester une **minuterie d'escalier** ou une **programmation horaire** sans attendre.
-[image] captures-maquette-knx/7-ambiance.jpg | L'onglet Ambiance : jour / nuit et scénarios météo.
+[image] captures-maquette-knx/7-ambiance.png | L'onglet Ambiance : jour / nuit et scénarios météo.
 ---
 # PARTIE 8 – CHERCHER LES ERREURS
 ## 8.1 Méthode de recherche de panne
@@ -191,7 +191,7 @@ L'onglet **Ambiance** sert à tester les fonctions qui dépendent de l'heure ou 
 - Clique sur un appareil de la ligne pour : **mesurer la tension bus** (21 à 30 V attendus), **appuyer sur son bouton de programmation**, **lire les infos de l'appareil** (comme ETS), **remplacer l'appareil**.
 - **Lire les adresses en mode programmation** : affiche l'adresse des appareils dont la LED Prog est allumée.
 - **Recherche de pannes** : quand le formateur a introduit des pannes, choisis l'**appareil en cause**, le **type de panne**, écris **ce que tu as observé**, puis **Valider le diagnostic**.
-[image] captures-maquette-knx/8-2-ligne-bus.jpg | Dépanner → Afficher la ligne bus : tous les appareils de la ligne 1.1.
+[image] captures-maquette-knx/8-2-ligne-bus.png | Dépanner → Afficher la ligne bus : tous les appareils de la ligne 1.1.
 ## 8.3 L'onglet Vérifier
 Il contient la **mission** donnée par le formateur, les **tests de fonctionnement** (bouton **Lancer les tests**) et ton **évaluation**.
 ---
@@ -201,7 +201,7 @@ Il contient la **mission** donnée par le formateur, les **tests de fonctionneme
 - Pour retrouver tes fichiers sur **n'importe quel ordinateur**, dépose-les dans **Mon espace** (menu du site) : clique sur **Ajouter des fichiers**, choisis le dossier **KNX**, puis ton fichier **.knxproj** ou ta sauvegarde **.json** (10 Mo maximum par fichier). Sur un autre poste, connecte-toi et clique sur **Télécharger**.
 - Un fichier déposé avec le même nom en **remplace** un ancien : donne un nom différent à chaque version si tu veux garder les anciennes.
 - Quand tu as terminé : **Vérifier** → **Terminer et enregistrer l'évaluation**.
-[image] captures-maquette-knx/9-fichier-sauvegarde.jpg | Fichier : exporter ou charger une sauvegarde.
+[image] captures-maquette-knx/9-fichier-sauvegarde.png | Fichier : exporter ou charger une sauvegarde.
 ☐ J'ai exporté ma sauvegarde sous le nom MISSION_NOM_Prénom.
 ---
 # PARTIE 10 – DÉFIS
