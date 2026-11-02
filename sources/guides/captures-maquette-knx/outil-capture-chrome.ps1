@@ -9,6 +9,7 @@
 #   pwsh -File outil-capture-chrome.ps1 -Capture fichier.png            capture la page
 #   pwsh -File outil-capture-chrome.ps1 -Arreter                        ferme Chrome
 # Les options se combinent dans cet ordre : Aller, Js, Clic, Molette, Attendre (ms), Capture.
+#   (en mode -Etapes, « presser » et « relacher » maintiennent / lâchent un bouton de souris : bouton poussoir maintenu)
 #   pwsh -File outil-capture-chrome.ps1 -Etapes etapes.json            exécute une liste d'étapes (JSON : aller, js, clic, molette, attendre, capture) dans une seule connexion
 param([switch]$Demarrer, [switch]$Arreter, [string]$Aller, [string]$Js, [string]$Clic, [string]$Molette, [int]$Attendre = 0, [string]$Capture, [string]$Etapes,
   [int]$Largeur = 1280, [int]$Hauteur = 800, [int]$Port = 9333)
@@ -56,6 +57,15 @@ function Etape($e) {
     $x, $y = $e.clic -split ','; $p = @{ x = [double]$x; y = [double]$y; button = 'left'; clickCount = 1 }
     Cdp 'Input.dispatchMouseEvent' ($p + @{ type = 'mouseMoved' }) | Out-Null
     Cdp 'Input.dispatchMouseEvent' ($p + @{ type = 'mousePressed' }) | Out-Null
+    Cdp 'Input.dispatchMouseEvent' ($p + @{ type = 'mouseReleased' }) | Out-Null
+  }
+  if ($e.presser) {
+    $x, $y = $e.presser -split ','; $p = @{ x = [double]$x; y = [double]$y; button = 'left'; clickCount = 1 }
+    Cdp 'Input.dispatchMouseEvent' ($p + @{ type = 'mouseMoved' }) | Out-Null
+    Cdp 'Input.dispatchMouseEvent' ($p + @{ type = 'mousePressed' }) | Out-Null
+  }
+  if ($e.relacher) {
+    $x, $y = $e.relacher -split ','; $p = @{ x = [double]$x; y = [double]$y; button = 'left'; clickCount = 1 }
     Cdp 'Input.dispatchMouseEvent' ($p + @{ type = 'mouseReleased' }) | Out-Null
   }
   if ($e.molette) {

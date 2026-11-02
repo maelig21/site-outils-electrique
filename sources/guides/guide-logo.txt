@@ -1,0 +1,214 @@
+@titre GUIDE – PROGRAMMER UN AUTOMATE LOGO! AVEC LA MAQUETTE VIRTUELLE
+@diplome CAP Électricien(ne) (adaptable Titre Pro EEB)
+@matiere Enseignement professionnel – Automatismes
+@annee 1ère et 2ème année
+@competences CO4, CO5, CO7 (Titre Pro EEB : CP8)
+@objectif Comprendre ce qu'est un automate programmable (entrées, programme, sorties).
+@objectif Écrire un programme en logigramme (blocs ET, OU, RS, télérupteur, temporisations).
+@objectif Tester le programme sur la box 3D et sur le module LOGO! seul.
+@objectif Trouver pourquoi un programme ne fait pas ce qu'on attend.
+@formateur Maëlig Oger
+@date 02/11/2026
+@version 1
+# COMMENT UTILISER CE GUIDE
+Ce guide se fait **seul, à ton rythme**, sur l'ordinateur. Tu n'as besoin d'aucun logiciel à installer : tout se passe dans la **Maquette LOGO! virtuelle** du site MEV. Tu n'as jamais programmé d'automate ? Pas de problème : on part de zéro.
+- Lis la partie 1 avant de toucher à la maquette : sans elle, la suite est incompréhensible.
+- Les étapes numérotées se font **dans l'ordre**.
+- Quand tu vois une case ☐, coche-la quand c'est fait.
+- Les encadrés jaunes ⚠️ signalent un **piège**. Les encadrés bleus 💡 donnent une **astuce**. L'encadré ✅ te dit comment **vérifier** ton travail.
+ii 💡 Tu peux commencer par ce guide ou par celui de la maquette KNX : ils sont **indépendants**. Le principe « une entrée commande une sortie » est le même, seule la manière de programmer change.
+| Partie | Contenu | Durée indicative |
+| 1 | Comprendre un automate avant de programmer | 20 min |
+| 2 | Découvrir la maquette | 20 min |
+| 3 | Mission 1 : allumer les luminaires avec un bouton | 20 min |
+| 4 | Mission 2 : un télérupteur | 20 min |
+| 5 | Mission 3 : marche / arrêt d'un moteur avec auto-maintien | 45 min |
+| 6 | Le module LOGO! seul et les exemples | 30 min |
+| 7 | Les erreurs fréquentes | à consulter |
+| 8 | Défis et auto-évaluation | 20 min |
+---
+# PARTIE 1 – COMPRENDRE UN AUTOMATE AVANT DE PROGRAMMER
+## 1.1 Câblage classique ou automate ?
+Dans une installation **à relais et contacteurs** (logique câblée), la fonction dépend des **fils** : pour changer le fonctionnement, il faut **recâbler**.
+Avec un **automate programmable** comme le **LOGO!**, on câble **une seule fois** : les boutons sur les **entrées**, les récepteurs (contacteurs, lampes) sur les **sorties**. Le **programme** décide ensuite quelle entrée commande quelle sortie. Pour changer la fonction, on **reprogramme**, sans toucher aux fils.
+| Logique câblée | Automate programmable |
+| La fonction dépend du câblage | La fonction dépend du programme |
+| Modifier = recâbler | Modifier = reprogrammer |
+| Beaucoup de relais et de fils | Un seul module, peu de fils |
+## 1.2 Les trois éléments à connaître
+- **Les entrées (I1, I2, I3…)** : elles reçoivent l'état des boutons et des capteurs. Une entrée vaut **1** (présence de tension) ou **0** (absence).
+- **Le programme** : il lit les entrées et calcule ce que doivent faire les sorties. C'est ce que tu écris.
+- **Les sorties (Q1, Q2, Q3…)** : elles commandent les récepteurs : bobines de contacteurs, voyants, lampes. Une sortie vaut **1** (elle agit) ou **0** (elle n'agit pas).
+ii 💡 L'automate **ne commande pas directement un moteur** : la sortie Q commande la **bobine d'un contacteur**, et c'est le contacteur qui alimente le moteur.
+## 1.3 Le vocabulaire
+| Mot | Ce que ça veut dire | Exemple |
+| Entrée | Point où l'on raccorde un bouton ou un capteur | I1 |
+| Sortie | Point où l'on raccorde un récepteur | Q1 |
+| Bloc | Une fonction du programme (ET, OU, mémoire…) | B1 |
+| Logigramme | Programme dessiné avec des blocs reliés (FBD) | ET → sortie |
+| Auto-maintien | La sortie reste à 1 après l'appui, jusqu'à un ordre d'arrêt | marche / arrêt |
+| Temporisation | Un délai avant ou après un événement | 30 s |
+| Contact à fermeture | Contact qui **ferme** quand on appuie : l'entrée passe à 1 | bouton vert |
+| Contact à ouverture | Contact qui **ouvre** quand on appuie : l'entrée passe à **0** | bouton rouge d'arrêt |
+## 1.4 Un piège classique : le contact à ouverture
+Un bouton d'arrêt rouge est câblé en **contact à ouverture** : au repos, il laisse passer le courant, donc son entrée vaut **1**. Quand on **appuie**, le contact s'ouvre et l'entrée passe à **0**. C'est le **contraire** d'un bouton vert. Si tu l'oublies, ton arrêt ne fonctionnera pas : on le verra dans la mission 3.
+✅ Vérifie : sans regarder, quelle est la valeur de l'entrée d'un bouton d'arrêt rouge **au repos** ? Réponse : **1**.
+---
+# PARTIE 2 – DÉCOUVRIR LA MAQUETTE
+## 2.1 Ouvrir la maquette
+1. Ouvre le site **MEV** à l'adresse donnée par ton formateur et connecte-toi (identifiant et mot de passe de ton compte).
+2. Dans le menu en haut, clique sur **Maquette LOGO!**. Si elle n'apparaît pas, ton groupe n'y a pas encore accès : préviens ton formateur.
+3. La maquette s'ouvre sur la **box 3D**, avec un écran LOGO! et la liste des entrées à droite.
+ii 💡 Ton travail est enregistré automatiquement dans le navigateur de ton poste. Pour le garder ou le retrouver sur un autre ordinateur, utilise **Enregistrer le programme** puis dépose le fichier dans **Mon espace** (voir la partie 6).
+## 2.2 Les trois modes
+| Mode | À quoi il sert |
+| Box 3D | Une box complète : coffret, pupitre de boutons, moteur, portail, luminaires. Le câblage est **fixe**, comme une vraie maquette. |
+| Box du projet | Une box construite d'après un schéma de câblage que ton formateur te donne. |
+| Module seul | Le module LOGO! avec ses entrées et ses sorties, sans la box : pratique pour s'entraîner. |
+## 2.3 La box 3D en un coup d'œil
+[image] captures-logo/0-box-3d.png | La box 3D : le coffret, le pupitre, le moteur et le portail, avec à droite l'écran LOGO! et les entrées.
+- **Glisser** avec la souris : tourner autour de la box. **Clic droit** ou **clic molette** : déplacer. **Molette** : zoomer.
+- Les boutons **Vue d'ensemble, Coffret, Pupitre, Moteur, Portail** te placent directement devant chaque partie.
+- **Repères** affiche ou cache les étiquettes (S1, KM1, H1…) sur la box.
+- À droite, la liste des **entrées** : chaque ligne a un bouton pour agir comme sur la vraie box (**Appuyer**, **Enclencher**, **Déclencher**, **Poser obstacle**…).
+- **STOP** arrête l'automate, **Remise à zéro** remet tout à l'état de départ.
+- Le sélecteur **Temps réel / ×10 / ×60** accélère le temps : indispensable pour tester une temporisation sans attendre.
+- **Dossier technique** ouvre la documentation de la box.
+## 2.4 Ce qui est câblé sur la box
+Le câblage est **fixe** : il ne change pas avec ton programme. À toi de savoir ce qui est raccordé où.
+| Entrée | Repère | Ce que c'est |
+| I1 | S1 | Bouton marche avant (vert, à fermeture) |
+| I2 | S2 | Bouton marche arrière (vert, à fermeture) |
+| I3 | S3 | Bouton arrêt (rouge, à ouverture) |
+| I4 | S0 | Arrêt d'urgence coup de poing (à ouverture) |
+| I5 | F2 | Relais thermique du moteur (à ouverture) |
+| I6 | S4 | Bouton ouverture portail |
+| I7 | SQ1 | Fin de course portail ouvert |
+| I8 | SQ2 | Fin de course portail fermé |
+| I9 | B1 | Cellule photoélectrique du portail (1 = passage libre) |
+| I10 | B2 | Détecteur de présence de l'atelier |
+| I11 | B3 | Interrupteur crépusculaire (1 = nuit) |
+| I12 | S5 | Bouton poussoir de l'éclairage de l'atelier |
+| Sortie | Repère | Ce que c'est |
+| Q1 | KM1 | Contacteur moteur, sens avant |
+| Q2 | KM2 | Contacteur moteur, sens arrière |
+| Q3 | H1 | Voyant vert « marche » |
+| Q4 | H2 | Voyant rouge « défaut » |
+| Q5 | KM3 | Contacteur portail, ouverture |
+| Q6 | KM4 | Contacteur portail, fermeture |
+| Q7 | H3 | Feu orange du portail |
+| Q8 | E1-E2 | Luminaires de l'atelier |
+!! ⚠️ Remarque que **I3, I4 et I5 sont déjà allumées au repos** : ce sont des contacts à ouverture (voir 1.4). Sur la capture ci-dessus, tu vois leur voyant vert alors que personne n'a appuyé.
+## 2.5 L'éditeur de programme
+Sous la box, la zone **Programme en fonctionnement** contient le programme. Les boutons :
+- **Modifier le programme** : passer en mode modification ;
+- **Nouveau programme** : repartir d'un programme vide ;
+- **Enregistrer le programme** : sauvegarder dans un fichier.
+En mode modification, tu **ajoutes des blocs** (ET, OU, NON, RS, télérupteur, retards, minuterie, clignoteur, compteur) et des **sorties Q**. Pour chaque bloc ou sortie, tu choisis **ce qui est raccordé** sur chaque entrée dans une liste (I1, I2…, ou le résultat d'un autre bloc B1, B2…). La case **¬** à côté inverse l'entrée (0 devient 1 et inversement). Le programme **tourne aussitôt** : pas de bouton « envoyer ».
+☐ J'ai repéré le menu, les entrées, les sorties et la zone programme.
+---
+# PARTIE 3 – MISSION 1 : ALLUMER LES LUMINAIRES AVEC UN BOUTON
+**But** : tant que tu **appuies** sur le bouton S5, les luminaires de l'atelier (Q8) sont allumés.
+## 3.1 Écrire le programme
+1. Clique sur **Nouveau programme** (tu peux confirmer le remplacement).
+2. Clique sur **+ Sortie Q**.
+3. Dans la ligne qui apparaît, choisis la sortie **Q8**.
+4. Dans « commandé(e) par », choisis **I12**.
+[image] captures-logo/2-mission1-programme.png | Le programme : Q8 est commandée par I12. Aucun bloc n'est nécessaire.
+## 3.2 Tester
+1. Fais défiler jusqu'aux entrées et **maintiens** le bouton **Appuyer** de la ligne I12.
+2. Regarde la sortie Q8 : son voyant s'allume tant que tu maintiens.
+3. Relâche : elle s'éteint.
+[image] captures-logo/2-mission1-appui.png | Pendant l'appui : l'entrée I12 est à 1 (voyant vert) et la sortie Q8 aussi.
+ii 💡 C'est le programme le plus simple possible : une sortie reliée **directement** à une entrée. Il reproduit un câblage classique « bouton + lampe » : la lampe est allumée seulement pendant l'appui.
+✅ Vérifie : Q8 s'allume quand tu appuies sur I12, et s'éteint quand tu relâches.
+☐ Ma mission 1 fonctionne.
+---
+# PARTIE 4 – MISSION 2 : UN TÉLÉRUPTEUR
+**But** : un appui **allume** les luminaires, l'appui suivant les **éteint**. Le bouton est le même (S5), mais le comportement est complètement différent : **sans toucher à un fil**.
+## 4.1 Écrire le programme
+1. Clique sur **Nouveau programme**.
+2. Clique sur **+ Télérupteur** : un bloc **B1** apparaît.
+3. Pour son entrée **Trg** (déclenchement), choisis **I12**.
+4. Clique sur **+ Sortie Q**, choisis **Q8**.
+5. Dans « commandé(e) par », choisis **B1** (le bloc, et non plus l'entrée).
+[image] captures-logo/3-mission2-programme.png | Le télérupteur B1 est déclenché par I12 ; Q8 est commandée par B1.
+## 4.2 Tester
+1. Appuie une fois sur **Appuyer** (I12), puis relâche : Q8 reste **allumée**.
+2. Appuie de nouveau : Q8 s'éteint.
+[image] captures-logo/3-mission2-allume.png | Après un appui et un relâchement : Q8 reste allumée.
+ii 💡 Le bloc **télérupteur** mémorise son état et change à chaque appui sur son entrée Trg. L'entrée **R (raz)** remet le télérupteur à zéro : tu peux la laisser vide ici.
+✅ Vérifie : un appui allume, l'appui suivant éteint, et la lumière reste allumée entre les deux.
+☐ Ma mission 2 fonctionne.
+---
+# PARTIE 5 – MISSION 3 : MARCHE / ARRÊT D'UN MOTEUR (AUTO-MAINTIEN)
+**But** : un appui sur le bouton vert **S1** démarre le moteur en sens avant et il **continue seul** après le relâchement. Un appui sur le bouton rouge **S3** l'arrête. Le voyant vert H1 s'allume pendant la marche.
+## 5.1 Réfléchir avant de programmer
+Pour que la sortie **reste** à 1 après l'appui, il faut une **mémoire** : c'est le **relais à auto-maintien (RS)**.
+- Entrée **S** (set) : la mettre à 1 **déclenche** la mémoire. Ici : le bouton marche **I1**.
+- Entrée **R** (reset) : la mettre à 1 **efface** la mémoire. Ici : l'arrêt.
+!! ⚠️ L'arrêt S3 est un **contact à ouverture** (voir 1.4) : il vaut **1 au repos** et **0 quand on appuie**. Il faut donc **inverser** l'entrée R avec la case **¬**. Sans cela, la mémoire serait remise à zéro en permanence et le moteur ne démarrerait jamais.
+## 5.2 Écrire le programme
+1. Clique sur **Nouveau programme**, puis **+ RS (auto-maintien)** : un bloc **B1** apparaît.
+2. Pour l'entrée **S**, choisis **I1**.
+3. Pour l'entrée **R (raz)**, choisis **I3** et **coche la case ¬**.
+4. Clique deux fois sur **+ Sortie Q**.
+5. Première sortie : **Q1** commandée par **B1** (contacteur KM1, sens avant).
+6. Seconde sortie : **Q3** commandée par **B1** (voyant vert H1).
+[image] captures-logo/4-mission3-programme.png | Le bloc RS : S ← I1 et R ← ¬I3 ; Q1 et Q3 sont commandées par B1.
+## 5.3 Tester
+1. Appuie sur **I1** (S1) puis relâche : le moteur démarre **et continue**. Q1 et Q3 sont allumées, le moteur affiche « M1 – AVANT ».
+2. Appuie sur **I3** (S3) puis relâche : le moteur s'arrête.
+[image] captures-logo/4-mission3-marche.png | Après l'appui sur S1 : Q1 et Q3 sont à 1 sur l'écran du LOGO!, et le moteur tourne en sens avant.
+[image] captures-logo/4-mission3-arret.png | Après l'appui sur S3 (arrêt) : les sorties repassent à 0.
+✅ Vérifie : le moteur démarre avec S1, continue seul, et s'arrête avec S3.
+ii 💡 Le programme ci-dessus **ne protège pas** le moteur : l'arrêt d'urgence (I4) et le relais thermique (I5) ne sont pas pris en compte. Voir le défi 2.
+☐ Ma mission 3 fonctionne.
+---
+# PARTIE 6 – LE MODULE SEUL ET LES EXEMPLES
+## 6.1 Les exemples déjà écrits
+Le menu **Exemples** propose des programmes complets.
+[image] captures-logo/1-menu-exemples.png | Le menu Exemples : des programmes pour la box 3D et d'autres pour le module seul.
+- **Pour la box 3D** : moteur deux sens avec verrouillage, portail automatique, éclairage de l'atelier.
+- **Pour le module seul** : télérupteur, minuterie d'escalier, marche / arrêt d'un moteur, éclairage extérieur sur détection, volet roulant.
+!! ⚠️ Selon les réglages de ton groupe, ce menu peut être **masqué** : c'est voulu, pour que tu cherches par toi-même avant de regarder une solution.
+## 6.2 Le mode « Module seul »
+1. Clique sur **Module seul** en haut.
+2. Ouvre **Exemples** et choisis par exemple **Minuterie d'escalier 30 s**.
+[image] captures-logo/5-module-seul.png | Le module seul : les entrées à gauche, le LOGO! au centre, les sorties à droite, et le programme sous le module.
+- Appuie sur un bouton à gauche : la sortie Q1 s'allume.
+- Regarde le bloc **B2** en bas : il affiche le **temps écoulé** et une barre de progression pendant la temporisation.
+- Passe le sélecteur de temps en **×10** pour ne pas attendre 30 secondes.
+## 6.3 Enregistrer et retrouver ton programme
+- **Enregistrer le programme** crée un fichier sur ton ordinateur.
+- Pour le retrouver ailleurs, dépose ce fichier dans **Mon espace** (menu du site, dossier **LOGO!**, bouton **Ajouter des fichiers**).
+- Pour le rouvrir : **Ouvrir un programme**, puis choisis le fichier.
+☐ J'ai enregistré mon programme.
+---
+# PARTIE 7 – LES ERREURS FRÉQUENTES
+| Ce que tu constates | Cause probable | Solution |
+| La sortie ne s'allume jamais | Elle n'est reliée à rien : « commandé(e) par » est resté sur « – » | Choisis l'entrée ou le bloc qui la commande |
+| La sortie s'allume tout le temps | Entrée à ouverture non inversée (bouton rouge, arrêt d'urgence, thermique) | Coche ¬ sur cette entrée |
+| Le moteur ne démarre jamais | L'arrêt (I3) n'est pas inversé sur R : la mémoire est remise à zéro en permanence | Coche ¬ à côté de I3 |
+| Le moteur ne s'arrête pas | L'entrée R est vide, ou reliée à une mauvaise entrée | Relie R à I3 avec ¬ |
+| La lampe s'allume seulement pendant l'appui | Sortie reliée directement à l'entrée | Ajoute un télérupteur ou une mémoire RS |
+| Rien ne bouge | L'automate est arrêté | Vérifie que le bouton n'indique pas STOP, ou fais **Remise à zéro** |
+| Une temporisation est trop longue à tester | Temps réel | Passe en ×10 ou ×60 |
+| Je ne trouve pas où est branché un récepteur | Câblage fixe de la box | Consulte les tableaux de la partie 2.4 |
+---
+# PARTIE 8 – DÉFIS ET AUTO-ÉVALUATION
+| Défi | Ce qu'il faut obtenir | Indice |
+| 1 | Moteur dans les deux sens : S1 avant, S2 arrière, S3 arrêt, **sans pouvoir** commander les deux sens en même temps | Deux blocs RS, avec le verrouillage dans les entrées |
+| 2 | Ajouter l'arrêt d'urgence (I4) et le thermique (I5) au moteur de la mission 3 | Un bloc ET avec I3, I4 et I5 (leurs contacts sont à ouverture) |
+| 3 | Le voyant rouge H2 (Q4) s'allume si le thermique se déclenche | I5 est à 0 quand il déclenche : utilise ¬ |
+| 4 | Les luminaires s'éteignent seuls 30 s après le dernier appui | Bloc minuterie d'escalier |
+| 5 | Le portail s'ouvre avec S4 et se referme seul après 10 s | Regarde l'exemple « portail automatique » seulement **après** avoir cherché |
+| Je sais… | Oui | Pas encore |
+| expliquer la différence entre une entrée et une sortie | ☐ | ☐ |
+| expliquer pourquoi un bouton d'arrêt rouge vaut 1 au repos | ☐ | ☐ |
+| écrire un programme avec une sortie reliée à une entrée | ☐ | ☐ |
+| utiliser un télérupteur | ☐ | ☐ |
+| réaliser un auto-maintien avec un bloc RS | ☐ | ☐ |
+| tester une temporisation avec le temps accéléré | ☐ | ☐ |
+| enregistrer et rouvrir mon programme | ☐ | ☐ |
+✅ Tout est coché « Oui » ? Bravo ! Montre ton dernier programme à ton formateur.
