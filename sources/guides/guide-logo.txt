@@ -5,26 +5,26 @@
 @competences CO4, CO5, CO7 (Titre Pro EEB : CP8)
 @objectif Comprendre ce qu'est un automate programmable (entrées, programme, sorties).
 @objectif Utiliser le logiciel LOGO!Soft Comfort : créer un schéma, placer et relier des blocs, simuler.
-@objectif Écrire un programme en logigramme (blocs ET, OU, NON, RS, relais à impulsion, temporisations).
+@objectif Écrire un programme en logigramme (blocs NOT, RS, relais à impulsion).
 @objectif Tester le programme sur la maquette virtuelle, puis le transférer dans un vrai module LOGO!.
 @formateur Maëlig Oger
 @date 02/11/2026
-@version 2
+@version 3
 # COMMENT UTILISER CE GUIDE
 Ce guide se fait **seul, à ton rythme**, sur l'ordinateur. Il t'apprend à utiliser **LOGO!Soft Comfort**, le logiciel de programmation des automates **LOGO!** de Siemens. Tu n'as jamais programmé d'automate ? Pas de problème : on part de zéro.
 - Lis la partie 1 avant d'ouvrir le logiciel : sans elle, la suite est incompréhensible.
 - Les étapes numérotées se font **dans l'ordre**.
 - Quand tu vois une case ☐, coche-la quand c'est fait.
 - Les encadrés jaunes ⚠️ signalent un **piège**. Les encadrés bleus 💡 donnent une **astuce**. L'encadré ✅ te dit comment **vérifier** ton travail.
-ii 💡 Le logiciel existe en plusieurs versions : le nom exact d'un menu ou d'un bouton peut changer un peu. Si tu ne trouves pas, cherche un mot proche ou demande à ton formateur.
+ii 💡 Les captures d'écran viennent de la **version 8** du logiciel, en français. Si ton ordinateur a une autre version, un menu peut être à une place un peu différente : cherche un mot proche ou demande à ton formateur.
 ii 💡 Tu peux commencer par ce guide, par celui de Zelio Soft ou par celui de la maquette KNX : ils sont **indépendants**. Le principe « une entrée commande une sortie » est le même, seule la manière de programmer change.
 | Partie | Contenu | Durée indicative |
 | 1 | Comprendre un automate avant de programmer | 20 min |
-| 2 | Découvrir LOGO!Soft Comfort | 25 min |
-| 3 | Mission 1 : allumer les luminaires avec un bouton | 20 min |
+| 2 | Découvrir LOGO!Soft Comfort | 30 min |
+| 3 | Mission 1 : allumer les luminaires avec un bouton | 25 min |
 | 4 | Mission 2 : un télérupteur | 20 min |
 | 5 | Mission 3 : marche / arrêt d'un moteur avec auto-maintien | 45 min |
-| 6 | Tester sur la maquette virtuelle et sur un vrai module | 30 min |
+| 6 | Enregistrer, tester sur la maquette virtuelle et sur un vrai module | 30 min |
 | 7 | Les erreurs fréquentes | à consulter |
 | 8 | Défis et auto-évaluation | 20 min |
 ---
@@ -45,11 +45,9 @@ ii 💡 L'automate **ne commande pas directement un moteur** : la sortie Q comma
 | Mot | Ce que ça veut dire | Exemple |
 | Entrée | Point où l'on raccorde un bouton ou un capteur | I1 |
 | Sortie | Point où l'on raccorde un récepteur | Q1 |
-| Bloc | Une fonction du programme (ET, OU, mémoire…) | B001 |
-| Logigramme (FBD) | Programme dessiné avec des blocs reliés par des fils | ET → sortie |
-| Schéma à contacts (LAD) | Programme dessiné comme un schéma à relais | contact → bobine |
+| Bloc | Une fonction du programme (NOT, mémoire…) | B001 |
+| Logigramme (FBD) | Programme dessiné avec des blocs reliés par des fils | entrée → bloc → sortie |
 | Auto-maintien | La sortie reste à 1 après l'appui, jusqu'à un ordre d'arrêt | marche / arrêt |
-| Temporisation | Un délai avant ou après un événement | 30 s |
 | Contact à fermeture | Contact qui **ferme** quand on appuie : l'entrée passe à 1 | bouton vert |
 | Contact à ouverture | Contact qui **ouvre** quand on appuie : l'entrée passe à **0** | bouton rouge d'arrêt |
 ## 1.4 Un piège classique : le contact à ouverture
@@ -58,36 +56,53 @@ Un bouton d'arrêt rouge est câblé en **contact à ouverture** : au repos, il 
 ---
 # PARTIE 2 – DÉCOUVRIR LOGO!SOFT COMFORT
 ## 2.1 Lancer le logiciel
-1. Ouvre **LOGO!Soft Comfort** depuis le menu Démarrer de l'ordinateur (ou l'icône du bureau).
-2. Crée un nouveau programme : **Fichier › Nouveau**, puis choisis l'**éditeur de schéma de commande (FBD)**, c'est-à-dire le **logigramme**.
-3. Si le logiciel demande le **type de module**, choisis celui de ta maquette (ton formateur te l'indique). À défaut, garde le choix proposé : cela n'a pas d'importance pour la simulation.
-ii 💡 Il existe aussi un éditeur « schéma à contacts (LAD) ». Dans ce guide, on utilise toujours le **logigramme (FBD)**.
+1. Sur le bureau de l'ordinateur, double-clique sur l'icône **LOGOComfort**.
+2. Le logiciel s'ouvre sur un schéma vide, nommé **Schéma des connexions1**. C'est un **logigramme (FBD)** : tu peux commencer à dessiner tout de suite.
+3. En bas à droite, **0BA8.Standard** est le modèle de module choisi. Tu n'as pas besoin de le changer pour ce guide.
+[image] captures-logo-soft/fenetre-demarrage.png | LOGO!Soft Comfort au démarrage : le schéma vide au centre, les outils à gauche.
+ii 💡 Pour repartir d'un schéma vide plus tard : menu **Fichier › Nouveau**.
 ## 2.2 Les zones de l'écran
 | Zone | Où | À quoi elle sert |
-| Barre d'outils | En haut | Enregistrer, ouvrir, annuler, lancer la **simulation**, **transférer** vers le module |
-| Arborescence des outils | À gauche | La **bibliothèque de blocs**, rangée en familles (voir 2.3) |
-| Zone de dessin | Au centre | La feuille blanche où tu poses et relies les blocs : c'est ton programme |
-| Propriétés | En bas ou à droite | Les réglages du bloc sélectionné (nom, délai, valeurs…) |
+| Menus et barre d'outils | En haut | Enregistrer, annuler, **Outils › Simulation**, **Outils › Transférer** |
+| Onglets **Mode diagramme** / **Projet réseau** | Sous la barre d'outils | Reste sur **Mode diagramme**, c'est là qu'on écrit le programme |
+| Outils › Diagrammes | À gauche, en haut | La liste de tes schémas |
+| **Instructions** | À gauche, en bas | La **bibliothèque de blocs** (voir 2.3) |
+| Éditeur de diagrammes | Au centre | La feuille où tu poses et relies les blocs : c'est ton programme |
+| Barre de simulation | Au centre, en bas | Elle apparaît quand tu lances la simulation (voir 2.5) |
 ## 2.3 La bibliothèque de blocs
-Les blocs sont rangés en familles dans l'arborescence de gauche :
-| Famille | Contenu | Exemples |
-| **Co** (constantes et connecteurs) | Les points d'entrée et de sortie du programme | Entrée I, Sortie Q |
-| **GF** (fonctions de base) | La logique simple | ET, OU, NON |
-| **SF** (fonctions spéciales) | Mémoires et temporisations | Relais autoentretenu (RS), relais à impulsion, retard à l'enclenchement, minuterie d'escalier |
-## 2.4 Poser et relier des blocs
-1. **Poser un bloc** : clique sur le bloc dans l'arborescence, puis clique dans la zone de dessin à l'endroit voulu (ou fais-le glisser).
-2. **Relier deux blocs** : place la souris sur la **petite borne** d'un bloc, maintiens le clic et **tire un fil** jusqu'à la borne de l'autre bloc. Une borne de **sortie** (à droite d'un bloc) se relie à une borne d'**entrée** (à gauche d'un autre bloc).
-3. **Régler un bloc** : fais un **double-clic** dessus (ou regarde ses propriétés) pour changer son numéro, son nom ou un délai.
-4. **Supprimer** : clique sur l'élément, puis touche **Suppr**.
-5. **Annuler** : **Ctrl + Z**.
-!! ⚠️ Un fil n'est relié que si la borne est bien **accrochée** : en cas de doute, déplace le bloc, le fil doit le suivre.
+Les blocs sont rangés en dossiers dans la zone **Instructions**, en bas à gauche. Clique sur la petite flèche à gauche d'un dossier pour l'ouvrir ou le fermer.
+| Dossier | Contenu | Exemples |
+| **Constantes** | Les points d'entrée et de sortie du programme | **Entrée**, **Sortie** |
+| **Fonctions de base** | La logique simple | AND (ET), OR (OU), **NOT (NON)** |
+| **Fonctions spéciales** | Mémoires et temporisations | Dossier **Autres** : **Relais à automaintien** (RS), **Relais à impulsion**, **Télérupteur logiciel** |
+[image] captures-logo-soft/arbre-base.png | Le dossier Fonctions de base : AND, OR, NOT…
+[image] captures-logo-soft/arbre-autres.png | Dans Fonctions spéciales › Autres : le relais à automaintien (RS) et le relais à impulsion.
+## 2.4 Poser, régler et relier des blocs
+1. **Poser un bloc** : clique sur le nom du bloc dans la zone **Instructions**, garde le bouton enfoncé, fais-le **glisser** dans la zone de dessin et relâche.
+2. **Régler un bloc** : fais un **double-clic** dessus. Une fenêtre s'ouvre ; par exemple pour une entrée, tu choisis son **numéro** dans la liste.
+3. **Relier deux blocs** : clique sur l'outil **Connecter** de la barre d'outils (la deuxième icône après la flèche), puis tire un fil de la **borne de sortie** d'un bloc (à droite) jusqu'à la **borne d'entrée** de l'autre (à gauche). Quand le fil est accroché, un trait apparaît.
+4. **Sélectionner** : reclique sur la **flèche** (première icône) pour redevenir en mode sélection, puis clique sur un bloc ou un fil.
+5. **Supprimer** : sélectionne l'élément, puis appuie sur la touche **S** du clavier (menu **Édition › Effacer**).
+6. **Annuler** : **Ctrl + Z**.
+[image] captures-logo-soft/dialogue-entree.png | Double-clic sur un bloc Entrée : on choisit son numéro dans la liste « Numéro d'entrée ».
+[image] captures-logo-soft/dialogue-sortie.png | Double-clic sur un bloc Sortie : on choisit son numéro dans la liste « Numéro de sortie ».
+!! ⚠️ Un fil n'est relié que si la borne est bien **accrochée** : en cas de doute, déplace un des blocs, le fil doit le suivre.
 ## 2.5 La simulation
 La **simulation** te permet de tester ton programme **sans module ni câblage**.
-1. Clique sur le bouton **Simulation** de la barre d'outils (ou menu **Outils › Simulation**).
-2. Une fenêtre de **commande** apparaît : elle montre des **interrupteurs ou boutons-poussoirs** pour les entrées, et des **voyants** pour les sorties.
-3. Clique sur un bouton pour agir sur l'entrée, comme sur la vraie installation. Le fil du programme devient **coloré** là où le signal vaut 1.
-4. Clique sur **Arrêter la simulation** pour revenir à l'édition.
-ii 💡 Un **interrupteur** reste dans la position où tu le laisses, un **bouton-poussoir** revient au repos quand tu lâches. Pour tester un appui, utilise un **bouton-poussoir**.
+1. Lance-la avec le menu **Outils › Simulation** (ou la touche **F3**).
+2. Une **barre de simulation** apparaît en bas de la zone de dessin. Elle contient un **bouton pour chaque entrée** utilisée, une **ampoule pour chaque sortie**, et les boutons **▶** (démarrer) et **■** (arrêter).
+3. Clique sur **▶**. Clique ensuite sur un bouton d'entrée pour agir dessus, comme sur la vraie installation.
+4. Dans le schéma, un fil **rouge** signifie « 1 » et un fil **bleu** signifie « 0 ». Une ampoule **allumée** signifie que la sortie vaut 1.
+5. Pour revenir à l'écriture du programme, relance **Outils › Simulation**.
+[image] captures-logo-soft/menu-outils.png | Le menu Outils : Simulation (F3) et Transférer.
+### Interrupteur ou poussoir ?
+Pour chaque entrée, tu choisis comment elle se comporte en simulation : **double-clic** sur le bloc d'entrée, puis onglet **Simulation**.
+[image] captures-logo-soft/dialogue-entree-simulation.png | L'onglet Simulation d'une entrée : Interrupteur, Poussoir à fermeture, Poussoir à ouverture.
+| Mode | Comportement |
+| **Interrupteur** | Un clic bascule l'entrée et elle **reste** dans cet état |
+| **Poussoir (contact à fermeture)** | L'entrée vaut 1 **tant que tu maintiens le clic**, comme un bouton vert |
+| **Poussoir (contact à ouverture)** | L'entrée vaut 1 **au repos** et passe à 0 tant que tu maintiens le clic, comme un bouton rouge d'arrêt |
+ii 💡 Pour reproduire un vrai bouton, choisis un **poussoir**. Maintiens le clic pour « appuyer », relâche pour « relâcher ».
 ## 2.6 Ce qui est câblé sur la maquette
 Pour la suite, on suppose une maquette dont le câblage est **fixe**, comme la **maquette LOGO! virtuelle** du site MEV. Programme-toi **avec ces repères**.
 | Entrée | Repère | Ce que c'est |
@@ -113,64 +128,84 @@ Pour la suite, on suppose une maquette dont le câblage est **fixe**, comme la *
 | Q7 | H3 | Feu orange du portail |
 | Q8 | E1-E2 | Luminaires de l'atelier |
 !! ⚠️ **I3, I4 et I5 sont déjà à 1 au repos** : ce sont des contacts à ouverture (voir 1.4).
-☐ J'ai repéré dans le logiciel la barre d'outils, la bibliothèque de blocs, la zone de dessin et le bouton Simulation.
+☐ J'ai repéré dans le logiciel les zones, la bibliothèque Instructions et le menu Outils › Simulation.
 ---
 # PARTIE 3 – MISSION 1 : ALLUMER LES LUMINAIRES AVEC UN BOUTON
 **But** : tant que tu **appuies** sur le bouton S5, les luminaires de l'atelier (Q8) sont allumés.
 ## 3.1 Écrire le programme
-1. Crée un nouveau schéma **FBD** (voir 2.1).
-2. Dans la famille **Co**, pose un bloc **Entrée** et règle-le sur **I12**.
-3. Dans la famille **Co**, pose un bloc **Sortie** et règle-le sur **Q8**.
-4. Relie la borne de l'entrée I12 à la borne de la sortie Q8.
+1. Dans **Instructions › Constantes › Numérique**, fais glisser un bloc **Entrée** dans la zone de dessin.
+2. Double-clic sur ce bloc : dans **Numéro d'entrée**, choisis **I12**, puis **OK**.
+3. Fais glisser un bloc **Sortie** un peu plus à droite. Double-clic : choisis **Q8**, puis **OK**.
+4. Avec l'outil **Connecter**, tire un fil de la borne à droite de l'entrée I12 jusqu'à la borne à gauche de la sortie Q8.
+[image] captures-logo-soft/m1-programme.png | Le programme : l'entrée I12 est reliée directement à la sortie Q8.
 ii 💡 C'est le programme le plus simple possible : une sortie reliée **directement** à une entrée. Il reproduit un câblage classique « bouton + lampe ».
 ## 3.2 Tester en simulation
-1. Lance la **Simulation**.
-2. **Maintiens** le bouton de l'entrée I12 (choisis un bouton-poussoir).
-3. Regarde la sortie Q8 : son voyant s'allume tant que tu maintiens, et le fil devient coloré.
-4. Relâche : elle s'éteint.
+1. Double-clic sur le bloc **I12**, onglet **Simulation**, et choisis **Poussoir (contact à fermeture)**, puis **OK**.
+2. Lance **Outils › Simulation**, puis clique sur **▶**.
+3. **Maintiens** le clic sur le bouton **I12** de la barre de simulation : l'ampoule **Q8** s'allume et le fil devient rouge.
+4. Relâche : l'ampoule s'éteint.
+[image] captures-logo-soft/m1-appui.png | Pendant l'appui : le fil est rouge et l'ampoule Q8 est allumée.
+[image] captures-logo-soft/m1-relache.png | Après le relâchement : le fil est bleu et l'ampoule est éteinte.
 ✅ Vérifie : Q8 s'allume quand tu appuies sur I12, et s'éteint quand tu relâches.
 ☐ Ma mission 1 fonctionne.
 ---
 # PARTIE 4 – MISSION 2 : UN TÉLÉRUPTEUR
 **But** : un appui **allume** les luminaires, l'appui suivant les **éteint**. Le bouton est le même (S5), mais le comportement est complètement différent : **sans toucher à un fil**.
 ## 4.1 Écrire le programme
-1. Repars du programme de la mission 1.
-2. **Supprime** le fil entre I12 et Q8.
-3. Dans la famille **SF**, pose un bloc **Relais à impulsion** (le télérupteur).
-4. Relie **I12** à son entrée **Trg** (déclenchement).
-5. Relie la sortie du bloc à **Q8**.
-ii 💡 Le bloc mémorise son état et **change à chaque appui** sur son entrée Trg. Son entrée **R** remet le télérupteur à zéro : tu peux la laisser libre ici.
+1. Repars du programme de la mission 1 (arrête la simulation).
+2. Passe en mode **sélection** (la flèche), clique sur le fil entre I12 et Q8, puis appuie sur la touche **S** pour le supprimer.
+3. Dans **Instructions › Fonctions spéciales › Autres**, fais glisser un bloc **Relais à impulsion** entre les deux.
+4. Avec l'outil **Connecter**, relie **I12** à la **première entrée (Trg)** du relais.
+5. Relie la sortie du relais à **Q8**.
+[image] captures-logo-soft/m2-programme.png | Le relais à impulsion B001 est déclenché par I12 ; sa sortie commande Q8.
+ii 💡 Le bloc mémorise son état et **change à chaque appui** sur son entrée Trg. Ses entrées **S** et **R** servent à le forcer à 1 ou à 0 : tu peux les laisser libres ici.
 ## 4.2 Tester en simulation
-1. Lance la simulation. Appuie une fois sur I12, puis relâche : Q8 reste **allumée**.
-2. Appuie de nouveau : Q8 s'éteint.
+1. Lance la simulation (**Outils › Simulation**, **▶**).
+2. **Appuie une fois** sur I12, puis relâche : l'ampoule Q8 reste **allumée**.
+3. **Appuie de nouveau** : Q8 s'éteint.
+[image] captures-logo-soft/m2-allume.png | Après un appui et un relâchement : Q8 reste allumée.
+[image] captures-logo-soft/m2-eteint.png | Après un second appui : Q8 est éteinte.
 ✅ Vérifie : un appui allume, l'appui suivant éteint, et la lumière reste allumée entre les deux.
 ☐ Ma mission 2 fonctionne.
 ---
 # PARTIE 5 – MISSION 3 : MARCHE / ARRÊT D'UN MOTEUR (AUTO-MAINTIEN)
 **But** : un appui sur le bouton vert **S1** démarre le moteur en sens avant et il **continue seul** après le relâchement. Un appui sur le bouton rouge **S3** l'arrête. Le voyant vert H1 s'allume pendant la marche.
 ## 5.1 Réfléchir avant de programmer
-Pour que la sortie **reste** à 1 après l'appui, il faut une **mémoire** : le **relais autoentretenu (RS)**.
+Pour que la sortie **reste** à 1 après l'appui, il faut une **mémoire** : le **relais à automaintien (RS)**.
 - Entrée **S** (set) : la mettre à 1 **déclenche** la mémoire. Ici : le bouton marche **I1**.
 - Entrée **R** (reset) : la mettre à 1 **efface** la mémoire. Ici : l'arrêt.
-!! ⚠️ L'arrêt S3 est un **contact à ouverture** (voir 1.4) : il vaut **1 au repos** et **0 quand on appuie**. Si tu le branches tel quel sur R, la mémoire est remise à zéro **en permanence** et le moteur ne démarre jamais. Il faut **inverser** le signal avec un bloc **NON** : au repos NON(I3) vaut 0, quand on appuie il vaut 1.
+!! ⚠️ L'arrêt S3 est un **contact à ouverture** (voir 1.4) : il vaut **1 au repos** et **0 quand on appuie**. Si tu le branches tel quel sur R, la mémoire est remise à zéro **en permanence** et le moteur ne démarre jamais. Il faut **inverser** le signal avec un bloc **NOT** : au repos NOT(I3) vaut 0, quand on appuie il vaut 1.
 ## 5.2 Écrire le programme
-1. Nouveau schéma FBD.
-2. Pose les entrées **I1** et **I3** (famille Co).
-3. Dans la famille **GF**, pose un bloc **NON**. Relie **I3** à son entrée.
-4. Dans la famille **SF**, pose un bloc **Relais autoentretenu (RS)**.
-5. Relie **I1** à l'entrée **S** du RS. Relie la sortie du **NON** à l'entrée **R** du RS.
-6. Pose deux sorties : **Q1** (contacteur KM1) et **Q3** (voyant H1). Relie la sortie du RS à **chacune**.
+1. Nouveau schéma (**Fichier › Nouveau**), ou efface tout (**Ctrl + A**, puis touche **S**).
+2. Pose deux blocs **Entrée** : réglés sur **I1** et sur **I3**.
+3. Dans **Fonctions de base**, pose un bloc **NOT**.
+4. Dans **Fonctions spéciales › Autres**, pose un bloc **Relais à automaintien**.
+5. Pose deux blocs **Sortie** : réglés sur **Q1** (contacteur KM1) et sur **Q3** (voyant H1).
+6. Avec l'outil **Connecter**, relie :
+- **I1** vers l'entrée **S** du relais (la première borne en haut) ;
+- **I3** vers l'entrée du **NOT** ;
+- la sortie du **NOT** vers l'entrée **R** du relais (la deuxième borne) ;
+- la sortie du relais vers **Q1**, puis un deuxième fil de la même sortie vers **Q3**.
+[image] captures-logo-soft/m3-programme.png | Le bloc RS : S ← I1 et R ← NOT(I3) ; Q1 et Q3 sont commandées par B001.
 ## 5.3 Tester en simulation
-1. Lance la simulation. Mets **I3** en **bouton-poussoir à ouverture** (ou, si le logiciel ne le propose pas, laisse-le **enclenché à 1** et passe-le à 0 pour simuler l'appui sur l'arrêt).
-2. Appuie sur **I1** puis relâche : Q1 et Q3 s'allument **et restent allumées**.
-3. Appuie sur **I3** (arrêt) : Q1 et Q3 s'éteignent.
+1. Règle l'entrée **I1** sur **Poussoir (contact à fermeture)** et l'entrée **I3** sur **Poussoir (contact à ouverture)** (onglet **Simulation**).
+[image] captures-logo-soft/dialogue-arret-simulation.png | I3 est réglée sur « Poussoir (contact à ouverture) » : elle vaut 1 au repos.
+2. Lance la simulation. Au repos, le fil de I3 est **rouge** (1) et celui du NOT est **bleu** (0).
+[image] captures-logo-soft/m3-repos.png | Au repos : I3 vaut 1 (fil rouge), les sorties Q1 et Q3 sont éteintes.
+3. Appuie sur **I1** puis relâche : Q1 et Q3 s'allument **et restent allumées**.
+[image] captures-logo-soft/m3-marche.png | Après l'appui sur I1 : Q1 et Q3 restent allumées.
+4. Appuie sur **I3** (arrêt) puis relâche : Q1 et Q3 s'éteignent.
+[image] captures-logo-soft/m3-arret.png | Après l'appui sur I3 (arrêt) : les deux sorties sont éteintes.
 ✅ Vérifie : le moteur démarre avec S1, continue seul, et s'arrête avec S3.
 ii 💡 Ce programme **ne protège pas** le moteur : l'arrêt d'urgence (I4) et le relais thermique (I5) ne sont pas pris en compte. Voir le défi 2.
 ☐ Ma mission 3 fonctionne.
 ---
-# PARTIE 6 – TESTER SUR LA MAQUETTE VIRTUELLE ET SUR UN VRAI MODULE
+# PARTIE 6 – ENREGISTRER, TESTER SUR LA MAQUETTE VIRTUELLE ET SUR UN VRAI MODULE
 ## 6.1 Enregistrer ton programme
-- **Fichier › Enregistrer sous…** : le logiciel crée un fichier **.lsc**. Donne-lui un nom clair, par exemple `Dupont_mission3.lsc`.
+1. Appuie sur **Ctrl + S** (ou menu **Fichier › Enregistrer**).
+2. Le logiciel propose par défaut le dossier **Samples** : change-le pour **Documents** ou ton dossier de travail.
+3. Donne un nom clair, par exemple `Dupont_mission3`. Le type de fichier est **Fichier LOGO!Soft Comfort (*.lsc)**.
+[image] captures-logo-soft/dialogue-enregistrer.png | La fenêtre Enregistrer : le nom, et le type de fichier .lsc.
 - Pour le retrouver sur un autre ordinateur, dépose-le dans **Mon espace** (menu du site MEV, dossier **LOGO!**, bouton **Ajouter des fichiers**).
 ## 6.2 Le tester sur la maquette virtuelle (facultatif)
 La **Maquette LOGO! virtuelle** du site MEV simule une vraie box, avec un coffret, un pupitre de boutons, un moteur, un portail et des luminaires. Elle te permet de **voir** ton programme agir sur une installation.
@@ -181,35 +216,38 @@ La **Maquette LOGO! virtuelle** du site MEV simule une vraie box, avec un coffre
 ii 💡 Si la maquette signale un élément qu'elle ne sait pas simuler, c'est que ton programme utilise un bloc avancé : ce n'est pas une erreur de ta part.
 ## 6.3 Le transférer dans un vrai module LOGO!
 Avec la vraie maquette de l'atelier, et avec l'accord de ton formateur, voici la marche à suivre.
-1. Relie le **câble** entre l'ordinateur et le module (câble réseau ou USB selon le modèle).
-2. Dans le logiciel, ouvre le menu **Outils › Transférer** et choisis **PC → LOGO!** (de l'ordinateur vers le module).
+1. Relie le **câble** entre l'ordinateur et le module (câble réseau selon le modèle).
+2. Dans le logiciel, ouvre le menu **Outils › Transférer** et choisis l'envoi de l'ordinateur **vers LOGO!**.
 3. Mets le module en **RUN** (marche) et teste avec les vrais boutons.
+ii 💡 Le menu **Outils** propose aussi **Déterminer LOGO!** pour que le logiciel reconnaisse le module branché.
 !! ⚠️ Avant de transférer ou de mettre sous tension, fais **vérifier le câblage** par ton formateur. Aucun transfert sans accord.
 ☐ J'ai enregistré mon programme.
 ---
 # PARTIE 7 – LES ERREURS FRÉQUENTES
 | Ce que tu constates | Cause probable | Solution |
 | La sortie ne s'allume jamais | Le fil n'est pas accroché à la borne, ou il manque | Déplace le bloc : le fil doit suivre. Sinon supprime-le et trace-le à nouveau |
-| La sortie s'allume tout le temps | Entrée à ouverture non inversée (bouton rouge, arrêt d'urgence, thermique) | Place un bloc NON sur ce signal |
-| Le moteur ne démarre jamais | L'arrêt (I3) est branché sur R sans bloc NON : la mémoire est remise à zéro en permanence | Ajoute un NON entre I3 et R |
-| Le moteur ne s'arrête pas | L'entrée R est libre, ou reliée à une mauvaise entrée | Relie R à I3 par un NON |
+| Je n'arrive pas à tracer un fil | L'outil **Connecter** n'est pas actif | Clique sur l'icône Connecter, puis tire du côté **sortie** (à droite) vers l'**entrée** (à gauche) |
+| Je n'arrive pas à supprimer un fil | Il n'est pas sélectionné, ou je suis en mode Connecter | Repasse sur la flèche, clique sur le fil, puis appuie sur **S** |
+| La sortie s'allume tout le temps | Entrée à ouverture non inversée (bouton rouge, arrêt d'urgence, thermique) | Place un bloc **NOT** sur ce signal |
+| Le moteur ne démarre jamais | L'arrêt (I3) est branché sur R sans bloc NOT : la mémoire est remise à zéro en permanence | Ajoute un NOT entre I3 et R |
+| Le moteur ne s'arrête pas | L'entrée R est libre, ou reliée à une mauvaise entrée | Relie R à I3 par un NOT |
 | La lampe s'allume seulement pendant l'appui | Sortie reliée directement à l'entrée | Ajoute un relais à impulsion ou une mémoire RS |
-| Rien ne se passe en simulation | La simulation n'est pas lancée, ou les entrées sont toutes à 0 | Vérifie que le bouton Simulation est enfoncé, puis agis sur les entrées |
-| Une temporisation est trop longue à tester | Temps réel | Règle un délai court pour tes essais, ou utilise ×10 sur la maquette |
+| Les fils restent bleus en simulation | La simulation n'est pas démarrée, ou rien n'est actionné | Clique sur **▶**, puis agis sur les entrées |
+| Mon entrée « reste enclenchée » | Elle est en mode **Interrupteur** | Double-clic sur le bloc, onglet **Simulation**, choisis **Poussoir** |
 | Le fichier ne s'ouvre pas dans la maquette | Ce n'est pas un fichier .lsc, ou il vient d'une autre version du logiciel | Enregistre à nouveau en .lsc depuis LOGO!Soft Comfort |
 ---
 # PARTIE 8 – DÉFIS ET AUTO-ÉVALUATION
 | Défi | Ce qu'il faut obtenir | Indice |
 | 1 | Moteur dans les deux sens : S1 avant, S2 arrière, S3 arrêt, **sans pouvoir** commander les deux sens en même temps | Deux blocs RS, chacun remis à zéro par la sortie de l'autre |
-| 2 | Ajouter l'arrêt d'urgence (I4) et le thermique (I5) au moteur de la mission 3 | Un bloc ET avec I3, I4 et I5 (leurs contacts sont à ouverture), puis un NON |
-| 3 | Le voyant rouge H2 (Q4) s'allume si le thermique se déclenche | I5 est à 0 quand il déclenche : utilise un NON |
-| 4 | Les luminaires s'éteignent seuls 30 s après le dernier appui | Bloc minuterie d'escalier (famille SF) |
+| 2 | Ajouter l'arrêt d'urgence (I4) et le thermique (I5) au moteur de la mission 3 | Un bloc AND avec I3, I4 et I5 (leurs contacts sont à ouverture), puis un NOT |
+| 3 | Le voyant rouge H2 (Q4) s'allume si le thermique se déclenche | I5 est à 0 quand il déclenche : utilise un NOT |
+| 4 | Les luminaires s'éteignent seuls 30 s après le dernier appui | Cherche une minuterie dans **Fonctions spéciales › Temporisations** |
 | 5 | Le portail s'ouvre avec S4 et se referme seul après 10 s | Pense à un relais RS et à un retard |
 | Je sais… | Oui | Pas encore |
 | expliquer la différence entre une entrée et une sortie | ☐ | ☐ |
 | expliquer pourquoi un bouton d'arrêt rouge vaut 1 au repos | ☐ | ☐ |
-| créer un schéma FBD, poser et relier des blocs | ☐ | ☐ |
-| lancer et utiliser la simulation | ☐ | ☐ |
+| poser des blocs, les régler et les relier | ☐ | ☐ |
+| lancer la simulation et choisir interrupteur ou poussoir | ☐ | ☐ |
 | utiliser un relais à impulsion (télérupteur) | ☐ | ☐ |
 | réaliser un auto-maintien avec un bloc RS | ☐ | ☐ |
 | enregistrer mon programme et l'ouvrir dans la maquette | ☐ | ☐ |
