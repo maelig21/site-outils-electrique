@@ -4425,6 +4425,108 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
   global.ProjetUI = { creer, deviner, TRANSFERT };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Fichiers en ligne (« Mon espace », Supabase) pour les applications du site.
+// Utilise la session ouverte sur la page d'accueil (localStorage « mev:session ») : pas de nouvelle connexion.
+// Les applications l'utilisent ainsi : EspaceFichiers.connecte(), .lister(dossier), .envoyer(dossier, nom, texte), .lire(dossier, nom), .supprimer(dossier, nom).
+(function (global) {
+  'use strict';
+  const SB = 'https://rbawulhabkujhwqysfwl.supabase.co';
+  const CLE = 'sb_publishable_TBUdFKEK5qe0HuHnG1GKYg_og0lVqqV';       // clé publique
+  const CLEF = 'mev:session';
+
+  const lire = () => { try { return JSON.parse(localStorage.getItem(CLEF)); } catch (e) { return null; } };
+  const nomSur = nom => String(nom).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'fichier';
+  const seg = encodeURIComponent;
+
+  async function jeton() {
+    const s = lire(); if (!s) return null;
+    if (s.expires_at * 1000 - Date.now() > 60000) return s.access_token;
+    const r = await fetch(SB + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: CLE, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    try { localStorage.setItem(CLEF, JSON.stringify({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, user: j.user })); } catch (e) { /* stockage bloqué */ }
+    return j.access_token;
+  }
+  async function appel(chemin, { methode = 'GET', corps, entetes, texte } = {}) {
+    const t = await jeton(); if (!t) throw new Error('Connectez-vous dans « Mon espace » pour utiliser l\'enregistrement en ligne.');
+    const h = Object.assign({ apikey: CLE, Authorization: 'Bearer ' + t }, entetes);
+    if (corps !== undefined && typeof corps !== 'string') { h['Content-Type'] = 'application/json'; corps = JSON.stringify(corps); }
+    const r = await fetch(SB + chemin, { method: methode, headers: h, body: corps });
+    const rep = await r.text();
+    if (!r.ok) { let m = ''; try { const j = JSON.parse(rep); m = j.message || j.error || j.msg || ''; } catch (e) { /* non JSON */ } throw new Error(m || 'erreur ' + r.status); }
+    if (texte) return rep;
+    try { return rep ? JSON.parse(rep) : null; } catch (e) { return rep; }
+  }
+  const uid = () => { const s = lire(); if (!s || !s.user) throw new Error('Connectez-vous dans « Mon espace ».'); return s.user.id; };
+
+  global.EspaceFichiers = {
+    nomSur,
+    connecte: () => { const s = lire(); return !!(s && s.access_token && s.user); },
+    lister: async dossier => (await appel('/storage/v1/object/list/fichiers', { methode: 'POST', corps: { prefix: uid() + '/' + dossier, limit: 500, sortBy: { column: 'updated_at', order: 'desc' } } }))
+      .filter(o => o.name && o.id).map(o => ({ nom: o.name, taille: (o.metadata && o.metadata.size) || 0, date: o.updated_at || o.created_at })),
+    envoyer: (dossier, nom, contenu) => appel('/storage/v1/object/fichiers/' + uid() + '/' + dossier + '/' + seg(nomSur(nom)), { methode: 'POST', corps: contenu, entetes: { 'x-upsert': 'true', 'Content-Type': 'application/json' } }),
+    lire: (dossier, nom) => appel('/storage/v1/object/authenticated/fichiers/' + uid() + '/' + dossier + '/' + seg(nom), { texte: true }),
+    supprimer: (dossier, nom) => appel('/storage/v1/object/fichiers', { methode: 'DELETE', corps: { prefixes: [uid() + '/' + dossier + '/' + nom] } })
+  };
+})(window);
+
+// Enregistrement en ligne des programmes (« Mon espace ») pour les maquettes LOGO! et Zelio. Nécessite EspaceFichiers (espace-fichiers.js).
+// ProgrammesEnLigne.brancher({ dossier, suffixe, apres, fournir, ouvrir })
+//   dossier : dossier de Mon espace ('logo' | 'zelio') ; suffixe : '.logo.json' | '.zelio.json'
+//   apres   : bouton « Enregistrer le programme » (les deux boutons en ligne sont insérés juste après)
+//   fournir : () => { nom, contenu } du programme affiché, ou null
+//   ouvrir  : (File) => ouvre le programme (même fonction que l'ouverture d'un fichier local)
+(function (global) {
+  'use strict';
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function brancher({ dossier, suffixe, apres, fournir, ouvrir }) {
+    if (typeof EspaceFichiers === 'undefined' || !EspaceFichiers.connecte()) return;     // sans compte : seul l'enregistrement sur l'ordinateur reste proposé
+    const ref = document.querySelector(apres);
+    if (!ref) return;
+    const bEnreg = document.createElement('button'), bOuvrir = document.createElement('button');
+    bEnreg.className = bOuvrir.className = 'btn';
+    bEnreg.textContent = '☁ Enregistrer dans Mon espace'; bEnreg.title = 'Enregistrer le programme en ligne, pour le retrouver sur un autre ordinateur';
+    bOuvrir.textContent = '☁ Ouvrir depuis Mon espace'; bOuvrir.title = 'Rouvrir un programme enregistré en ligne';
+    ref.after(bEnreg, bOuvrir);
+
+    const fen = document.createElement('dialog');
+    fen.style.cssText = 'border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);padding:16px 18px;width:min(520px,92vw)';
+    fen.innerHTML = '<h3 style="margin:0 0 8px">Mes programmes en ligne</h3><div id="pel-liste"></div><p id="pel-etat" style="min-height:1.2em;font-size:14px;margin:8px 0 0"></p><div style="text-align:right;margin-top:10px"><button class="btn" id="pel-fermer">Fermer</button></div>';
+    document.body.appendChild(fen);
+    const liste = fen.querySelector('#pel-liste'), etat = fen.querySelector('#pel-etat');
+    const dire = (t, err) => { etat.textContent = t; etat.style.color = err ? 'var(--err)' : 'var(--text-2)'; };
+
+    bEnreg.addEventListener('click', async () => {
+      const p = fournir(); if (!p) return;
+      const nom = p.nom.replace(/[\\/:*?"<>|]+/g, '-') + suffixe;
+      const texte = bEnreg.textContent;
+      try { bEnreg.disabled = true; bEnreg.textContent = 'Enregistrement…'; await EspaceFichiers.envoyer(dossier, nom, JSON.stringify(p.contenu)); bEnreg.textContent = '✔ Enregistré'; }
+      catch (e) { bEnreg.textContent = '✖ Échec'; alert('Échec de l\'enregistrement en ligne : ' + e.message); }
+      setTimeout(() => { bEnreg.textContent = texte; bEnreg.disabled = false; }, 2000);
+    });
+
+    async function afficher() {
+      liste.innerHTML = '<p>Chargement…</p>'; dire('');
+      try {
+        const l = await EspaceFichiers.lister(dossier);
+        liste.innerHTML = l.length ? l.map(f => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0"><span>${esc(f.nom.slice(0, -suffixe.length))} <small style="color:var(--text-2)">${f.date ? new Date(f.date).toLocaleDateString('fr-FR') : ''}</small></span>
+          <span><button class="btn" data-o="${esc(f.nom)}">Ouvrir</button> <button class="btn" data-s="${esc(f.nom)}">Supprimer</button></span></div>`).join('') : '<p>Aucun programme enregistré en ligne pour l\'instant.</p>';
+      } catch (e) { liste.innerHTML = ''; dire(e.message, true); }
+    }
+    bOuvrir.addEventListener('click', () => { fen.showModal(); afficher(); });
+    fen.querySelector('#pel-fermer').addEventListener('click', () => fen.close());
+    liste.addEventListener('click', async e => {
+      const o = e.target.closest('[data-o]'), s = e.target.closest('[data-s]');
+      try {
+        if (o) { const texte = await EspaceFichiers.lire(dossier, o.dataset.o); fen.close(); await ouvrir(new File([texte], o.dataset.o, { type: 'application/json' })); }
+        if (s && confirm('Supprimer « ' + s.dataset.s + ' » de Mon espace ?')) { await EspaceFichiers.supprimer(dossier, s.dataset.s); afficher(); }
+      } catch (err) { dire('Erreur : ' + err.message, true); }
+    });
+  }
+  global.ProgrammesEnLigne = { brancher };
+})(window);
+
 </script>
 <script>
 'use strict';
@@ -5179,17 +5281,20 @@ $('#prog-nouveau').addEventListener('click', () => {
   if (source && (source.blocs.length || source.sorties.length) && editionFbd && !confirm('Commencer un nouveau programme ? Le programme affiché sera remplacé (enregistrez-le d\'abord si besoin).')) return;
   source = sourceVide(); appliquerSource(); basculerEditionFbd(true);
 });
-$('#prog-enregistrer').addEventListener('click', () => {
-  if (!programme) return;
+function programmeAEnregistrer() {
+  if (!programme) return null;
   const src = source && source.nom === programme.nomFichier ? source : versSource(programme);
-  if (!src) { alert('Ce programme vient de LOGO! Soft Comfort et contient des éléments qui ne s\'enregistrent pas ici : gardez le fichier d\'origine.'); return; }
+  if (!src) { alert('Ce programme vient de LOGO! Soft Comfort et contient des éléments qui ne s\'enregistrent pas ici : gardez le fichier d\'origine.'); return null; }
   sauverConfig();
   const es = {};
   for (const [r, c] of Object.entries(capteurs)) es[r] = [c.type, c.nom];
   for (const [r, c] of Object.entries(recepteurs)) es[r] = [c.type, c.nom];
-  const contenu = Object.assign({ format: 'programme-logo', version: 1, es }, src);
-  const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(contenu)], { type: 'application/json' }));
-  a.download = src.nom.replace(/[\\/:*?"<>|]+/g, '-') + '.logo.json';
+  return { nom: src.nom, contenu: Object.assign({ format: 'programme-logo', version: 1, es }, src) };
+}
+$('#prog-enregistrer').addEventListener('click', () => {
+  const p = programmeAEnregistrer(); if (!p) return;
+  const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(p.contenu)], { type: 'application/json' }));
+  a.download = p.nom.replace(/[\\/:*?"<>|]+/g, '-') + '.logo.json';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 });
 
@@ -5215,6 +5320,7 @@ async function ouvrirFichier(f) {
       : 'Choisissez un fichier .lsc, .lld ou .lnp enregistré par LOGO! Soft Comfort, ou un programme .logo.json.');
   }
 }
+ProgrammesEnLigne.brancher({ dossier: 'logo', suffixe: '.logo.json', apres: '#prog-enregistrer', fournir: programmeAEnregistrer, ouvrir: ouvrirFichier });
 $('#ouvrir').addEventListener('click', () => $('#choix').click());
 $('#choix').addEventListener('change', e => { ouvrirFichier(e.target.files[0]); e.target.value = ''; });
 let profondeur = 0;

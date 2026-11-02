@@ -446,6 +446,8 @@
 </script>
 <script>
 /*PROJETUI*/
+/*ESPACEFICHIERS*/
+/*PROGRAMMESLIGNE*/
 </script>
 <script>
 'use strict';
@@ -971,13 +973,18 @@ $('#prog-nouveau').addEventListener('click', () => {
   if (programme && programme.lignes.some(l => l.some(Boolean)) && !confirm('Commencer un nouveau programme ? Le programme affiché sera remplacé (enregistrez-le d\'abord si besoin).')) return;
   charger(programmeVide()); memoriserProgramme(); basculerEdition(true);
 });
-$('#prog-enregistrer').addEventListener('click', () => {
-  if (!programme) return;
+function programmeAEnregistrer() {
+  if (!programme) return null;
   sauverConfig();
   const es = {};
   for (const [r, c] of Object.entries(capteurs)) es[r] = [c.type, c.nom, c.volts];
   for (const [r, c] of Object.entries(recepteurs)) es[r] = [c.type, c.nom];
   const contenu = { format: 'programme-zelio', version: 1, nomFichier: programme.nomFichier.replace(/^Exemple : /, ''), lignes: programme.lignes, elements: programme.elements, es };
+  return { nom: contenu.nomFichier.replace(/\.zm2$/i, ''), contenu };
+}
+$('#prog-enregistrer').addEventListener('click', () => {
+  const p = programmeAEnregistrer(); if (!p) return;
+  const contenu = p.contenu;
   const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(contenu)], { type: 'application/json' }));
   a.download = contenu.nomFichier.replace(/\.zm2$/i, '').replace(/[\\/:*?"<>|]+/g, '-') + '.zelio.json';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -1423,6 +1430,7 @@ async function ouvrirFichier(f) {
       : 'Choisissez un fichier .zm2 enregistré par Zelio Soft 2, ou un programme .zelio.json.');
   }
 }
+ProgrammesEnLigne.brancher({ dossier: 'zelio', suffixe: '.zelio.json', apres: '#prog-enregistrer', fournir: programmeAEnregistrer, ouvrir: ouvrirFichier });
 $('#ouvrir').addEventListener('click', () => $('#choix').click());
 $('#choix').addEventListener('change', e => { ouvrirFichier(e.target.files[0]); e.target.value = ''; });
 let profondeur = 0;

@@ -12,6 +12,8 @@ Site regroupant six applications pédagogiques pour l'électricité du bâtiment
 | Schémas électriques | `applications/schemas-electriques.html` | Prises, interrupteurs, voyants, va-et-vient, chauffe-eau, commande de moteurs en logique câblée |
 | Étiquettes de tableau | `applications/etiquettes-tableau.html` | Étiquettes de tableau électrique imprimées à la taille réelle (gabarits réglables), couleurs de circuit, photo pour caler les rangées, enregistrement en ligne dans Mon espace (GÉNÉRÉ par `sources/etiquettes/assembler.ps1`) |
 
+Les maquettes LOGO! et Zelio proposent aussi « ☁ Enregistrer dans Mon espace » / « ☁ Ouvrir depuis Mon espace » (dossiers `logo` et `zelio`) quand on est connecté ; code partagé : `sources/commun/programmes-en-ligne.js` + `espace-fichiers.js`.
+
 Ouvrir `index.html` dans Chrome, Edge ou Firefox : rien à installer.
 Chaque application est un fichier HTML autonome (fonctionne aussi hors ligne).
 

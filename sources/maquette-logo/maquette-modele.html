@@ -421,6 +421,8 @@
 </script>
 <script>
 /*PROJETUI*/
+/*ESPACEFICHIERS*/
+/*PROGRAMMESLIGNE*/
 </script>
 <script>
 'use strict';
@@ -1175,17 +1177,20 @@ $('#prog-nouveau').addEventListener('click', () => {
   if (source && (source.blocs.length || source.sorties.length) && editionFbd && !confirm('Commencer un nouveau programme ? Le programme affiché sera remplacé (enregistrez-le d\'abord si besoin).')) return;
   source = sourceVide(); appliquerSource(); basculerEditionFbd(true);
 });
-$('#prog-enregistrer').addEventListener('click', () => {
-  if (!programme) return;
+function programmeAEnregistrer() {
+  if (!programme) return null;
   const src = source && source.nom === programme.nomFichier ? source : versSource(programme);
-  if (!src) { alert('Ce programme vient de LOGO! Soft Comfort et contient des éléments qui ne s\'enregistrent pas ici : gardez le fichier d\'origine.'); return; }
+  if (!src) { alert('Ce programme vient de LOGO! Soft Comfort et contient des éléments qui ne s\'enregistrent pas ici : gardez le fichier d\'origine.'); return null; }
   sauverConfig();
   const es = {};
   for (const [r, c] of Object.entries(capteurs)) es[r] = [c.type, c.nom];
   for (const [r, c] of Object.entries(recepteurs)) es[r] = [c.type, c.nom];
-  const contenu = Object.assign({ format: 'programme-logo', version: 1, es }, src);
-  const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(contenu)], { type: 'application/json' }));
-  a.download = src.nom.replace(/[\\/:*?"<>|]+/g, '-') + '.logo.json';
+  return { nom: src.nom, contenu: Object.assign({ format: 'programme-logo', version: 1, es }, src) };
+}
+$('#prog-enregistrer').addEventListener('click', () => {
+  const p = programmeAEnregistrer(); if (!p) return;
+  const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(p.contenu)], { type: 'application/json' }));
+  a.download = p.nom.replace(/[\\/:*?"<>|]+/g, '-') + '.logo.json';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 });
 
@@ -1211,6 +1216,7 @@ async function ouvrirFichier(f) {
       : 'Choisissez un fichier .lsc, .lld ou .lnp enregistré par LOGO! Soft Comfort, ou un programme .logo.json.');
   }
 }
+ProgrammesEnLigne.brancher({ dossier: 'logo', suffixe: '.logo.json', apres: '#prog-enregistrer', fournir: programmeAEnregistrer, ouvrir: ouvrirFichier });
 $('#ouvrir').addEventListener('click', () => $('#choix').click());
 $('#choix').addEventListener('change', e => { ouvrirFichier(e.target.files[0]); e.target.value = ''; });
 let profondeur = 0;
