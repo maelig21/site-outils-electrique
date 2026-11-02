@@ -4,27 +4,27 @@
 @annee 1ère et 2ème année
 @competences CO4, CO5, CO7 (Titre Pro EEB : CP8)
 @objectif Comprendre ce qu'est un relais programmable (entrées, programme, sorties).
-@objectif Utiliser le logiciel Zelio Soft : créer un programme, placer contacts et bobines, simuler.
+@objectif Utiliser le logiciel Zelio Soft 2 : créer un programme, placer contacts et bobines, simuler.
 @objectif Écrire un programme en langage à contacts (schéma à relais) : contacts, bobines, branches en parallèle.
 @objectif Tester le programme sur la maquette virtuelle, puis le transférer dans un vrai relais Zelio.
 @formateur Maëlig Oger
 @date 02/11/2026
-@version 2
+@version 3
 # COMMENT UTILISER CE GUIDE
-Ce guide se fait **seul, à ton rythme**, sur l'ordinateur. Il t'apprend à utiliser **Zelio Soft**, le logiciel de programmation des relais programmables **Zelio Logic** de Schneider Electric. Tu n'as jamais programmé de relais programmable ? Pas de problème : on part de zéro.
+Ce guide se fait **seul, à ton rythme**, sur l'ordinateur. Il t'apprend à utiliser **Zelio Soft 2**, le logiciel de programmation des relais programmables **Zelio Logic** de Schneider Electric. Tu n'as jamais programmé de relais programmable ? Pas de problème : on part de zéro.
 - Lis la partie 1 avant d'ouvrir le logiciel.
 - Les étapes numérotées se font **dans l'ordre**.
 - Quand tu vois une case ☐, coche-la quand c'est fait.
 - Les encadrés jaunes ⚠️ signalent un **piège**. Les encadrés bleus 💡 donnent une **astuce**. L'encadré ✅ te dit comment **vérifier** ton travail.
-ii 💡 Le logiciel existe en plusieurs versions : le nom exact d'un menu ou d'un bouton peut changer un peu. Si tu ne trouves pas, cherche un mot proche ou demande à ton formateur.
+ii 💡 Les captures d'écran viennent de **Zelio Soft 2, version 5.4.2**, en français. Si ton ordinateur a une autre version, un menu peut être à une place un peu différente : cherche un mot proche ou demande à ton formateur.
 ii 💡 Tu peux commencer par ce guide, par celui de LOGO!Soft Comfort ou par celui de la maquette KNX : ils sont **indépendants**. Le Zelio se programme comme un **schéma électrique à relais**, ce qui le rend facile à aborder si tu connais déjà les schémas de commande.
 | Partie | Contenu | Durée indicative |
 | 1 | Comprendre un relais programmable | 20 min |
-| 2 | Découvrir Zelio Soft | 25 min |
-| 3 | Mission 1 : allumer les luminaires avec un bouton | 20 min |
+| 2 | Découvrir Zelio Soft | 30 min |
+| 3 | Mission 1 : allumer les luminaires avec un bouton | 25 min |
 | 4 | Mission 2 : un télérupteur | 20 min |
 | 5 | Mission 3 : marche / arrêt d'un moteur avec auto-maintien | 45 min |
-| 6 | Tester sur la maquette virtuelle et sur un vrai relais | 30 min |
+| 6 | Enregistrer, tester sur la maquette virtuelle et sur un vrai relais | 30 min |
 | 7 | Les erreurs fréquentes | à consulter |
 | 8 | Défis et auto-évaluation | 20 min |
 ---
@@ -56,32 +56,49 @@ Un bouton d'arrêt rouge est câblé en **contact à ouverture** : son entrée v
 ✅ Vérifie : quand on appuie sur l'arrêt, la valeur de l'entrée est-elle 1 ou 0 ? Réponse : **0**.
 ---
 # PARTIE 2 – DÉCOUVRIR ZELIO SOFT
-## 2.1 Lancer le logiciel
-1. Ouvre **Zelio Soft** depuis le menu Démarrer de l'ordinateur (ou l'icône du bureau).
-2. Crée un nouveau programme : **Fichier › Nouveau programme** (ou le bouton **Nouveau**).
-3. Le logiciel te demande la **référence du module** : choisis celle du relais de ta maquette (ton formateur te l'indique). À défaut, garde celle proposée, cela n'a pas d'importance pour la simulation.
-4. Choisis le **langage à contacts (LD)** et non le langage à blocs fonctions (FBD).
-ii 💡 Dans ce guide, on utilise toujours le **langage à contacts (LD)**.
-## 2.2 Les zones de l'écran
+## 2.1 Lancer le logiciel et créer un programme
+1. Sur le bureau de l'ordinateur, double-clique sur l'icône **ZelioSoft2**.
+2. La fenêtre **Bienvenue** s'ouvre. Clique sur **Créer un nouveau programme**.
+[image] captures-zelio-soft/bienvenue.png | La fenêtre Bienvenue : choisis « Créer un nouveau programme ».
+3. La fenêtre **Choix du module** s'ouvre. En haut, clique sur l'image de la **catégorie** du module (par exemple la 3ᵉ, en haut à droite). En bas, choisis la **ligne** correspondant à ton relais, par exemple **SR2A201FU** (12 entrées, 8 relais), puis clique sur **Suivant**.
+[image] captures-zelio-soft/choix-module.png | Le choix du module : la catégorie en haut, la référence en bas (ici SR2A201FU).
+ii 💡 Prends **la référence du relais de ta maquette** (ton formateur te l'indique). Pour un module à 12 entrées, les entrées 10, 11 et 12 s'appellent **IA, IB et IC**.
+## 2.2 La fenêtre d'édition
+Le logiciel s'ouvre en **Mode Edition**, onglet **Saisie Ladder** : c'est le langage à contacts.
+[image] captures-zelio-soft/fenetre-edition.png | Zelio Soft en mode Édition : la feuille de programme vide et la barre d'éléments en bas.
 | Zone | À quoi elle sert |
-| Barre de menus et d'outils | Enregistrer, ouvrir, choisir le mode (**Édition**, **Simulation**), **transférer** vers le relais |
-| Feuille de programme | La grille où tu dessines ton schéma : des **lignes** numérotées, un rail à gauche, un rail à droite |
-| Boîte à outils | Les symboles à placer (contacts, bobines, fil) |
-| Zone de module (en simulation) | L'écran du relais avec ses entrées en haut et ses sorties en bas |
-## 2.3 La feuille de programme
-La feuille est une grille de **lignes** (001, 002, 003…) et de **colonnes**. Le courant arrive par le **rail de gauche** et va vers le **rail de droite**. La **dernière colonne** est réservée à la **bobine**.
-Pour remplir une case, **clique dessus** : une fenêtre te propose ce que tu veux y mettre.
-- **Contact** : choisis l'**élément** lu, puis son **numéro**. Les éléments possibles : Entrée (I), Touche du module (Z), Sortie (Q), Relais auxiliaire (M), Temporisateur (T), Compteur (C). Une case **Contact à ouverture (inversé)** fait passer le courant quand l'élément vaut 0.
-- **Liaison (fil)** : un simple fil entre deux cases.
-- **Bobine**, dans la dernière colonne : choisis l'élément commandé (par exemple une **Sortie Q**), son numéro et son **type** : normale, **impulsionnelle** (télérupteur), Set (enclenchement) ou Reset (déclenchement).
-- **Branche en parallèle** : relie une case à la ligne du dessous pour créer un **OU**.
-!! ⚠️ Sur le Zelio, les entrées au-delà de 9 s'écrivent avec des lettres : **IA = I10, IB = I11, IC = I12**.
+| Menus, en haut | **Mode** (Edition / Simulation / Monitoring), **Transfert** (vers le relais), **Fichier** |
+| Onglets **Saisie Zelio / Saisie Ladder / Paramétrage / Saisie textes** | Reste sur **Saisie Ladder**, c'est là qu'on dessine |
+| La **feuille** | Des **lignes** numérotées 001, 002… et des **colonnes** : **Contact 1 à Contact 5**, puis **Bobine**, puis Commentaire |
+| La **barre d'éléments** en bas | Les éléments à placer : **I** (entrées), **Z** (touches du module), **M** (relais auxiliaires), **Q** (sorties), **T** (temporisateurs)… |
+| Le **module** en bas à droite | La référence du relais choisi (ici SR2A201FU) |
+Sur une ligne, le courant circule de **gauche à droite** : il traverse les **contacts** (colonnes 1 à 5) puis arrive à la **bobine** (colonne Bobine). La ligne peut contenir jusqu'à 5 contacts en série.
+## 2.3 Placer un contact ou une bobine
+Un élément se place par **glisser-déposer** depuis une petite liste.
+1. Clique sur **I** dans la barre du bas : une petite fenêtre **liste les entrées** : I1, I2… I9, IA, IB, IC.
+[image] captures-zelio-soft/liste-entrees.png | La liste des entrées : I1 à I9, puis IA, IB et IC.
+2. Avec le clic **maintenu**, fais glisser la ligne de l'entrée voulue (par exemple **IC**) jusque dans une case **Contact** de la feuille. Relâche : le **contact** apparaît, avec son nom au-dessus.
+3. Pour une **bobine**, clique sur **Q** dans la barre du bas. La liste des sorties apparaît, avec **quatre colonnes** d'action à droite du nom.
+[image] captures-zelio-soft/liste-sorties.png | La liste des sorties : pour chaque Q, quatre actions de bobine (normale, télérupteur, S, R).
+| Colonne | Type de bobine |
+| 1ʳᵉ colonne (« [ ») | **Bobine normale** : la sortie vaut 1 tant que le courant arrive |
+| 2ᵉ colonne | **Actif sur front (Télérupteur)** : une impulsion change l'état de la sortie |
+| **S** | **Set** : la sortie passe à 1 et y reste |
+| **R** | **Reset** : la sortie repasse à 0 |
+4. Fais glisser la **case voulue** de la ligne de la sortie (par exemple la 1ʳᵉ colonne de **Q8**) jusque dans la case **Bobine**.
+5. Pour **relier** un contact à la bobine, **clique** sur chaque case vide entre les deux, **sur le trait pointillé au milieu de la case** : un trait plein apparaît.
+!! ⚠️ Si une case reste vide entre le contact et la bobine, le courant **ne passe pas** : le programme ne marchera pas.
+ii 💡 Si une fenêtre de liste disparaît, reclique sur **I** ou **Q** dans la barre du bas. Il faut faire le glisser-déposer juste après l'avoir ouverte.
 ## 2.4 La simulation
 La **simulation** te permet de tester ton programme **sans relais ni câblage**.
-1. Passe en mode **Simulation** (bouton ou menu **Mode › Simulation**).
-2. Un module Zelio apparaît à l'écran. Tu peux **cliquer** sur ses entrées pour les actionner, comme sur la vraie installation.
-3. Les symboles de la feuille se **colorent** là où le courant passe : c'est ton meilleur outil pour comprendre pourquoi une sortie ne s'allume pas.
-4. Repasse en mode **Édition** pour modifier le programme.
+1. Menu **Mode › Simulation**.
+[image] captures-zelio-soft/menu-mode.png | Le menu Mode : Édition, Simulation, Monitoring.
+2. Clique sur le bouton vert **Run** en haut à droite.
+3. Dans la barre du bas, clique sur l'icône des **entrées** : une fenêtre **Entrées TOR** apparaît, avec un **interrupteur par entrée**. Clique sur l'icône des **sorties** : la fenêtre **Sorties TOR** apparaît, avec une **ampoule par sortie**. Si les deux fenêtres se superposent, déplace-en une en la glissant par sa barre de titre.
+4. **Clique** sur un interrupteur pour le mettre à 1 (il devient **jaune**) ; reclique pour le remettre à 0.
+5. Sur la feuille, le trait est **rouge** là où le courant passe et **bleu** là où il ne passe pas. Une ampoule **allumée** signifie que la sortie vaut 1.
+6. Pour revenir à l'écriture du programme, clique sur **Stop**, puis **Mode › Edition**.
+!! ⚠️ Les interrupteurs de la simulation **restent** dans la position où tu les laisses. Pour imiter un **appui de bouton**, clique **une fois** (appui), puis **une seconde fois** (relâchement).
 ## 2.5 Ce qui est câblé sur la maquette
 Pour la suite, on suppose une maquette dont le câblage est **fixe**, comme la **maquette Zelio virtuelle** du site MEV. Programme-toi **avec ces repères**.
 | Entrée | Repère | Ce que c'est |
@@ -107,59 +124,79 @@ Pour la suite, on suppose une maquette dont le câblage est **fixe**, comme la *
 | Q7 | H3 | Feu orange du portail |
 | Q8 | E1-E2 | Luminaires de l'atelier |
 !! ⚠️ **I3, I4 et I5 sont à 1 au repos** (contacts à ouverture).
-☐ J'ai repéré dans le logiciel la feuille de programme, les modes Édition et Simulation et la liste des éléments.
+☐ J'ai repéré dans le logiciel la feuille de programme, la barre d'éléments et le menu Mode.
 ---
 # PARTIE 3 – MISSION 1 : ALLUMER LES LUMINAIRES AVEC UN BOUTON
 **But** : tant que tu **appuies** sur S5, les luminaires de l'atelier (Q8) sont allumés.
 ## 3.1 Dessiner le programme
 1. Crée un nouveau programme en **langage à contacts** (voir 2.1).
-2. Clique sur la **première case de la ligne 001**. Choisis **Contact**, **Entrée**, numéro **IC**.
-3. Clique sur la **dernière case** de la ligne 001. Choisis **Bobine**, **Sortie**, numéro **Q8**, type **normale**.
-4. Relie les cases vides entre le contact et la bobine avec des **liaisons (fil)**. Si le logiciel les ajoute tout seul, c'est parfait.
+2. Clique sur **I**, puis glisse **IC** dans la case **Contact 1** de la ligne **001**.
+3. Clique sur **Q**, puis glisse la **1ʳᵉ colonne** de **Q8** dans la case **Bobine** de la ligne 001.
+4. Clique sur chaque case vide de **Contact 2 à Contact 5**, sur le trait pointillé : le trait relie le contact à la bobine.
+[image] captures-zelio-soft/m1-programme.png | Un contact IC, un trait continu, une bobine Q8.
 ## 3.2 Tester en simulation
-1. Passe en **Simulation**.
-2. **Maintiens** l'entrée **IC** actionnée.
-3. Regarde la sortie **Q8** : elle est active et le courant colore la ligne.
-4. Relâche : la sortie s'éteint.
-ii 💡 Si la sortie ne s'allume pas, regarde jusqu'où la ligne est colorée : le problème est **juste après**.
-✅ Vérifie : Q8 est à 1 pendant l'appui et revient à 0 au relâchement.
+1. **Mode › Simulation**, puis **Run**. Ouvre les fenêtres **Entrées TOR** et **Sorties TOR** (voir 2.4).
+2. Au repos, la ligne est **bleue** et l'ampoule Q8 est éteinte.
+[image] captures-zelio-soft/m1-repos.png | Au repos : IC est à 0, le trait est bleu, Q8 est éteinte.
+3. Clique sur l'interrupteur **IC** : il devient jaune, la ligne passe au **rouge** et l'ampoule Q8 s'allume.
+[image] captures-zelio-soft/m1-actif.png | IC est actionnée : le trait est rouge et l'ampoule Q8 est allumée.
+4. Reclique sur IC : Q8 s'éteint.
+✅ Vérifie : Q8 est à 1 quand IC est à 1, et revient à 0 quand IC revient à 0.
+ii 💡 Si la sortie ne s'allume pas, regarde jusqu'où le trait est rouge : le problème est **juste après**.
 ☐ Ma mission 1 fonctionne.
 ---
 # PARTIE 4 – MISSION 2 : UN TÉLÉRUPTEUR
 **But** : un appui allume les luminaires, l'appui suivant les éteint. Même bouton, comportement différent, **sans toucher à un fil**.
 ## 4.1 Dessiner le programme
-1. Repars de la mission 1 (ou refais les mêmes étapes : contact IC, bobine Q8).
-2. Clique sur la case de la **bobine** et change son **type** en **impulsionnelle (télérupteur)**.
-ii 💡 Une bobine **impulsionnelle** change d'état à chaque impulsion sur son contact : c'est le fonctionnement d'un **télérupteur**.
+1. Repars de la mission 1 (arrête la simulation : **Stop**, puis **Mode › Edition**).
+2. Clique sur **Q**, puis glisse la **2ᵉ colonne** de **Q8** dans la case **Bobine** : elle **remplace** la bobine normale. Passe la souris dessus : l'info-bulle indique **Actif sur front (Télérupteur)**.
+[image] captures-zelio-soft/m2-programme.png | La bobine Q8 devient une bobine télérupteur : le symbole « ⎰ » devant Q8.
+ii 💡 Une bobine **télérupteur** change d'état à chaque nouvel appui sur son contact, comme un vrai télérupteur d'éclairage.
 ## 4.2 Tester en simulation
-1. Appuie une fois sur IC puis relâche : Q8 reste **allumée**.
-2. Appuie de nouveau : elle s'éteint.
+1. Lance la simulation et ouvre les fenêtres Entrées et Sorties.
+2. **Appuie** sur IC (un clic), puis **relâche** (un second clic) : l'ampoule Q8 reste **allumée**.
+[image] captures-zelio-soft/m2-allume.png | Après un appui et un relâchement : IC est à 0 et Q8 reste allumée.
+3. **Appuie** de nouveau puis relâche : Q8 s'éteint.
+[image] captures-zelio-soft/m2-eteint.png | Après un second appui : Q8 est éteinte.
 ✅ Vérifie : un appui allume, l'appui suivant éteint, et la lumière reste allumée entre les deux.
 ☐ Ma mission 2 fonctionne.
 ---
 # PARTIE 5 – MISSION 3 : MARCHE / ARRÊT D'UN MOTEUR (AUTO-MAINTIEN)
-**But** : S1 démarre le moteur en sens avant, il **continue seul** après le relâchement, S3 l'arrête.
+**But** : S1 démarre le moteur en sens avant, il **continue seul** après le relâchement, S3 l'arrête. Le voyant H1 est allumé pendant la marche.
 ## 5.1 Réfléchir avant de dessiner
 C'est le schéma de commande que tu connais : un **bouton marche** en parallèle avec le **contact de maintien** de la bobine, le tout en série avec le **bouton d'arrêt**.
 - Ligne 001 : contact **I1** (marche), puis contact **I3** (arrêt), puis bobine **Q1**.
 - Ligne 002 : un contact **Q1** (le maintien) placé **en parallèle** de I1.
+- Ligne 003 : un contact **Q1**, puis une bobine **Q3** (voyant).
 !! ⚠️ Pas d'inversion à faire sur I3 : son entrée vaut **1 au repos**, donc un contact **normal** laisse passer le courant au repos et le coupe quand on appuie (voir 1.4).
 ## 5.2 Dessiner le programme
 1. Nouveau programme en langage à contacts.
-2. Case 1, ligne 001 : **Contact, Entrée, I1**. Relie cette case à la **ligne du dessous** (branche en parallèle).
-3. Case 1, ligne 002 : **Contact, Sortie, Q1** (c'est le contact de maintien).
-4. Case 2, ligne 001 : **Contact, Entrée, I3**.
-5. Dernière case, ligne 001 : **Bobine, Sortie, Q1, normale**.
+2. **Ligne 001** : contact **I1** en Contact 1, contact **I3** en Contact 2, bobine **Q1** (1ʳᵉ colonne) en Bobine. Relie les cases vides de Contact 3 à Contact 5.
+3. **Ligne 002** : contact **Q1** en Contact 1. C'est le contact de maintien.
+4. **Ligne 003** : contact **Q1** en Contact 1, bobine **Q3** (1ʳᵉ colonne) en Bobine, et relie les cases vides entre les deux.
+5. **Relier la ligne 002 à la ligne 001** (la branche en parallèle) : place la souris sur la ligne de liaison de la ligne **002**, **à droite du contact Q1**, à la limite de la colonne Contact 2. **Maintiens** le clic et **remonte** jusqu'à la ligne **001**, puis relâche. Un **trait vertical** relie les deux lignes.
+[image] captures-zelio-soft/m3-programme.png | Auto-maintien : I1 en parallèle avec le contact Q1, en série avec I3, puis la bobine Q1 ; la ligne 003 allume le voyant Q3.
+ii 💡 Pour modifier un trait, tu peux le défaire avec **Ctrl + Z** et le refaire.
 ## 5.3 Tester en simulation
-1. Passe en simulation. Appuie sur **I1** puis relâche : Q1 s'allume **et reste allumée**. La branche **Q1** reste colorée alors que le contact I1 est ouvert.
-2. Appuie sur **I3** (arrêt) puis relâche : Q1 s'éteint.
+1. Lance la simulation et ouvre les fenêtres Entrées et Sorties.
+2. **Enclenche** d'abord l'interrupteur **I3** : le bouton d'arrêt vaut **1 au repos**. Sans cela, le moteur ne peut pas démarrer.
+[image] captures-zelio-soft/m3-repos.png | Au repos : I3 est à 1 (jaune). Rien n'est encore actionné.
+3. **Appuie** sur I1 (un clic) : Q1 et Q3 s'allument.
+[image] captures-zelio-soft/m3-appui.png | Pendant l'appui sur I1 : Q1 et Q3 s'allument.
+4. **Relâche** I1 (un second clic) : Q1 et Q3 **restent allumées**. Regarde la feuille : le contact I1 est ouvert, mais le courant passe par la branche **Q1** (en rouge).
+[image] captures-zelio-soft/m3-marche.png | Après le relâchement de I1 : le moteur continue grâce à la branche Q1 (auto-maintien).
+5. **Appuie sur l'arrêt** : remets l'interrupteur **I3 à 0** (un clic). Q1 et Q3 s'éteignent.
+[image] captures-zelio-soft/m3-arret.png | Après l'appui sur l'arrêt (I3 à 0) : Q1 et Q3 sont éteintes.
 ✅ Vérifie : S1 démarre, le moteur continue seul, S3 l'arrête.
 ii 💡 Ce programme **ne protège pas** le moteur : l'arrêt d'urgence (I4) et le relais thermique (I5) ne sont pas pris en compte. Voir le défi 2.
 ☐ Ma mission 3 fonctionne.
 ---
-# PARTIE 6 – TESTER SUR LA MAQUETTE VIRTUELLE ET SUR UN VRAI RELAIS
+# PARTIE 6 – ENREGISTRER, TESTER SUR LA MAQUETTE VIRTUELLE ET SUR UN VRAI RELAIS
 ## 6.1 Enregistrer ton programme
-- **Fichier › Enregistrer sous…** : le logiciel crée un fichier **.zm2**. Donne-lui un nom clair, par exemple `Dupont_mission3.zm2`.
+1. Menu **Fichier › Enregistrer sous…** (ou **Ctrl + S**).
+2. Le logiciel propose par défaut un dossier du logiciel (**Z2User**) : change-le pour **Documents** ou ton dossier de travail.
+3. Donne un nom clair, par exemple `Dupont_mission3`. Le type de fichier est **Document ZelioSoft 2 (.zm2)**.
+[image] captures-zelio-soft/dialogue-enregistrer.png | La fenêtre Enregistrer sous : le nom du fichier et le type .zm2.
 - Pour le retrouver sur un autre ordinateur, dépose-le dans **Mon espace** (menu du site MEV, dossier **Zelio**, bouton **Ajouter des fichiers**).
 ## 6.2 Le tester sur la maquette virtuelle (facultatif)
 La **Maquette Zelio virtuelle** du site MEV simule une vraie box, avec un coffret, un pupitre de boutons, un moteur, un portail et des luminaires. Elle te permet de **voir** ton programme agir sur une installation.
@@ -171,36 +208,38 @@ ii 💡 Si la maquette signale un élément qu'elle ne sait pas simuler, c'est q
 ## 6.3 Le transférer dans un vrai relais Zelio
 Avec la vraie maquette de l'atelier, et avec l'accord de ton formateur, voici la marche à suivre.
 1. Relie le **câble** entre l'ordinateur et le relais.
-2. Dans le logiciel, ouvre le menu **Transfert** et choisis **Transférer le programme vers le module** (de l'ordinateur vers le relais).
-3. Mets le relais en **RUN** et teste avec les vrais boutons.
+2. Dans le logiciel, ouvre le menu **Transfert › Transférer Programme** et choisis l'envoi de l'ordinateur **vers le module**.
+3. Dans le même menu, **RUN Module** met le relais en marche et **STOP Module** l'arrête. Teste ensuite avec les vrais boutons.
+[image] captures-zelio-soft/menu-transfert.png | Le menu Transfert : Transférer Programme, RUN Module, STOP Module…
 !! ⚠️ Avant de transférer ou de mettre sous tension, fais **vérifier le câblage** par ton formateur. Aucun transfert sans accord.
 ☐ J'ai enregistré mon programme.
 ---
 # PARTIE 7 – LES ERREURS FRÉQUENTES
 | Ce que tu constates | Cause probable | Solution |
-| La sortie ne s'allume jamais | Il manque la bobine, ou la bobine est sur la mauvaise sortie | Vérifie la dernière colonne et le numéro de la sortie |
-| Le courant ne passe pas (la ligne reste non colorée) | Un contact bloque : mauvaise entrée ou case vide entre deux contacts | Regarde jusqu'où la ligne est colorée : le problème est juste après |
-| Le moteur ne démarre jamais | Contact d'arrêt « inversé » par erreur : I3 vaut 1 au repos | Retire l'inversion sur I3 |
+| La sortie ne s'allume jamais | Il manque la bobine, ou la bobine est sur la mauvaise sortie | Vérifie la colonne Bobine et le numéro de la sortie |
+| Le courant ne passe pas (le trait reste bleu) | Un contact bloque, ou une case vide sépare deux éléments | Regarde jusqu'où le trait est rouge : le problème est juste après |
+| Une case vide entre le contact et la bobine | La liaison n'est pas tracée | Clique sur la case vide, sur le trait pointillé, pour tracer le trait |
+| Le moteur ne démarre jamais en simulation | L'interrupteur I3 (arrêt) est resté à 0 | Enclenche I3 avant de lancer le démarrage : il vaut 1 au repos |
 | Le moteur ne s'arrête pas | Pas de contact I3 en série, ou maintien placé après l'arrêt | Place I3 en série avant la bobine |
-| Le moteur ne reste pas en marche | Le contact de maintien Q1 n'est pas relié en parallèle de I1 | Relie la case de I1 à la ligne du dessous |
-| La lampe s'allume seulement pendant l'appui | Bobine « normale » | Passe le type en « impulsionnelle (télérupteur) » |
-| Rien ne bouge | Le programme n'est pas en simulation, ou le relais est arrêté | Passe en Simulation, ou vérifie le mode RUN sur le vrai relais |
-| Les entrées 10 à 12 sont introuvables | Elles s'écrivent IA, IB, IC | Voir la partie 2.3 |
+| Le moteur ne reste pas en marche | Le contact Q1 n'est pas relié à la ligne 001 | Retrace le trait vertical entre les lignes 002 et 001 |
+| La lampe s'allume seulement quand l'interrupteur est à 1 | Bobine « normale » | Passe en bobine **télérupteur** (2ᵉ colonne) |
+| Les fenêtres Entrées / Sorties se cachent | Elles s'ouvrent l'une sur l'autre | Glisse-les par leur barre de titre |
+| Les entrées 10 à 12 sont introuvables | Elles s'écrivent IA, IB, IC | Voir la partie 2.1 |
 | Le fichier ne s'ouvre pas dans la maquette | Ce n'est pas un fichier .zm2 | Enregistre à nouveau en .zm2 depuis Zelio Soft |
 ---
 # PARTIE 8 – DÉFIS ET AUTO-ÉVALUATION
 | Défi | Ce qu'il faut obtenir | Indice |
 | 1 | Moteur dans les deux sens (S1 avant, S2 arrière, S3 arrêt), sans pouvoir commander les deux sens en même temps | Deux lignes d'auto-maintien ; dans chacune, un contact **inversé** de la sortie opposée |
 | 2 | Ajouter l'arrêt d'urgence (I4) et le thermique (I5) | Deux contacts normaux de plus **en série**, car ils sont à ouverture |
-| 3 | Le voyant H2 (Q4) s'allume si le thermique se déclenche | Contact **inversé** de I5 |
-| 4 | Les luminaires s'éteignent seuls 30 s après le dernier appui | Un temporisateur |
+| 3 | Le voyant H2 (Q4) s'allume si le thermique se déclenche | Un contact **inversé** de I5 |
+| 4 | Les luminaires s'éteignent seuls 30 s après le dernier appui | Un temporisateur : clique sur **T** dans la barre du bas |
 | 5 | Le portail s'ouvre avec S4 et se referme seul après 10 s | Combine un auto-maintien et un temporisateur |
 | Je sais… | Oui | Pas encore |
 | expliquer la différence entre une entrée et une sortie | ☐ | ☐ |
 | expliquer pourquoi un bouton d'arrêt rouge vaut 1 au repos | ☐ | ☐ |
 | créer un programme et placer un contact et une bobine | ☐ | ☐ |
 | lancer et utiliser la simulation | ☐ | ☐ |
-| faire un télérupteur avec une bobine impulsionnelle | ☐ | ☐ |
+| faire un télérupteur avec une bobine télérupteur | ☐ | ☐ |
 | réaliser un auto-maintien avec une branche en parallèle | ☐ | ☐ |
 | enregistrer mon programme et l'ouvrir dans la maquette | ☐ | ☐ |
 ✅ Tout est coché « Oui » ? Bravo ! Montre ton dernier programme à ton formateur.
