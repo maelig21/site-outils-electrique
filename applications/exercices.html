@@ -191,7 +191,11 @@
     S3: ['I3', 'S3', 'Bouton arrêt (rouge, contact à ouverture : vaut 1 au repos)'], S0: ['I4', 'S0', 'Arrêt d\'urgence (contact à ouverture : vaut 1 au repos)'],
     F2: ['I5', 'F2', 'Relais thermique du moteur (contact à ouverture : vaut 1 au repos)'], S5: ['I12', 'S5', 'Bouton poussoir de l\'éclairage de l\'atelier'] };
   const S = { KM1: ['Q1', 'KM1', 'Contacteur moteur, sens avant'], KM2: ['Q2', 'KM2', 'Contacteur moteur, sens arrière'], H1: ['Q3', 'H1', 'Voyant vert « marche »'],
-    H2: ['Q4', 'H2', 'Voyant rouge « défaut »'], E12: ['Q8', 'E1-E2', 'Luminaires de l\'atelier'] };
+    H2: ['Q4', 'H2', 'Voyant rouge « défaut »'], E12: ['Q8', 'E1-E2', 'Luminaires de l\'atelier'],
+    KM3: ['Q5', 'KM3', 'Contacteur portail, ouverture'], KM4: ['Q6', 'KM4', 'Contacteur portail, fermeture'], H3: ['Q7', 'H3', 'Feu orange du portail'] };
+  Object.assign(E, { S4: ['I6', 'S4', 'Bouton d\'ouverture du portail'], SQ1: ['I7', 'SQ1', 'Fin de course portail ouvert (1 quand le portail est ouvert)'],
+    SQ2: ['I8', 'SQ2', 'Fin de course portail fermé (1 quand le portail est fermé)'], B1: ['I9', 'B1', 'Cellule photoélectrique (1 = passage libre, 0 = obstacle)'],
+    B2: ['I10', 'B2', 'Détecteur de présence (1 = présence)'], B3: ['I11', 'B3', 'Interrupteur crépusculaire (1 = nuit)'] });
   // sur le Zelio, I10 à I12 s'écrivent IA, IB, IC
   const nomZ = r => r === 'I10' ? 'IA' : r === 'I11' ? 'IB' : r === 'I12' ? 'IC' : r;
   const tabES = (entrees, sorties, zelio) => ({
@@ -345,6 +349,122 @@
     aide: ['Une commande doit utiliser la **même** adresse sur le poussoir et sur l\'actionneur.', 'Qui doit **recevoir** une commande ? Qui doit **émettre** un état ?'],
     corrige: ['1. **Poussoir : commutation sur 1/0/2** au lieu de 1/0/1 → l\'actionneur ne reçoit rien. Correction : 1/0/1.', '2. **Actionneur : commutation sans flag W** (C, R) → il ne peut pas **recevoir** d\'ordre. Correction : C, W.', '3. **Actionneur : état sans flag T** (C, W) → il n\'**émet** jamais son état. Correction : C, R, T.', '4. **Poussoir : retour d\'état en DPT 5.001** (pourcentage, 1 octet) pour une adresse en 1.001 (1 bit) → incompatible. Correction : DPT 1.001.'] }));
 
+  // ======================================================================== exercices supplémentaires, de plus en plus difficiles
+  // ---- LOGO! et Zelio
+  paire({ id: 'eclairage-nuit', titre: 'Éclairage de nuit sur détection', niveau: 2, duree: '30 min',
+    objectifs: ['Combiner deux conditions (ET).', 'Utiliser des capteurs.'],
+    contexte: 'Les luminaires de l\'atelier **E1-E2** doivent s\'allumer seulement quand il fait **nuit** (interrupteur crépusculaire B3) **et** qu\'une **présence** est détectée (B2).',
+    entrees: [E.B2, E.B3], sorties: [S.E12],
+    criteres: ['Q8 s\'allume si B2 et B3 sont à 1.', 'Q8 reste éteinte si l\'une des deux conditions manque.', 'Les quatre combinaisons ont été testées.'] },
+  { aide: ['Les deux conditions doivent être vraies **en même temps** : quel bloc logique ?'], corrige: ['Bloc **ET** : entrées **I10** et **I11** ; sa sortie commande **Q8**.'] },
+  { aide: ['Deux contacts **en série** : le courant passe si les deux sont fermés.'], corrige: ['Ligne 001 : contact **IA**, contact **IB**, bobine **Q8** (deux contacts en série = ET).'] });
+
+  paire({ id: 'clignotant', titre: 'Voyant de défaut clignotant', niveau: 3, duree: '40 min',
+    objectifs: ['Générer un clignotement.', 'Associer une signalisation à une sécurité.'],
+    contexte: 'Quand le **relais thermique F2** déclenche, le voyant rouge **H2** doit **clignoter** : allumé 1 seconde, éteint 1 seconde. Il reste éteint tant que le thermique n\'a pas déclenché.',
+    entrees: [E.F2], sorties: [S.H2],
+    criteres: ['H2 est éteint quand I5 vaut 1.', 'H2 clignote (1 s / 1 s) quand I5 passe à 0.', 'Le clignotement s\'arrête quand I5 revient à 1.'] },
+  { aide: ['Le logiciel propose un bloc « générateur d\'impulsions » dans les fonctions spéciales (SF).', 'Il doit être **validé** quand I5 vaut 0 : que faut-il faire avant ?'],
+    corrige: ['Bloc **NON** : entrée I5. Son résultat valide (entrée **En**) un **générateur d\'impulsions asynchrone**, réglé sur **1 s / 1 s** ; sa sortie commande **Q4**.'] },
+  { aide: ['Il faut deux temporisateurs qui se relancent l\'un l\'autre : un pour la durée d\'allumage, un pour la durée d\'extinction.'],
+    corrige: ['Ligne 001 : contact **I5 inversé**, contact **T2 inversé**, bobine **T1** (retard à l\'enclenchement, 1 s).', 'Ligne 002 : contact **T1**, bobine **T2** (retard à l\'enclenchement, 1 s).', 'Ligne 003 : contact **T1**, bobine **Q4**.', 'Fonctionnement : T1 compte 1 s (voyant éteint), puis s\'enclenche (voyant allumé) et lance T2 ; au bout de 1 s T2 coupe la ligne 001, T1 retombe, T2 aussi, et le cycle recommence.'] });
+
+  paire({ id: 'eclairage-presence', titre: 'Éclairage de nuit qui reste allumé après la présence', niveau: 3, duree: '45 min',
+    objectifs: ['Utiliser un retard à la retombée.', 'Combiner temporisation et logique.'],
+    contexte: 'Reprends l\'éclairage de nuit : les luminaires doivent maintenant **rester allumés 60 secondes après la dernière détection**, pour ne pas s\'éteindre pendant que la personne est immobile. Il doit toujours faire **nuit** pour qu\'ils s\'allument.',
+    entrees: [E.B2, E.B3], sorties: [S.E12],
+    criteres: ['Une détection de nuit allume Q8.', 'Q8 reste allumée 60 s après la fin de la détection.', 'Le jour (B3 = 0), Q8 ne s\'allume jamais.', 'Le test a été fait en temps accéléré ou avec une durée courte.'] },
+  { aide: ['Un retard « à la retombée » prolonge un signal après sa disparition.'],
+    corrige: ['Bloc **Retard à la retombée** (SF) : entrée **Trg** ← I10, durée **60 s**. Bloc **ET** : entrées **I11** et la sortie du retard. Sortie du ET → **Q8**.'] },
+  { aide: ['Le temporisateur doit rester actif **après** la fin de la détection : cherche le type « retard à la retombée ».'],
+    corrige: ['Ligne 001 : contact **IA**, bobine **T1** (temporisateur de type **retard à la retombée**, 60 s).', 'Ligne 002 : contact **T1**, contact **IB**, bobine **Q8**.', 'À vérifier : le type de temporisateur est noté différemment selon les versions de Zelio Soft.'] });
+
+  paire({ id: 'portail', titre: 'Ouverture d\'un portail avec fin de course', niveau: 3, duree: '50 min',
+    objectifs: ['Commander un mouvement jusqu\'à une fin de course.', 'Signaler un mouvement en cours.'],
+    contexte: 'Un appui sur **S4** ouvre le portail (contacteur **KM3**). Le mouvement **continue seul** jusqu\'à ce que le portail atteigne le **fin de course ouvert SQ1**. Pendant tout le mouvement, le **feu orange H3** est allumé.',
+    entrees: [E.S4, E.SQ1], sorties: [S.KM3, S.H3],
+    criteres: ['Un appui sur S4 démarre l\'ouverture (Q5) et allume H3 (Q7).', 'Le mouvement continue après le relâchement.', 'Il s\'arrête et H3 s\'éteint quand SQ1 passe à 1.', 'S4 n\'a plus d\'effet quand le portail est déjà ouvert.'] },
+  { aide: ['C\'est un auto-maintien : quelle entrée joue le rôle d\'arrêt ?', 'SQ1 vaut **1** quand le portail est ouvert : faut-il l\'inverser pour s\'en servir comme arrêt ?'],
+    corrige: ['Bloc **RS** : **S** ← I6 ; **R** ← I7 (fin de course : vaut 1 à l\'arrivée, **sans** NON). Q5 et Q7 ← sortie du RS.', 'Quand I7 vaut 1 la remise à zéro l\'emporte : un nouvel appui sur S4 ne relance pas l\'ouverture.'] },
+  { aide: ['Le fin de course doit **couper** le circuit quand il passe à 1 : contact normal ou inversé ?'],
+    corrige: ['Ligne 001 : contact **I6** (relié à la ligne du dessous), contact **I7 inversé**, bobine **Q5**.', 'Ligne 002 : contact **Q5** (maintien) en parallèle de I6.', 'Ligne 003 : contact **Q5**, bobine **Q7** (feu orange).'] });
+
+  paire({ id: 'corriger-deux-sens', type: 'corriger', titre: 'Corriger un moteur deux sens dangereux', niveau: 3, duree: '40 min',
+    objectifs: ['Repérer un défaut de sécurité.', 'Corriger un programme sans le réécrire entièrement.'],
+    contexte: 'Un programme de marche avant / arrière fonctionne en apparence, mais l\'atelier a constaté **deux problèmes graves** : après un appui sur S1 puis sur S2, **les deux contacteurs KM1 et KM2 sont alimentés en même temps** ; et l\'**arrêt d\'urgence S0 n\'arrête pas le moteur**.',
+    entrees: [E.S1, E.S2, E.S3, E.S0], sorties: [S.KM1, S.KM2],
+    criteres: ['Les deux défauts sont expliqués.', 'Le verrouillage est ajouté.', 'S0 arrête les deux sens.', 'La correction a été vérifiée en simulation.'] },
+  { tableaux: [{ titre: 'Programme à corriger', entetes: ['Élément', 'Entrée / liaison'], lignes: [['RS avant B1, entrée S', 'I1'], ['RS avant B1, entrée R', 'NON de I3'], ['RS arrière B2, entrée S', 'I2'], ['RS arrière B2, entrée R', 'NON de I3'], ['Sortie Q1', 'B1'], ['Sortie Q2', 'B2']] }],
+    consignes: ['Recopie ce programme dans LOGO!Soft Comfort et reproduis les deux défauts en simulation.', 'Explique par écrit la cause de chacun.', 'Corrige le programme : verrouillage des deux sens et prise en compte de S0.', 'Vérifie la correction en simulation.'],
+    aide: ['Chaque sens ne doit pouvoir démarrer que si **l\'autre est arrêté**.', 'S0 et S3 sont tous les deux à ouverture : les deux doivent être à 1 pour que le moteur puisse tourner.'],
+    corrige: ['**Défaut 1** : aucun verrouillage entre les deux RS. **Correction** : B1 : S ← ET(I1 ; NON(B2)) ; B2 : S ← ET(I2 ; NON(B1)).', '**Défaut 2** : I4 (arrêt d\'urgence) n\'est utilisé nulle part. **Correction** : sur les deux RS, R ← **NON(ET(I3 ; I4))**.', 'À vérifier avec votre version du logiciel : les liaisons entre B1 et B2 forment une boucle de rétroaction.'] },
+  { tableaux: [{ titre: 'Programme à corriger', entetes: ['Ligne', 'Contenu'], lignes: [['001', 'Contact I1 (relié à la ligne 002) — contact I3 — bobine Q1'], ['002', 'Contact Q1 en parallèle de I1'], ['003', 'Contact I2 (relié à la ligne 004) — contact I3 — bobine Q2'], ['004', 'Contact Q2 en parallèle de I2']] }],
+    consignes: ['Recopie ce programme dans Zelio Soft et reproduis les deux défauts en simulation.', 'Explique par écrit la cause de chacun.', 'Corrige le programme : verrouillage des deux sens et prise en compte de S0.', 'Vérifie la correction en simulation.'],
+    aide: ['Dans la ligne d\'un sens, un contact **inversé** de la sortie de l\'autre sens empêche le démarrage si elle est active.', 'S0 est comme S3 : un contact normal **en série**.'],
+    corrige: ['**Défaut 1** : pas de verrouillage. **Correction** : ajouter dans la ligne 001 un contact **Q2 inversé** en série, et dans la ligne 003 un contact **Q1 inversé**.', '**Défaut 2** : I4 n\'est pas dans le circuit. **Correction** : ajouter un contact **I4** (normal) en série dans les lignes 001 et 003.'] });
+
+  paire({ id: 'portail-auto', titre: 'Portail automatique avec refermeture et sécurité', niveau: 4, duree: '90 min',
+    objectifs: ['Concevoir une séquence complète.', 'Intégrer une sécurité (cellule photoélectrique).'],
+    contexte: 'Un appui sur **S4** ouvre le portail (**KM3**) jusqu\'au fin de course **SQ1**. Il reste ouvert **10 secondes**, puis se **referme** seul (**KM4**) jusqu\'au fin de course **SQ2**. Si la **cellule B1** détecte un obstacle pendant la fermeture, le portail **s\'arrête de se fermer et se rouvre**. Le **feu orange H3** est allumé pendant tout mouvement.',
+    entrees: [E.S4, E.SQ1, E.SQ2, E.B1], sorties: [S.KM3, S.KM4, S.H3],
+    criteres: ['Séquence complète : ouverture, pause de 10 s, fermeture.', 'KM3 et KM4 ne sont jamais alimentés ensemble.', 'Un obstacle pendant la fermeture provoque la réouverture.', 'H3 est allumé pendant tous les mouvements et éteint à l\'arrêt.', 'Les tests ont été faits en temps accéléré.'] },
+  { aide: ['Découpe en étapes : ouverture, pause, fermeture, sécurité.', 'Une mémoire (RS) par mouvement, et la fermeture ne doit jamais démarrer pendant l\'ouverture.'],
+    corrige: ['**RS ouverture (B_O)** : S ← OU(I6 ; ET(B_F ; NON(I9))) ; R ← I7.', '**Retard à l\'enclenchement (B_T)**, 10 s : Trg ← I7.', '**RS fermeture (B_F)** : S ← B_T ; R ← OU(I8 ; B_O).', 'Sorties : Q5 ← B_O ; Q6 ← B_F ; Q7 ← OU(B_O ; B_F).', 'Solution proposée : à valider sur la maquette portail avant de la donner. Le sujet utilise des boucles de rétroaction entre blocs.'] },
+  { aide: ['Utilise un relais auxiliaire M1 pour mémoriser « obstacle détecté pendant la fermeture ».', 'Une ligne par mémoire, comme pour un moteur à deux sens.'],
+    corrige: ['001 : contact **I6** (↓), contact **I7 inversé**, bobine **Q5**.', '002 : contact **Q5** (maintien, ↓).', '003 : contact **M1** (réouverture sur obstacle).', '004 : contact **Q6**, contact **I9 inversé**, bobine **M1**.', '005 : contact **I7**, bobine **T1** (retard à l\'enclenchement, 10 s).', '006 : contact **T1** (↓), contact **I8 inversé**, contact **Q5 inversé**, bobine **Q6**.', '007 : contact **Q6** (maintien).', '008 : contact **Q5** (↓) ; 009 : contact **Q6**, bobine **Q7**.', 'Solution proposée : à valider sur la maquette portail avant de la donner.'] });
+
+  // ---- KNX
+  liste.push(Object.assign({}, kBase, { id: 'knx-va-et-vient', type: 'programmer', niveau: 1, duree: '35 min', titre: 'Un éclairage commandé de deux endroits',
+    objectifs: ['Associer plusieurs poussoirs à une même adresse de groupe.', 'Comprendre qu\'une adresse de groupe relie plusieurs appareils.'],
+    contexte: 'Un couloir est éclairé par un **actionneur** (1.1.1). Deux **poussoirs** (1.1.2 et 1.1.3), placés aux deux extrémités, doivent commander cet éclairage. Les voyants des deux poussoirs indiquent l\'état.',
+    tableaux: [ktab('Plan d\'adressage à créer', [['1/0/1', 'Couloir – commande', '1.001 Commutation'], ['1/1/1', 'Couloir – état', '1.001 Commutation']])],
+    consignes: ETS.concat(['Crée les deux adresses de groupe.', 'Associe l\'actionneur et **les deux** poussoirs aux adresses (commande et état).', 'Programme les trois appareils.', 'Teste en appuyant sur chaque poussoir : l\'autre voyant doit suivre.']),
+    criteres: ['Chaque poussoir allume et éteint l\'éclairage.', 'Les deux voyants indiquent l\'état réel.', 'Il n\'y a que deux adresses de groupe : pas une par poussoir.'],
+    aide: ['En KNX, on ne « câble » pas deux poussoirs ensemble : ils partagent la même adresse de groupe.'],
+    corrige: ['Les trois appareils sont associés aux **mêmes** adresses : actionneur Commutation ← 1/0/1 (C, W) et État ← 1/1/1 (C, R, T) ; poussoirs 1.1.2 et 1.1.3 : Commutation ← 1/0/1 (C, T), retour d\'état ← 1/1/1 (C, W, U).'] }));
+
+  liste.push(Object.assign({}, kBase, { id: 'knx-corriger-variateur', type: 'corriger', niveau: 3, duree: '40 min', titre: 'Corriger un projet de variateur',
+    objectifs: ['Contrôler des types de données.', 'Repérer des incohérences entre plusieurs adresses.'],
+    contexte: 'Un projet doit permettre de **varier** un éclairage avec un poussoir. Symptômes : **l\'appui bref fonctionne**, mais **l\'appui long ne fait pas varier**, **la valeur directe est ignorée**, et **le retour d\'état de la valeur ne remonte pas**.',
+    tableaux: [kmapping('Projet reçu', [['Variateur 1.1.1', 'Commutation', '1/0/1', 'C, W'], ['Variateur 1.1.1', 'Variation relative', '1/2/1  (DPT 1.001)', 'C, W'], ['Variateur 1.1.1', 'Valeur', '1/3/1  (DPT 5.001)', 'C, T'], ['Variateur 1.1.1', 'État de la valeur', '1/4/1', 'C, R'], ['Poussoir 1.1.2', 'Commutation', '1/0/1', 'C, T'], ['Poussoir 1.1.2', 'Variation relative', '1/2/1  (DPT 3.007)', 'C, T']]),
+      ktab('Plan d\'adressage prévu', [['1/0/1', 'Salon – commutation', '1.001 Commutation'], ['1/2/1', 'Salon – variation relative', '3.007 Variation'], ['1/3/1', 'Salon – valeur', '5.001 Pourcentage'], ['1/4/1', 'Salon – état de la valeur', '5.001 Pourcentage']])],
+    consignes: ['Compare le projet reçu au plan d\'adressage prévu.', 'Relève **tous** les défauts, relie chacun à un symptôme.', 'Écris la correction à faire pour chaque défaut.'],
+    criteres: ['Les défauts sont trouvés et reliés à leurs symptômes.', 'Les corrections sont exactes.', 'Aucun objet n\'a de type incompatible avec son adresse.'],
+    aide: ['Une adresse de groupe a **un seul** type de donnée : tous les objets associés doivent l\'avoir.', 'Quel flag permet à un objet de **recevoir** ? Lequel de **répondre** et d\'**émettre** ?'],
+    corrige: ['1. **Variation relative du variateur en DPT 1.001** au lieu de 3.007 → l\'appui long envoie un ordre que le variateur ne comprend pas. Correction : DPT 3.007.', '2. **Valeur du variateur sans flag W** (C, T) → il ne peut pas recevoir de valeur directe. Correction : C, W.', '3. **État de la valeur sans flag T** (C, R) → il n\'émet jamais son état. Correction : C, R, T.', 'Remarque : l\'objet « Valeur » du poussoir n\'existe pas dans le projet reçu : si la valeur directe doit être envoyée par un poussoir, il faut l\'ajouter.'] }));
+
+  liste.push(Object.assign({}, kBase, { id: 'knx-logique', type: 'programmer', niveau: 4, duree: '70 min', titre: 'Éclairage extérieur : présence ET nuit',
+    objectifs: ['Utiliser un module de fonctions logiques.', 'Régler les flags des entrées et de la sortie d\'un module logique.'],
+    contexte: 'Un **détecteur de présence** (1.1.1) et un **capteur crépusculaire** (1.1.2) envoient chacun leur état sur le bus. Un **module logique** (1.1.3) doit allumer l\'**éclairage extérieur** (actionneur 1.1.4) **seulement si** il y a une présence **et** qu\'il fait nuit.',
+    tableaux: [ktab('Plan d\'adressage à créer', [['3/2/1', 'Présence détectée', '1.001 Commutation'], ['3/2/2', 'Il fait nuit', '1.001 Commutation'], ['3/0/1', 'Éclairage extérieur – commande', '1.001 Commutation'], ['3/1/1', 'Éclairage extérieur – état', '1.001 Commutation']])],
+    consignes: ETS.concat(['Crée les quatre adresses.', 'Associe l\'objet « sortie » du détecteur à 3/2/1, celui du capteur à 3/2/2.', 'Dans le module logique, règle la **fonction ET** à deux entrées et associe les entrées à 3/2/1 et 3/2/2, la sortie à 3/0/1.', 'Associe l\'actionneur à 3/0/1 (commande) et 3/1/1 (état).', 'Programme et teste les quatre combinaisons.']),
+    criteres: ['L\'éclairage ne s\'allume que si présence ET nuit.', 'Les quatre combinaisons ont été testées.', 'Le module logique n\'émet que sa sortie, et reçoit sur ses entrées.'],
+    aide: ['Les entrées du module logique **reçoivent** : quel flag ? Sa sortie **émet** : quel flag ?', 'Le module logique peut avoir des paramètres pour son comportement au démarrage : pense à les vérifier.'],
+    corrige: ['Détecteur : sortie ← 3/2/1 (C, T). Capteur crépusculaire : sortie ← 3/2/2 (C, T). Module logique : fonction **ET**, entrée 1 ← 3/2/1 et entrée 2 ← 3/2/2 (C, W), sortie ← 3/0/1 (C, T). Actionneur : Commutation ← 3/0/1 (C, W) et État ← 3/1/1 (C, R, T).', 'Les noms exacts des paramètres du module logique dépendent du fabricant : à adapter à l\'appareil du projet.'] }));
+
+  liste.push(Object.assign({}, kBase, { id: 'knx-scene', type: 'programmer', niveau: 4, duree: '80 min', titre: 'Une scène « Cinéma »',
+    objectifs: ['Utiliser un numéro de scène.', 'Régler des actionneurs pour qu\'ils exécutent une scène.'],
+    contexte: 'Un **poussoir** (1.1.1) doit rappeler une scène « **Cinéma** » : le **variateur** (1.1.2) du salon passe à **30 %** et l\'**actionneur de volet** (1.1.3) **ferme** le volet. Les actionneurs mémorisent leur réglage pour cette scène.',
+    tableaux: [ktab('Plan d\'adressage à créer', [['5/0/1', 'Scène salon', '17.001 Numéro de scène']])],
+    consignes: ETS.concat(['Crée l\'adresse de groupe 5/0/1 avec le **DPT 17.001**.', 'Associe l\'objet « scène » du poussoir et ceux du variateur et de l\'actionneur de volet à 5/0/1.', 'Dans le poussoir, règle la scène à appeler : **scène n° 1**.', 'Dans chaque actionneur, enregistre pour la **scène n° 1** la valeur voulue (variateur 30 %, volet fermé).', 'Programme et teste.']),
+    criteres: ['Un appui rappelle la scène : variateur à 30 % et volet fermé.', 'Une seule adresse de groupe suffit pour les trois appareils.', 'La numérotation des scènes est comprise.'],
+    aide: ['Le numéro de scène 1 est transmis avec la **valeur 0** : les scènes sont numérotées à partir de 1 mais codées à partir de 0.', 'Le même objet « scène » est utilisé par le poussoir (envoi) et par les actionneurs (réception).'],
+    corrige: ['Adresse 5/0/1 en **DPT 17.001**. Poussoir : objet Scène ← 5/0/1 (C, T), appel de la scène 1. Variateur : objet Scène ← 5/0/1 (C, W), scène 1 = 30 %. Actionneur de volet : objet Scène ← 5/0/1 (C, W), scène 1 = volet fermé.', 'Les noms des paramètres de scène dépendent du fabricant : à adapter aux appareils du projet.'] }));
+
+  liste.push(Object.assign({}, kBase, { id: 'knx-depannage', type: 'corriger', niveau: 4, duree: '60 min', titre: 'Dépanner une installation KNX',
+    objectifs: ['Mener un diagnostic méthodique.', 'Utiliser les outils de diagnostic d\'ETS5.'],
+    contexte: 'Un client se plaint : **« un poussoir ne commande plus rien »**. Les autres poussoirs fonctionnent. L\'installation a été modifiée la semaine dernière (un appareil a été remplacé).',
+    tableaux: [{ titre: 'Hypothèses de dépannage', entetes: ['Symptôme', 'Cause possible', 'À vérifier avec ETS5'], lignes: [
+      ['Le poussoir ne réagit pas du tout (voyant éteint)', '………………', '………………'],
+      ['Le poussoir envoie, mais l\'actionneur ne répond pas', '………………', '………………'],
+      ['Seul ce poussoir est en cause après un remplacement d\'appareil', '………………', '………………'],
+      ['Le voyant du poussoir est faux, l\'éclairage fonctionne', '………………', '………………']] }],
+    consignes: ['Complète le tableau : pour chaque symptôme, propose **une cause possible** et **ce que tu vérifies avec ETS5** (moniteur de bus, diagnostic, adresse physique, ouverture des objets…).', 'Écris l\'**ordre** dans lequel tu mènerais les vérifications, de la plus simple à la plus longue.', 'Explique pourquoi un appareil remplacé doit être **reprogrammé**.'],
+    criteres: ['Les quatre causes sont réalistes.', 'L\'ordre de vérification est logique.', 'La reprogrammation d\'un appareil remplacé est expliquée.'],
+    aide: ['Un télégramme peut-il circuler sur le bus ? Qui l\'envoie ? Qui doit le recevoir ?', 'Un appareil neuf a une **adresse physique** par défaut et **aucune application**.'],
+    corrige: ['1. **Pas d\'alimentation du bus** ou appareil non connecté : vérifier la tension du bus et le raccordement.', '2. **Adresse de groupe ou flag incorrect** : lire dans le moniteur de bus le télégramme émis, comparer l\'adresse de groupe à celle de l\'actionneur, vérifier les flags W / T.', '3. **Appareil remplacé non reprogrammé** : le nouvel appareil a l\'adresse physique par défaut et pas d\'application. Il faut lui attribuer **l\'adresse physique du projet** puis télécharger l\'**application**.', '4. **Retour d\'état non émis ou mal associé** : vérifier le flag T de l\'objet d\'état de l\'actionneur et son association au bon objet du poussoir.', 'Ordre conseillé : bus alimenté → télégramme visible dans le moniteur → adresse de groupe → flags → adresse physique et programmation.'] }));
+
+  liste.sort((a, b) => a.niveau - b.niveau);           // du plus facile au plus difficile (l'ordre d'écriture est conservé à niveau égal)
   global.EXERCICES = liste;
 })(window);
 
@@ -366,7 +486,7 @@ const peutDonner = !!(acces && acces.role === 'formateur') && typeof EspaceFichi
 const connecte = typeof EspaceFichiers !== 'undefined' && EspaceFichiers.connecte();
 
 // ---- feuille d'exercice
-const niveauTxt = n => '●'.repeat(n) + '○'.repeat(3 - n);
+const niveauTxt = n => '●'.repeat(n) + '○'.repeat(4 - n);
 function tableau(t) {
   return (t.titre ? `<p style="margin:6px 0 2px;font-weight:700;font-size:13.5px">${esc(t.titre)}</p>` : '') +
     `<table><thead><tr>${t.entetes.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.lignes.map(l => `<tr>${l.map(c => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
