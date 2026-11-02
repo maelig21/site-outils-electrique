@@ -13,10 +13,10 @@ $docxTravail = Join-Path $travail 'guide.docx'; $pdfTravail = Join-Path $travail
 
 # Prépare une capture d'écran pour le guide : retire la barre des tâches Windows (en bas), réduit à 1400 px de large, enregistre en JPEG.
 Add-Type -AssemblyName System.Drawing
-function Convert-Capture([string]$source, [string]$destination) {
+function Convert-Capture([string]$source, [string]$destination, [bool]$retirerBarre) {
   $img = [System.Drawing.Image]::FromFile($source)
   try {
-    $h = [int]($img.Height * 0.947)
+    $h = $(if ($retirerBarre) { [int]($img.Height * 0.947) } else { $img.Height })   # barre des tâches Windows : seulement sur les captures du poste (ETS5)
     $k = [Math]::Min(1.0, 1400.0 / $img.Width)
     $bmp = New-Object System.Drawing.Bitmap([int]($img.Width * $k), [int]($h * $k))
     $g = [System.Drawing.Graphics]::FromImage($bmp); $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
@@ -208,7 +208,7 @@ try {
       $legende = $Matches[3]
       if (-not (Test-Path -LiteralPath $src)) { throw "Image introuvable : $src" }
       $jpg = Join-Path $travail ([IO.Path]::GetFileNameWithoutExtension($src) + '.jpg')
-      Convert-Capture $src $jpg
+      Convert-Capture $src $jpg ($src -match "captures-ets5")
       Reset-Para 'Guide Texte'; $sel.ParagraphFormat.Alignment = 1; $sel.ParagraphFormat.SpaceBefore = 6; $sel.ParagraphFormat.SpaceAfter = 2; $sel.ParagraphFormat.KeepWithNext = -1
       $pic = $sel.InlineShapes.AddPicture($jpg, $false, $true)
       $pic.LockAspectRatio = -1; if ($pic.Width -gt 440) { $pic.Width = 440 }
