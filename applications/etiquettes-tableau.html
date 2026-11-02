@@ -212,7 +212,7 @@
   const uid = () => { const s = lire(); if (!s || !s.user) throw new Error('Connectez-vous dans « Mon espace ».'); return s.user.id; };
 
   global.EspaceFichiers = {
-    nomSur,
+    nomSur, api: appel,
     connecte: () => { const s = lire(); return !!(s && s.access_token && s.user); },
     lister: async dossier => (await appel('/storage/v1/object/list/fichiers', { methode: 'POST', corps: { prefix: uid() + '/' + dossier, limit: 500, sortBy: { column: 'updated_at', order: 'desc' } } }))
       .filter(o => o.name && o.id).map(o => ({ nom: o.name, taille: (o.metadata && o.metadata.size) || 0, date: o.updated_at || o.created_at })),

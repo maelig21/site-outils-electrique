@@ -11,6 +11,7 @@ Site regroupant six applications pédagogiques pour l'électricité du bâtiment
 | Schémas d'automatisme | `applications/schemas-automatisme.html` | Éditeur de schémas LOGO!/Zelio, test dans la maquette, simulation des montages en logique câblée (SchemaPlic .sch) |
 | Schémas électriques | `applications/schemas-electriques.html` | Prises, interrupteurs, voyants, va-et-vient, chauffe-eau, commande de moteurs en logique câblée |
 | Étiquettes de tableau | `applications/etiquettes-tableau.html` | Étiquettes de tableau électrique imprimées à la taille réelle (gabarits réglables), couleurs de circuit, photo pour caler les rangées, enregistrement en ligne dans Mon espace (GÉNÉRÉ par `sources/etiquettes/assembler.ps1`) |
+| Exercices | `applications/exercices.html` | Bibliothèque d'exercices KNX / LOGO! / Zelio (à programmer, à corriger) : feuille imprimable A4 (corrigé et coups de pouce au choix) ou donnés à un groupe (table `exercices_assignes`). Données dans `sources/exercices/donnees.js` ; GÉNÉRÉ par `sources/exercices/assembler.ps1` |
 
 Les maquettes LOGO! et Zelio proposent aussi « ☁ Enregistrer dans Mon espace » / « ☁ Ouvrir depuis Mon espace » (dossiers `logo` et `zelio`) quand on est connecté ; code partagé : `sources/commun/programmes-en-ligne.js` + `espace-fichiers.js`.
 

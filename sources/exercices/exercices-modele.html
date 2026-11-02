@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exercices KNX, LOGO! et Zelio</title>
+<style>
+/*POLICES*/
+  :root { color-scheme: light dark;
+    --bg: #F4F6F5; --surface: #FFFFFF; --text: #1C2226; --text-2: #5B666C; --line: #D3D9D6; --primary: #D0573A; --on-primary: #FFFFFF;
+    --knx: #F29F05; --logo: #0E9AA7; --zelio: #8E5BD0; --ok: #1E7D3A; --err: #B3261E; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #14191C; --surface: #1D2428; --text: #E6ECEA; --text-2: #9AA7AD; --line: #2C363B; --primary: #E8795E; --on-primary: #1C1008; --ok: #6FD08C; --err: #FF8A80; } }
+  :root[data-theme="dark"] { --bg: #14191C; --surface: #1D2428; --text: #E6ECEA; --text-2: #9AA7AD; --line: #2C363B; --primary: #E8795E; --on-primary: #1C1008; --ok: #6FD08C; --err: #FF8A80; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: "Barlow", system-ui, sans-serif; font-size: 16px; line-height: 1.45; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 18px 16px 90px; }
+  h1 { margin: 0 0 4px; font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-size: 28px; }
+  .sous { color: var(--text-2); margin: 0 0 14px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 13px; cursor: pointer; font: 600 15px "Barlow Semi Condensed", Barlow, sans-serif; }
+  .btn:hover { border-color: var(--primary); }
+  .btn.pri { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .btn.petit { padding: 5px 10px; font-size: 14px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .barre { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .barre .sep { flex: 1; }
+  .onglets { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .onglets button { border: 0; background: none; color: var(--text-2); font: 600 16px "Barlow Semi Condensed", Barlow, sans-serif; padding: 8px 14px; cursor: pointer; border-bottom: 3px solid transparent; }
+  .onglets button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--primary); }
+  .puce { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: 600 14px "Barlow Semi Condensed", Barlow, sans-serif; color: var(--text); }
+  .puce[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .carte { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .carte h3 { margin: 0; font-size: 18px; font-family: "Barlow Semi Condensed", Barlow, sans-serif; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; color: var(--text-2); align-items: center; }
+  .badge { background: var(--c); color: #fff; border-radius: 6px; padding: 1px 8px; font-weight: 700; font-size: 12.5px; }
+  .carte p { margin: 0; font-size: 14.5px; color: var(--text-2); }
+  .carte .bas { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 6px; }
+  .carte label { font-size: 14px; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .note { color: var(--text-2); font-size: 14px; }
+  .erreur { color: var(--err); }
+  .bandeau { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; z-index: 5; }
+  .bandeau[hidden] { display: none; }
+  dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); padding: 0; width: min(860px, 96vw); max-height: 92vh; }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  .dlg-haut { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); z-index: 1; }
+  .dlg-corps { padding: 6px 18px 18px; overflow: auto; max-height: calc(92vh - 60px); }
+  .petite-fen { width: min(480px, 94vw); padding: 16px 18px; }
+  .petite-fen h3 { margin: 0 0 8px; }
+  .petite-fen select, .petite-fen textarea { width: 100%; font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); margin: 4px 0 10px; }
+  .rangee { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+
+  /* ---- feuille d'exercice (aperçu et impression) */
+  .feuille { font-family: Arial, Helvetica, sans-serif; color: #000; background: #fff; padding: 14px 18px; border-radius: 8px; }
+  .feuille h2 { font-size: 20px; margin: 0 0 6px; }
+  .feuille h4 { font-size: 15px; margin: 14px 0 4px; border-bottom: 2px solid var(--c, #000); padding-bottom: 2px; text-transform: uppercase; letter-spacing: .02em; }
+  .feuille .entete { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; font-size: 13px; margin-bottom: 8px; }
+  .feuille .ident { display: flex; gap: 14px; font-size: 14px; margin: 8px 0; }
+  .feuille .ident span { flex: 1; border-bottom: 1px solid #000; }
+  .feuille table { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 4px 0 8px; }
+  .feuille th, .feuille td { border: 1px solid #555; padding: 3px 7px; text-align: left; vertical-align: top; }
+  .feuille th { background: #E7E9EA; }
+  .feuille ol, .feuille ul { margin: 4px 0; padding-left: 22px; font-size: 14.5px; }
+  .feuille li { margin: 2px 0; }
+  .feuille ul.cases { list-style: none; padding-left: 4px; }
+  .feuille .cadre { border: 2px dashed #888; border-radius: 6px; min-height: 90px; padding: 6px; font-size: 13px; color: #666; margin: 4px 0; }
+  .feuille .corrige { border: 2px solid #1E7D3A; border-radius: 8px; padding: 8px 12px; margin-top: 14px; }
+  .feuille .corrige h3 { margin: 0 0 4px; color: #1E7D3A; font-size: 16px; }
+  .pied { font-size: 11px; color: #555; margin-top: 12px; }
+  #impression { display: none; }
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    body { background: #fff; }
+    body.impression > :not(#impression) { display: none !important; }
+    body.impression #impression { display: block; }
+    #impression .feuille { padding: 0; break-after: page; }
+    #impression .feuille:last-child { break-after: auto; }
+    #impression .corrige { break-inside: avoid; }
+    #impression tr, #impression li { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="page" id="page">
+  <h1>Exercices</h1>
+  <p class="sous">KNX, LOGO! et Zelio : imprimez la feuille, ou donnez l'exercice directement à un groupe.</p>
+  <div class="onglets" role="tablist">
+    <button role="tab" id="t-biblio" aria-selected="true">Bibliothèque</button>
+    <button role="tab" id="t-donnes" aria-selected="false"></button>
+  </div>
+  <div id="vue-biblio">
+    <div class="barre" id="filtres"></div>
+    <div class="grille" id="grille"></div>
+  </div>
+  <div id="vue-donnes" hidden></div>
+</div>
+
+<div class="bandeau" id="bandeau" hidden>
+  <strong id="nb-sel"></strong>
+  <label><input type="checkbox" id="opt-corrige"> avec le corrigé</label>
+  <label><input type="checkbox" id="opt-aide"> avec les coups de pouce</label>
+  <button class="btn pri" id="imprimer-sel">🖨 Imprimer / PDF</button>
+  <button class="btn" id="donner-sel">👥 Donner à un groupe…</button>
+  <button class="btn petit" id="vider-sel">Vider</button>
+</div>
+
+<dialog id="fen-detail">
+  <div class="dlg-haut">
+    <strong id="dt-titre" style="flex:1"></strong>
+    <label class="note" id="dt-l-corrige"><input type="checkbox" id="dt-corrige"> corrigé</label>
+    <label class="note"><input type="checkbox" id="dt-aide"> coups de pouce</label>
+    <button class="btn petit" id="dt-imprimer">🖨 Imprimer</button>
+    <button class="btn petit" id="dt-donner">👥 Donner…</button>
+    <button class="btn petit" id="dt-fermer">Fermer</button>
+  </div>
+  <div class="dlg-corps" id="dt-corps"></div>
+</dialog>
+
+<dialog id="fen-donner" class="petite-fen">
+  <h3>Donner à un groupe</h3>
+  <p class="note" id="dn-liste"></p>
+  <label for="dn-groupe">Groupe</label>
+  <select id="dn-groupe"></select>
+  <label for="dn-note">Message pour les apprentis (facultatif)</label>
+  <textarea id="dn-note" rows="2" placeholder="Ex. : à rendre vendredi"></textarea>
+  <p class="note" id="dn-etat" style="min-height:1.3em"></p>
+  <div style="text-align:right"><button class="btn" id="dn-annuler">Annuler</button> <button class="btn pri" id="dn-ok">Donner</button></div>
+</dialog>
+
+<div id="impression"></div>
+
+<script>
+/*ESPACEFICHIERS*/
+</script>
+<script>
+/*DONNEES*/
+</script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+const TECHNOS = { knx: ['KNX', 'var(--knx)', '#F29F05'], logo: ['LOGO!', 'var(--logo)', '#0E9AA7'], zelio: ['Zelio', 'var(--zelio)', '#8E5BD0'] };
+const TYPES = { programmer: 'À programmer', corriger: 'À corriger' };
+const EX = window.EXERCICES;
+
+// ---- droits : apprenants sans « exemples et corrigés » => pas de corrigé ; seuls les formateurs connectés peuvent donner un exercice
+let acces = null; try { acces = JSON.parse(localStorage.getItem('mev:acces')); } catch (e) { /* pas de compte */ }
+const estApprenant = !!(acces && acces.role === 'apprenant');
+const peutCorrige = !estApprenant || !!acces.exemples;
+const peutDonner = !!(acces && acces.role === 'formateur') && typeof EspaceFichiers !== 'undefined' && EspaceFichiers.connecte();
+const connecte = typeof EspaceFichiers !== 'undefined' && EspaceFichiers.connecte();
+
+// ---- feuille d'exercice
+const niveauTxt = n => '●'.repeat(n) + '○'.repeat(3 - n);
+function tableau(t) {
+  return (t.titre ? `<p style="margin:6px 0 2px;font-weight:700;font-size:13.5px">${esc(t.titre)}</p>` : '') +
+    `<table><thead><tr>${t.entetes.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.lignes.map(l => `<tr>${l.map(c => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function feuille(ex, opt) {
+  const [nomT, , couleur] = TECHNOS[ex.techno];
+  const logiciel = ex.techno === 'knx' ? 'ETS5' : ex.techno === 'logo' ? 'LOGO!Soft Comfort' : 'Zelio Soft';
+  let h = `<div class="feuille" style="--c:${couleur}">
+    <h2>${esc(ex.titre)}</h2>
+    <div class="entete"><div><b>Diplôme :</b> CAP Électricien(ne)</div><div><b>Logiciel :</b> ${esc(logiciel)} (${esc(nomT)})</div>
+      <div><b>Type :</b> ${TYPES[ex.type]}</div><div><b>Niveau :</b> ${niveauTxt(ex.niveau)} · <b>Durée :</b> ${esc(ex.duree)}</div>
+      <div style="grid-column:1/3"><b>Compétences :</b> ${esc(ex.comp)}</div>
+      <div style="grid-column:1/3"><b>Objectifs :</b> ${esc(ex.objectifs.join(' · '))}</div></div>
+    <div class="ident"><div style="flex:2">Nom, prénom : <span style="display:inline-block;width:60%">&nbsp;</span></div><div>Date : <span style="display:inline-block;width:55%">&nbsp;</span></div></div>
+    <h4>Situation</h4><p style="font-size:14.5px;margin:4px 0">${fmt(ex.contexte)}</p>
+    ${ex.tableaux.map(tableau).join('')}
+    <h4>À faire</h4><ol>${ex.consignes.map(c => `<li>${fmt(c)}</li>`).join('')}</ol>
+    <h4>Critères de réussite</h4><ul class="cases">${ex.criteres.map(c => `<li>☐ ${fmt(c)}</li>`).join('')}</ul>`;
+  if (ex.type === 'corriger') h += `<h4>Mes réponses</h4><div class="cadre">Erreur 1 :<br><br>Erreur 2 :<br><br>(autres erreurs, corrections)</div>`;
+  if (opt.aide && ex.aide && ex.aide.length) h += `<h4>Coups de pouce</h4><ul>${ex.aide.map(a => `<li>${fmt(a)}</li>`).join('')}</ul>`;
+  if (opt.corrige && peutCorrige) {
+    h += `<div class="corrige"><h3>Corrigé – réservé au formateur</h3><ul>${ex.corrige.map(c => `<li>${fmt(c)}</li>`).join('')}</ul>${(ex.corrigeTableaux || []).map(tableau).join('')}</div>`;
+  }
+  return h + `<div class="pied">Exercice « ${esc(ex.id)} » · site MEV</div></div>`;
+}
+
+// ---- bibliothèque
+let filtre = { techno: '', type: '' }, selection = new Set(), assignes = null;
+function dessinerFiltres() {
+  const puce = (k, v, t) => `<button class="puce" data-f="${k}" data-v="${v}" aria-pressed="${filtre[k] === v}">${t}</button>`;
+  $('#filtres').innerHTML = puce('techno', '', 'Tout') + Object.entries(TECHNOS).map(([k, t]) => puce('techno', k, t[0])).join('') +
+    '<span class="sep"></span>' + puce('type', '', 'Tous types') + Object.entries(TYPES).map(([k, t]) => puce('type', k, t)).join('');
+}
+function dessinerGrille() {
+  const l = EX.filter(e => (!filtre.techno || e.techno === filtre.techno) && (!filtre.type || e.type === filtre.type));
+  $('#grille').innerHTML = l.length ? l.map(e => `<article class="carte" style="--c:${TECHNOS[e.techno][1]}">
+    <div class="meta"><span class="badge" style="background:${TECHNOS[e.techno][2]}">${TECHNOS[e.techno][0]}</span><span>${TYPES[e.type]}</span><span>${niveauTxt(e.niveau)}</span><span>${esc(e.duree)}</span></div>
+    <h3>${esc(e.titre)}</h3><p>${esc(e.objectifs[0])}</p>
+    <div class="bas"><label><input type="checkbox" data-sel="${e.id}"${selection.has(e.id) ? ' checked' : ''}> choisir</label><button class="btn petit" data-voir="${e.id}">Voir la feuille</button></div></article>`).join('')
+    : '<p class="note">Aucun exercice pour ce filtre.</p>';
+  majBandeau();
+}
+function majBandeau() {
+  const n = selection.size;
+  $('#bandeau').hidden = !n;
+  $('#nb-sel').textContent = n + (n > 1 ? ' exercices choisis' : ' exercice choisi');
+  $('#donner-sel').hidden = !peutDonner;
+  $('#opt-corrige').parentElement.hidden = !peutCorrige;
+  document.body.style.paddingBottom = n ? '60px' : '';
+}
+$('#filtres').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filtre[b.dataset.f] = b.dataset.v; dessinerFiltres(); dessinerGrille(); });
+$('#grille').addEventListener('change', e => { const c = e.target.closest('[data-sel]'); if (!c) return; c.checked ? selection.add(c.dataset.sel) : selection.delete(c.dataset.sel); majBandeau(); });
+$('#vider-sel').addEventListener('click', () => { selection.clear(); dessinerGrille(); });
+
+// ---- aperçu
+let ouvert = null;
+function voir(id) {
+  ouvert = EX.find(e => e.id === id); if (!ouvert) return;
+  $('#dt-titre').textContent = ouvert.titre;
+  $('#dt-l-corrige').hidden = !peutCorrige; $('#dt-donner').hidden = !peutDonner;
+  majApercu(); $('#fen-detail').showModal();
+}
+function majApercu() { $('#dt-corps').innerHTML = feuille(ouvert, { corrige: $('#dt-corrige').checked, aide: $('#dt-aide').checked }); }
+$('#grille').addEventListener('click', e => { const b = e.target.closest('[data-voir]'); if (b) voir(b.dataset.voir); });
+$('#dt-corrige').addEventListener('change', majApercu); $('#dt-aide').addEventListener('change', majApercu);
+$('#dt-fermer').addEventListener('click', () => $('#fen-detail').close());
+$('#dt-imprimer').addEventListener('click', () => imprimer([ouvert], { corrige: $('#dt-corrige').checked, aide: $('#dt-aide').checked }));
+$('#dt-donner').addEventListener('click', () => ouvrirDonner([ouvert.id]));
+
+// ---- impression (une feuille par page, tout le reste est masqué)
+function imprimer(liste, opt) {
+  $('#impression').innerHTML = liste.map(e => feuille(e, opt)).join('');
+  document.body.classList.add('impression');
+  const fin = () => { document.body.classList.remove('impression'); window.removeEventListener('afterprint', fin); };
+  window.addEventListener('afterprint', fin);
+  setTimeout(() => window.print(), 50);
+}
+$('#imprimer-sel').addEventListener('click', () => imprimer(EX.filter(e => selection.has(e.id)), { corrige: $('#opt-corrige').checked, aide: $('#opt-aide').checked }));
+
+// ---- donner à un groupe (formateur) / mes exercices (apprenant)
+let aDonner = [];
+async function ouvrirDonner(ids) {
+  aDonner = ids; $('#dn-etat').textContent = ''; $('#dn-etat').className = 'note'; $('#dn-note').value = '';
+  $('#dn-liste').textContent = ids.map(i => EX.find(e => e.id === i).titre).join(' · ');
+  $('#dn-groupe').innerHTML = '<option>Chargement…</option>';
+  $('#fen-donner').showModal();
+  try {
+    const g = await EspaceFichiers.api('/rest/v1/groupes?select=id,nom&order=nom');
+    $('#dn-groupe').innerHTML = g.length ? g.map(x => `<option value="${esc(x.id)}">${esc(x.nom)}</option>`).join('') : '<option value="">(aucun groupe : créez-en un dans Mon espace)</option>';
+  } catch (e) { $('#dn-groupe').innerHTML = ''; $('#dn-etat').textContent = e.message; $('#dn-etat').className = 'note erreur'; }
+}
+$('#donner-sel').addEventListener('click', () => ouvrirDonner([...selection]));
+$('#dn-annuler').addEventListener('click', () => $('#fen-donner').close());
+$('#dn-ok').addEventListener('click', async () => {
+  const g = $('#dn-groupe').value; if (!g) return;
+  try {
+    $('#dn-etat').textContent = 'Envoi…'; $('#dn-etat').className = 'note';
+    const note = $('#dn-note').value.trim() || null;
+    await EspaceFichiers.api('/rest/v1/exercices_assignes?on_conflict=groupe_id,exercice_id', { methode: 'POST', entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      corps: aDonner.map(id => ({ groupe_id: g, exercice_id: id, note })) });
+    $('#fen-donner').close(); assignes = null; selection.clear(); dessinerGrille();
+    $('#t-donnes').click();
+  } catch (e) {
+    const m = /relation|exercices_assignes|schema cache|404/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase (SQL Editor) les requêtes « exercices_assignes » à la fin de supabase/schema.sql.' : e.message;
+    $('#dn-etat').textContent = m; $('#dn-etat').className = 'note erreur';
+  }
+});
+
+$('#t-donnes').textContent = estApprenant ? 'Mes exercices' : 'Exercices donnés';
+$('#t-donnes').hidden = !connecte;
+async function dessinerDonnes() {
+  const z = $('#vue-donnes'); z.innerHTML = '<p class="note">Chargement…</p>';
+  try {
+    assignes = await EspaceFichiers.api('/rest/v1/exercices_assignes?select=id,exercice_id,groupe_id,note,cree_le,groupes(nom)&order=cree_le.desc');
+    const lignes = assignes.filter(a => EX.some(e => e.id === a.exercice_id));
+    if (!lignes.length) { z.innerHTML = '<p class="note">' + (estApprenant ? 'Ton formateur ne t\'a pas encore donné d\'exercice.' : 'Aucun exercice donné pour l\'instant. Choisissez des exercices dans la bibliothèque puis « Donner à un groupe ».') + '</p>'; return; }
+    z.innerHTML = lignes.map(a => { const e = EX.find(x => x.id === a.exercice_id);
+      return `<div class="rangee"><div><b>${esc(e.titre)}</b> <span class="badge" style="background:${TECHNOS[e.techno][2]};color:#fff;border-radius:6px;padding:1px 7px;font-size:12px">${TECHNOS[e.techno][0]}</span>
+        <div class="note">${estApprenant ? '' : 'Groupe ' + esc(a.groupes ? a.groupes.nom : '') + ' · '}donné le ${new Date(a.cree_le).toLocaleDateString('fr-FR')}${a.note ? ' · ' + esc(a.note) : ''}</div></div>
+        <div><button class="btn petit" data-voir2="${esc(e.id)}">Ouvrir</button>${estApprenant ? '' : ` <button class="btn petit" data-retirer="${esc(a.id)}">Retirer</button>`}</div></div>`; }).join('');
+  } catch (e) {
+    z.innerHTML = '<p class="note erreur">' + esc(/relation|exercices_assignes|schema cache|404/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase (SQL Editor) les requêtes « exercices_assignes » à la fin de supabase/schema.sql.' : e.message) + '</p>';
+  }
+}
+$('#vue-donnes').addEventListener('click', async e => {
+  const o = e.target.closest('[data-voir2]'), r = e.target.closest('[data-retirer]');
+  if (o) voir(o.dataset.voir2);
+  if (r && confirm('Retirer cet exercice du groupe ?')) { try { await EspaceFichiers.api('/rest/v1/exercices_assignes?id=eq.' + encodeURIComponent(r.dataset.retirer), { methode: 'DELETE' }); dessinerDonnes(); } catch (err) { alert(err.message); } }
+});
+function onglet(donnes) {
+  $('#t-biblio').setAttribute('aria-selected', !donnes); $('#t-donnes').setAttribute('aria-selected', donnes);
+  $('#vue-biblio').hidden = donnes; $('#vue-donnes').hidden = !donnes;
+  if (donnes) dessinerDonnes();
+}
+$('#t-biblio').addEventListener('click', () => onglet(false));
+$('#t-donnes').addEventListener('click', () => onglet(true));
+
+dessinerFiltres(); dessinerGrille();
+if (estApprenant && connecte) onglet(true);        // un apprenant arrive directement sur ses exercices
+</script>
+</body>
+</html>

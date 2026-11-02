@@ -87,3 +87,28 @@ alter table public.groupes add column if not exists montrer_exemples boolean not
 alter table public.groupes alter column applications set default '{knx,logo,zelio,automatisme,maquettes,electriques,etiquettes}';
 -- Pour l'activer dans les groupes déjà créés (sinon, cochez-la dans « Applications accessibles à ce groupe ») :
 -- update public.groupes set applications = array_append(applications, 'etiquettes') where not ('etiquettes' = any(applications));
+
+-- ------------------------------------------------------------------ exercices donnés à un groupe (page « Exercices »)
+create table if not exists public.exercices_assignes (
+  id uuid primary key default gen_random_uuid(),
+  groupe_id uuid not null references public.groupes on delete cascade,
+  exercice_id text not null,
+  note text,
+  cree_le timestamptz not null default now(),
+  unique (groupe_id, exercice_id)
+);
+alter table public.exercices_assignes enable row level security;
+
+drop policy if exists "exercices : lecture" on public.exercices_assignes;
+create policy "exercices : lecture" on public.exercices_assignes for select to authenticated
+  using (groupe_id = public.mon_groupe() or exists (select 1 from public.groupes g where g.id = groupe_id and g.formateur_id = auth.uid()));
+
+drop policy if exists "exercices : gestion par le formateur" on public.exercices_assignes;
+create policy "exercices : gestion par le formateur" on public.exercices_assignes for all to authenticated
+  using (public.est_formateur() and exists (select 1 from public.groupes g where g.id = groupe_id and g.formateur_id = auth.uid()))
+  with check (public.est_formateur() and exists (select 1 from public.groupes g where g.id = groupe_id and g.formateur_id = auth.uid()));
+
+-- La page « Exercices » est ajoutée par défaut aux nouveaux groupes.
+alter table public.groupes alter column applications set default '{knx,logo,zelio,automatisme,maquettes,electriques,etiquettes,exercices}';
+-- Pour l'activer dans les groupes déjà créés :
+update public.groupes set applications = array_append(applications, 'exercices') where not ('exercices' = any(applications));
