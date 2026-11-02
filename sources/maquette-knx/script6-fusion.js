@@ -1589,8 +1589,8 @@ const AutoCabin = (() => {
     if (!downloads) {
       try {
         const blob = new Blob([data], { type: /\.json$/.test(filename) ? 'application/json' : /\.html?$/.test(filename) ? 'text/html' : 'text/plain;charset=utf-8' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click();
-        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); toast(`${filename} enregistré dans les téléchargements`);
+        const r = await enregistrerFichier(blob, filename, 'mev-knx');
+        if (r === 'choisi') toast(`${filename} enregistré`); else if (r === 'telecharge') toast(`${filename} enregistré dans les téléchargements`);
       } catch (e) { toast('Impossible d\'enregistrer le fichier sur ce poste.'); }
       return;
     }

@@ -445,6 +445,7 @@
 /*LECTEURSCH*/
 </script>
 <script>
+/*ENREGISTRER*/
 /*PROJETUI*/
 /*ESPACEFICHIERS*/
 /*PROGRAMMESLIGNE*/
@@ -985,9 +986,7 @@ function programmeAEnregistrer() {
 $('#prog-enregistrer').addEventListener('click', () => {
   const p = programmeAEnregistrer(); if (!p) return;
   const contenu = p.contenu;
-  const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(contenu)], { type: 'application/json' }));
-  a.download = contenu.nomFichier.replace(/\.zm2$/i, '').replace(/[\\/:*?"<>|]+/g, '-') + '.zelio.json';
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  enregistrerFichier(new Blob([JSON.stringify(contenu)], { type: 'application/json' }), contenu.nomFichier.replace(/\.zm2$/i, '').replace(/[\\/:*?"<>|]+/g, '-') + '.zelio.json', 'mev-zelio');
 });
 
 // ---- fenêtre d'édition d'une case

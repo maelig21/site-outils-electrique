@@ -4129,6 +4129,31 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
 
 </script>
 <script>
+// Enregistrement d'un fichier avec choix du dossier : enregistrerFichier(blob, nom, id) → 'choisi' | 'annule' | 'telecharge'.
+// Chrome et Edge ouvrent la fenêtre « Enregistrer sous » (Documents au premier usage, puis le dernier dossier retenu pour cet id) ;
+// les autres navigateurs (Firefox, Safari) gardent le téléchargement classique dans le dossier Téléchargements.
+(function (global) {
+  'use strict';
+  global.enregistrerFichier = async function (blob, nom, id) {
+    nom = String(nom).replace(/[\\/:*?"<>|]+/g, '-');
+    if (global.showSaveFilePicker) {
+      try {
+        const ext = (nom.match(/\.[A-Za-z0-9]{1,8}$/) || ['.json'])[0];
+        const h = await global.showSaveFilePicker({ suggestedName: nom, id: id || 'mev', startIn: 'documents',
+          types: [{ description: 'Fichier ' + ext, accept: { [blob.type || 'application/octet-stream']: [ext] } }] });
+        const w = await h.createWritable(); await w.write(blob); await w.close();
+        return 'choisi';
+      } catch (e) {
+        if (e && e.name === 'AbortError') return 'annule';          // l'utilisateur a annulé : rien n'est enregistré
+        /* autre échec (fenêtre non autorisée…) : téléchargement classique */
+      }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    return 'telecharge';
+  };
+})(window);
+
 /* =====================================================================
    Interface « box du projet » commune aux maquettes LOGO! et Zelio
    ---------------------------------------------------------------------
@@ -4295,8 +4320,9 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
     q('.pj-enregistrer').addEventListener('click', () => {
       const f = BP.normaliser(brouillon); f.automate = modele;
       const blob = new Blob([JSON.stringify(f, null, 2)], { type: 'application/json' });
-      const a = $c('a'); a.href = URL.createObjectURL(blob);
-      a.download = (f.titre || 'fiche-cablage').replace(/[\\/:*?"<>|]+/g, '-') + '.fiche.json';
+      const nom = (f.titre || 'fiche-cablage').replace(/[\\/:*?"<>|]+/g, '-') + '.fiche.json';
+      if (window.enregistrerFichier) { window.enregistrerFichier(blob, nom, 'mev-fiche'); return; }
+      const a = $c('a'); a.href = URL.createObjectURL(blob); a.download = nom;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
     q('.pj-proposer').addEventListener('click', () => {
@@ -5293,9 +5319,7 @@ function programmeAEnregistrer() {
 }
 $('#prog-enregistrer').addEventListener('click', () => {
   const p = programmeAEnregistrer(); if (!p) return;
-  const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(p.contenu)], { type: 'application/json' }));
-  a.download = p.nom.replace(/[\\/:*?"<>|]+/g, '-') + '.logo.json';
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  enregistrerFichier(new Blob([JSON.stringify(p.contenu)], { type: 'application/json' }), p.nom.replace(/[\\/:*?"<>|]+/g, '-') + '.logo.json', 'mev-logo');
 });
 
 // ---- ouverture de fichiers

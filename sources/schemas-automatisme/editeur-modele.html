@@ -184,6 +184,7 @@
 </script>
 <script>
 /*SIMSCH*/
+/*ENREGISTRER*/
 </script>
 <script>
 'use strict';
@@ -755,8 +756,7 @@ $('#test-aller').addEventListener('click', () => {
 
 // ---------------------------------------------------------------- fichiers
 function telecharger(texte, nom) {
-  const a = el('a'); a.href = URL.createObjectURL(new Blob([texte], { type: 'application/json' }));
-  a.download = nom.replace(/[\\/:*?"<>|]+/g, '-'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  enregistrerFichier(new Blob([texte], { type: 'application/json' }), nom, 'mev-automatisme');
 }
 function charger(d) {
   if (!d || d.format !== 'schema-automatisme') throw new Error('ce n\'est pas un schéma d\'automatisme');

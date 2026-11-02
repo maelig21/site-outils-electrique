@@ -420,6 +420,7 @@
 /*LECTEURSCH*/
 </script>
 <script>
+/*ENREGISTRER*/
 /*PROJETUI*/
 /*ESPACEFICHIERS*/
 /*PROGRAMMESLIGNE*/
@@ -1189,9 +1190,7 @@ function programmeAEnregistrer() {
 }
 $('#prog-enregistrer').addEventListener('click', () => {
   const p = programmeAEnregistrer(); if (!p) return;
-  const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(p.contenu)], { type: 'application/json' }));
-  a.download = p.nom.replace(/[\\/:*?"<>|]+/g, '-') + '.logo.json';
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  enregistrerFichier(new Blob([JSON.stringify(p.contenu)], { type: 'application/json' }), p.nom.replace(/[\\/:*?"<>|]+/g, '-') + '.logo.json', 'mev-logo');
 });
 
 // ---- ouverture de fichiers

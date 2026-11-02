@@ -10,6 +10,7 @@ $morceaux = [ordered]@{
   '/*POLICES*/'    = "$d\..\accueil\polices-barlow.css"
   '/*LECTEURSCH*/' = "$d\..\commun\lecteur-sch.js"
   '/*SIMSCH*/'     = "$d\..\commun\simulateur-sch.js"
+  '/*ENREGISTRER*/' = "$d\..\commun\enregistrer.js"
 }
 foreach ($repere in $morceaux.Keys) {
   if (-not $html.Contains($repere)) { throw "repère $repere introuvable" }

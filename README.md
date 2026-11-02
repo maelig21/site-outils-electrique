@@ -15,6 +15,8 @@ Site regroupant six applications pédagogiques pour l'électricité du bâtiment
 
 Les maquettes LOGO! et Zelio proposent aussi « ☁ Enregistrer dans Mon espace » / « ☁ Ouvrir depuis Mon espace » (dossiers `logo` et `zelio`) quand on est connecté ; code partagé : `sources/commun/programmes-en-ligne.js` + `espace-fichiers.js`.
 
+L'enregistrement d'un fichier (programme, schéma, tableau, projet KNX) ouvre la fenêtre « Enregistrer sous » de Chrome / Edge (Documents par défaut, dernier dossier retenu) : `sources/commun/enregistrer.js` (`enregistrerFichier`). Firefox et Safari gardent le dossier Téléchargements.
+
 Ouvrir `index.html` dans Chrome, Edge ou Firefox : rien à installer.
 Chaque application est un fichier HTML autonome (fonctionne aussi hors ligne).
 

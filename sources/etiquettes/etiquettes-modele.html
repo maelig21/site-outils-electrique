@@ -173,6 +173,7 @@
 
 <script>
 /*ESPACEFICHIERS*/
+/*ENREGISTRER*/
 </script>
 <script>
 'use strict';
@@ -605,7 +606,7 @@ $('#imprimer').addEventListener('click', () => {
 $('#test-echelle').addEventListener('click', () => imprimer(true));
 
 // ---------------------------------------------------------------- fichiers
-function telecharger(texte, nom) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texte], { type: 'application/json' })); a.download = nom; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+function telecharger(texte, nom) { enregistrerFichier(new Blob([texte], { type: 'application/json' }), nom, 'mev-etiquettes'); }
 $('#enregistrer').addEventListener('click', () => telecharger(JSON.stringify(doc), (doc.nom || 'tableau').replace(/[^\w.-]+/g, '-') + '.etiquettes.json'));
 $('#ouvrir').addEventListener('click', () => $('#choix').click());
 $('#choix').addEventListener('change', async e => {

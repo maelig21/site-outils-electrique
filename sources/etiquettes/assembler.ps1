@@ -7,6 +7,7 @@ $html = [IO.File]::ReadAllText("$d\etiquettes-modele.html", $enc)
 $morceaux = [ordered]@{
   '/*POLICES*/' = "$d\..\accueil\polices-barlow.css"
   '/*ESPACEFICHIERS*/' = "$d\..\commun\espace-fichiers.js"
+  '/*ENREGISTRER*/' = "$d\..\commun\enregistrer.js"
 }
 foreach ($repere in $morceaux.Keys) {
   if (-not $html.Contains($repere)) { throw "repère $repere introuvable" }

@@ -164,8 +164,9 @@
     q('.pj-enregistrer').addEventListener('click', () => {
       const f = BP.normaliser(brouillon); f.automate = modele;
       const blob = new Blob([JSON.stringify(f, null, 2)], { type: 'application/json' });
-      const a = $c('a'); a.href = URL.createObjectURL(blob);
-      a.download = (f.titre || 'fiche-cablage').replace(/[\\/:*?"<>|]+/g, '-') + '.fiche.json';
+      const nom = (f.titre || 'fiche-cablage').replace(/[\\/:*?"<>|]+/g, '-') + '.fiche.json';
+      if (window.enregistrerFichier) { window.enregistrerFichier(blob, nom, 'mev-fiche'); return; }
+      const a = $c('a'); a.href = URL.createObjectURL(blob); a.download = nom;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
     q('.pj-proposer').addEventListener('click', () => {
