@@ -185,7 +185,7 @@ On range les adresses en 3 niveaux : **principal / médian / sous-groupe**. Exem
 ☐ Mes 2 adresses de groupe sont créées, nommées, avec le DPT 1.001.
 ## 3.6 Lier les objets aux adresses de groupe
 C'est l'étape la plus importante : c'est elle qui « câble » la fonction.
-1. Dans **Topologie**, déplie le bouton **1.1.1** : la liste de ses objets de communication apparaît.
+1. Dans **Topologie**, déplie le bouton **1.1.1** : la liste de ses objets de communication apparaît. (Les numéros ne correspondent pas à ton écran ? Voir l'encadré « Si ton écran est différent du guide » plus bas.)
 2. **Fais glisser** l'adresse **1/1/1** (depuis le panneau Adresses de groupe) sur l'objet **n°2 « Canal 1 – Commutation »**.
 3. Fais glisser **1/2/1** sur l'objet **n°3 « Canal 1 – Statut de commutation »**.
 4. Déplie la MINiBOX **1.1.2**. Fais glisser **1/1/1** sur l'objet **n°6 « [S1] On/Off »**.
@@ -195,6 +195,18 @@ C'est l'étape la plus importante : c'est elle qui « câble » la fonction.
 | Bouton 1.1.1 | n°3 Canal 1 – Statut de commutation | 1/2/1 | reçoit l'état (voyant) |
 | MINiBOX 1.1.2 | n°6 [S1] On/Off | 1/1/1 | reçoit l'ordre |
 | MINiBOX 1.1.2 | n°7 [S1] On/Off (état) | 1/2/1 | envoie l'état |
+!! ⚠️ **Si ton écran est différent du guide.** Les numéros d'objets (n°2, n°3, n°6, n°7) sont ceux d'ETS 5.7.3 avec les paramètres réglés en 3.4. Ils peuvent changer si le catalogue du fabricant est dans une autre version, ou si tu as réglé un paramètre autrement. **Ne te fie jamais au numéro seul : lis le nom de l'objet.** Dans la liste, les colonnes utiles sont **Nom** et **Fonction d'objet**.
+| Objet à lier | Ce que tu lis dans ETS | N° dans le guide |
+| Bouton 1.1.1 : envoie l'ordre | Nom « Canal 1 » · Fonction d'objet « Commutation » | n°2 |
+| Bouton 1.1.1 : reçoit l'état | Nom « Canal 1 » · Fonction d'objet « Statut de commutation » | n°3 |
+| MINiBOX 1.1.2 : reçoit l'ordre | « [S1] On/Off » | n°6 |
+| MINiBOX 1.1.2 : envoie l'état | « [S1] On/Off (état) » | n°7 |
+Tu ne trouves pas l'objet ? Vérifie dans cet ordre :
+1. Le **paramètre est-il réglé** (3.4) ? Les objets n'apparaissent que si la fonction du canal est choisie (**Commutation**) et la sortie **A1** cochée.
+2. As-tu **déplié le bon appareil** : le bouton 1.1.1 pour les objets du bouton, la MINiBOX 1.1.2 pour ceux de l'actionneur ?
+3. Deux objets se ressemblent ? Regarde les colonnes des **indicateurs** : un objet « **Statut** » **reçoit** (**W**), un objet « Commutation » du bouton **envoie** (**T**).
+4. Tu vois d'autres objets, comme **« Mode 1 actif »** ou **« Mode 2 actif »** (n°39 à 41) ? C'est normal : laisse-les **sans adresse de groupe**, on ne s'en sert pas.
+5. Toujours bloqué ? Montre l'écran à ton formateur, et ne lie pas « au hasard » un objet qui a le même numéro.
 ii 💡 Un objet peut être lié à **plusieurs** adresses de groupe. Il **envoie** seulement sur la **première** (l'adresse d'émission), mais il **reçoit** sur toutes.
 ii 💡 Regarde les **indicateurs** de chaque objet (colonnes C R W T U). Pour envoyer, il faut **C** et **T**. Pour recevoir, il faut **C** et **W**. Ne les modifie pas sans raison : le fabricant les a déjà bien réglés.
 [image] captures-ets5/3-6-liaisons-bouton.png | Les objets du bouton 1.1.1 : « L1 commande » (1/1/1) et « L1 état » (1/2/1).
