@@ -1860,7 +1860,7 @@ function sheetPng(scale, page = 0){
 // Une image PNG par page
 async function downloadPages(){
   try {
-    for (let p = 0; p < nPages(); p++) download(await sheetPng(3, p), nPages() > 1 ? pngName().replace(/\.png$/, `-page${p + 1}.png`) : pngName());
+    for (let p = 0; p < nPages(); p++) await download(await sheetPng(3, p), nPages() > 1 ? pngName().replace(/\.png$/, `-page${p + 1}.png`) : pngName());
   } catch(e){ alert('L\'image n\'a pas pu être créée.'); }
 }
 
@@ -2734,7 +2734,21 @@ function printSheet(){ preparePrint(); window.print(); }
 document.getElementById('bPrint').onclick = () => printSheet();
 window.addEventListener('beforeprint', () => { if (!document.documentElement.classList.contains('print-sheet')) preparePrint(); });
 window.addEventListener('afterprint', () => { document.documentElement.classList.remove('print-sheet'); document.getElementById('printSheet').innerHTML = ''; });
-function download(blob, name){
+// Enregistrement : le navigateur propose de choisir le dossier (Documents par défaut, dernier dossier retenu ensuite) ;
+// sans cette possibilité (Firefox, Safari), le fichier va dans le dossier Téléchargements comme avant.
+async function download(blob, name){
+  if (window.showSaveFilePicker) {
+    try {
+      const ext = (name.match(/\.[A-Za-z0-9.]+$/) || ['.json'])[0];
+      const h = await window.showSaveFilePicker({ suggestedName: name, id: 'mev-maquettes', startIn: 'documents',
+        types: [{ description: ext.endsWith('.png') ? 'Image PNG' : 'Maquette', accept: { [blob.type || 'application/octet-stream']: [ext.endsWith('.maquette.json') ? '.json' : ext] } }] });
+      const w = await h.createWritable(); await w.write(blob); await w.close();
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;            // l'utilisateur a annulé
+      /* autre échec : on retombe sur le téléchargement classique */
+    }
+  }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
