@@ -213,7 +213,7 @@
   function paire(b, l, z) {
     [['logo', 'LOGO!', 'LOGO!Soft Comfort', 'en logigramme (FBD)', l, false], ['zelio', 'Zelio', 'Zelio Soft', 'en langage à contacts (LD)', z, true]].forEach(([techno, nom, logiciel, langage, spec, zelio]) => {
       liste.push({
-        id: techno + '-' + b.id, techno, type: b.type || 'programmer', niveau: b.niveau, duree: b.duree, titre: b.titre, comp: b.comp || 'CO4, CO5, CO7 (Titre Pro EEB : CP8)',
+        id: techno + '-' + b.id, techno, type: b.type || 'programmer', niveau: b.niveau, duree: dureeDe(b, zelio), titre: b.titre, comp: b.comp || 'CO4, CO5, CO7 (Titre Pro EEB : CP8)',
         objectifs: b.objectifs, contexte: b.contexte,
         tableaux: [Object.assign({ titre: b.cablage || 'Câblage de la box' }, tabES(b.entrees || [], b.sorties || [], zelio))].concat(spec.tableaux || []),
         consignes: spec.consignes || [
