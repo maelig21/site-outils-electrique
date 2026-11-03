@@ -210,6 +210,9 @@
 
   // paire(base, l, z) : crée l'exercice LOGO! et l'exercice Zelio à partir d'un cahier des charges commun.
   // l / z : { consignes?, aide?, corrige?, tableau?, contexte? } propres à chaque logiciel.
+  // Zelio : une temporisation demande plus de manipulations (bobine TT, fonction du contact T) : on ajoute quelques minutes
+  const PLUS_ZELIO = { minuterie: 5, clignotant: 5, 'eclairage-presence': 5, 'portail-feu': 5, 'portail-auto': 10, 'volet-roulant': 10 };
+  const dureeDe = (b, zelio) => zelio && PLUS_ZELIO[b.id] ? (parseInt(b.duree, 10) + PLUS_ZELIO[b.id]) + ' min' : b.duree;
   function paire(b, l, z) {
     [['logo', 'LOGO!', 'LOGO!Soft Comfort', 'en logigramme (FBD)', l, false], ['zelio', 'Zelio', 'Zelio Soft', 'en langage à contacts (LD)', z, true]].forEach(([techno, nom, logiciel, langage, spec, zelio]) => {
       liste.push({
