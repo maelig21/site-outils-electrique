@@ -35,7 +35,8 @@
           'Écris le programme qui répond au cahier des charges.',
           'Teste-le avec la **simulation**, puis (facultatif) avec la maquette ' + nom + ' du site.',
           'Enregistre ton fichier sous le nom **NOM_Prenom_' + b.id + '**.'],
-        criteres: b.criteres, aide: spec.aide, corrige: spec.corrige
+        criteres: b.criteres, aide: spec.aide, corrige: spec.corrige,
+        es: { entrees: b.entrees || [], sorties: b.sorties || [] }, base: b.id
       });
     });
   }

@@ -1,0 +1,63 @@
+// Programmes corrigés des exercices LOGO! (logigramme) et Zelio (échelle à contacts), dessinés par schemas.js.
+// logo : [id, type, entrées, note] — zelio : [numéro, éléments, note] (voir schemas.js). Clé = identifiant de l'exercice sans le préfixe « logo- » / « zelio- ».
+(function (global) {
+  'use strict';
+  const RETARD = 'Retard à\nl’enclenchement', CLIGN = 'Générateur\nd’impulsions\nasynchrone';
+  const moteur = {
+    logo: [['N1', 'NOT', ['I3']], ['B1', 'RS', { S: 'I1', R: 'N1' }], ['Q1', 'out', ['B1']], ['Q3', 'out', ['B1']]],
+    zelio: [['001', [[['I1'], ['Q1']], 'I3', '(Q1)']], ['002', ['Q1', '(Q3)']]]
+  };
+  global.PROGRAMMES = {
+    'eclairage': { logo: [['Q8', 'out', ['I12']]], zelio: [['001', ['IC', '(Q8)']]] },
+    'telerupteur': { logo: [['B1', 'Relais à\nimpulsion', { Trg: 'I12' }], ['Q8', 'out', ['B1']]], zelio: [['001', ['IC', '(Q8)'], 'Q8 : bobine de type « Actif sur front (Télérupteur) »']] },
+    'marche-arret': moteur,
+    'securites': {
+      logo: [['A1', 'AND', ['I3', 'I4', 'I5']], ['N1', 'NOT', ['A1']], ['B1', 'RS', { S: 'I1', R: 'N1' }], ['N2', 'NOT', ['I5']], ['Q1', 'out', ['B1']], ['Q3', 'out', ['B1']], ['Q4', 'out', ['N2']]],
+      zelio: [['001', [[['I1'], ['Q1']], 'I3', 'I4', 'I5', '(Q1)']], ['002', ['/I5', '(Q4)']], ['003', ['Q1', '(Q3)']]]
+    },
+    'minuterie': {
+      logo: [['B1', 'Interrupteur\nd’escalier', { Trg: 'I12' }, 'T = 30 s'], ['Q8', 'out', ['B1']]],
+      zelio: [['001', ['IC', '(TT1)'], 'T1 : Fonction C (Repos), 30 s'], ['002', ['T1', '(Q8)']]]
+    },
+    'deux-sens': {
+      logo: [['N1', 'NOT', ['I3']], ['O1', 'OR', ['N1', 'I2']], ['O2', 'OR', ['N1', 'I1']], ['B1', 'RS', { S: 'I1', R: 'O1' }], ['B2', 'RS', { S: 'I2', R: 'O2' }], ['Q1', 'out', ['B1']], ['Q2', 'out', ['B2']]],
+      zelio: [['001', [[['I1'], ['Q1']], 'I3', '/Q2', '(Q1)']], ['002', [[['I2'], ['Q2']], 'I3', '/Q1', '(Q2)']]]
+    },
+    'corriger-moteur': moteur,
+    'eclairage-nuit': { logo: [['A1', 'AND', ['I10', 'I11']], ['Q8', 'out', ['A1']]], zelio: [['001', ['IA', 'IB', '(Q8)']]] },
+    'clignotant': {
+      logo: [['N1', 'NOT', ['I5']], ['B1', CLIGN, { En: 'N1' }, '1 s / 1 s'], ['Q4', 'out', ['B1']]],
+      zelio: [['001', ['/I5', '(TT1)'], 'T1 : Fonction L (Clignoteur), tA = 1 s, tB = 1 s'], ['002', ['T1', '(Q4)']]]
+    },
+    'eclairage-presence': {
+      logo: [['B1', 'Retard au\ndéclenchement', { Trg: 'I10' }, '60 s'], ['A1', 'AND', ['I11', 'B1']], ['Q8', 'out', ['A1']]],
+      zelio: [['001', ['IA', '(TT1)'], 'T1 : Fonction C (Repos), 60 s'], ['002', ['T1', 'IB', '(Q8)']]]
+    },
+    'portail': {
+      logo: [['B1', 'RS', { S: 'I6', R: 'I7' }], ['Q5', 'out', ['B1']], ['Q7', 'out', ['B1']]],
+      zelio: [['001', [[['I6'], ['Q5']], '/I7', '(Q5)']], ['002', ['Q5', '(Q7)']]]
+    },
+    'corriger-deux-sens': {
+      logo: [['A1', 'AND', ['I3', 'I4']], ['N1', 'NOT', ['A1']], ['O1', 'OR', ['N1', 'I2']], ['O2', 'OR', ['N1', 'I1']], ['B1', 'RS', { S: 'I1', R: 'O1' }], ['B2', 'RS', { S: 'I2', R: 'O2' }], ['Q1', 'out', ['B1']], ['Q2', 'out', ['B2']]],
+      zelio: [['001', [[['I1'], ['Q1']], 'I3', 'I4', '/Q2', '(Q1)']], ['002', [[['I2'], ['Q2']], 'I3', 'I4', '/Q1', '(Q2)']]]
+    },
+    'portail-auto': {
+      logo: [['N1', 'NOT', ['I9']], ['N2', 'NOT', ['I8']], ['A1', 'AND', ['N1', 'N2']], ['O1', 'OR', ['I6', 'A1']], ['B1', 'RS', { S: 'O1', R: 'I7' }],
+        ['B2', RETARD, { Trg: 'I7' }, '10 s'], ['O2', 'OR', ['I8', 'B1']], ['B3', 'RS', { S: 'B2', R: 'O2' }], ['O3', 'OR', ['B1', 'B3']],
+        ['Q5', 'out', ['B1']], ['Q6', 'out', ['B3']], ['Q7', 'out', ['O3']]],
+      zelio: [['001', [[['I6'], ['Q5'], ['M1']], '/I7', '(Q5)']], ['002', ['Q6', '/I9', '(M1)'], 'M1 : réouverture quand un obstacle coupe la cellule pendant la fermeture'],
+        ['003', ['I7', '(TT1)'], 'T1 : Fonction A (Travail), 10 s'], ['004', [[['T1'], ['Q6']], '/I8', '/Q5', '(Q6)']], ['005', [[['Q5'], ['Q6']], '(Q7)']]]
+    },
+    'portail-feu': {
+      logo: [['B1', 'RS', { S: 'I6', R: 'I7' }], ['B2', RETARD, { Trg: 'B1' }, '3 s'], ['B3', CLIGN, { En: 'B1' }, '1 s / 1 s'], ['Q5', 'out', ['B2']], ['Q7', 'out', ['B3']]],
+      zelio: [['001', [[['I6'], ['M1']], '/I7', '(M1)']], ['002', ['M1', '(TT1)'], 'T1 : Fonction A (Travail), 3 s'], ['003', ['T1', '(Q5)']],
+        ['004', ['M1', '(TT2)'], 'T2 : Fonction L (Clignoteur), tA = 1 s, tB = 1 s'], ['005', ['T2', '(Q7)']]]
+    },
+    'volet-roulant': {
+      logo: [['O1', 'OR', ['I3', 'I2']], ['O2', 'OR', ['I3', 'I1']], ['B1', 'Relais de\npassage', { Trg: 'I1', R: 'O1' }, '25 s'], ['B2', 'Relais de\npassage', { Trg: 'I2', R: 'O2' }, '25 s'],
+        ['Q1', 'out', ['B1']], ['Q2', 'out', ['B2']]],
+      zelio: [['001', ['I1', '/Q2', '(S:Q1)']], ['002', ['I2', '/Q1', '(S:Q2)']], ['003', ['I3', '(R:Q1)']], ['004', ['I3', '(R:Q2)']],
+        ['005', ['T1', '(R:Q1)']], ['006', ['T1', '(R:Q2)']], ['007', [[['Q1'], ['Q2']], '(TT1)'], 'T1 : Fonction A (Travail), 25 s']]
+    }
+  };
+})(window);

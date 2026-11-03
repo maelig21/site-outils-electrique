@@ -65,6 +65,8 @@
   .feuille .cadre { border: 2px dashed #888; border-radius: 6px; min-height: 90px; padding: 6px; font-size: 13px; color: #666; margin: 4px 0; }
   .feuille .corrige { border: 2px solid #1E7D3A; border-radius: 8px; padding: 8px 12px; margin-top: 14px; }
   .feuille .corrige h3 { margin: 0 0 4px; color: #1E7D3A; font-size: 16px; }
+  .feuille .dessin { margin: 4px 0 8px; padding: 6px; border: 1px solid #c9d3df; border-radius: 6px; background: #fff; overflow-x: auto; break-inside: avoid; }
+  .feuille button.petit { font: inherit; font-size: 12.5px; padding: 3px 9px; margin-right: 6px; border: 1px solid #003566; border-radius: 6px; background: #fff; color: #003566; cursor: pointer; }
   .pied { font-size: 11px; color: #555; margin-top: 12px; }
   #impression { display: none; }
   @media print {
@@ -76,6 +78,7 @@
     #impression .feuille:last-child { break-after: auto; }
     #impression .corrige { break-inside: avoid; }
     #impression tr, #impression li { break-inside: avoid; }
+    .hors-impression { display: none !important; }
   }
 </style>
 </head>
@@ -135,6 +138,12 @@
 /*DONNEES*/
 </script>
 <script>
+/*SCHEMAS*/
+</script>
+<script>
+/*PROGRAMMES*/
+</script>
+<script>
 'use strict';
 const $ = s => document.querySelector(s);
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -156,6 +165,35 @@ function tableau(t) {
   return (t.titre ? `<p style="margin:6px 0 2px;font-weight:700;font-size:13.5px">${esc(t.titre)}</p>` : '') +
     `<table><thead><tr>${t.entetes.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.lignes.map(l => `<tr>${l.map(c => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
+// schéma de l'installation (LOGO! et Zelio) : appareils raccordés aux entrées / sorties, et fiche pour la maquette
+function schemaCablage(ex) {
+  if (ex.techno === 'knx' || !ex.es || !ex.es.entrees.length) return '';
+  return `<p style="margin:10px 0 2px;font-weight:700;font-size:13.5px">Schéma de l'installation</p><div class="dessin">${SchemasExercices.cablage(ex)}</div>
+    <p class="hors-impression note" style="margin:4px 0">Pour tester : <button type="button" class="petit" data-box="${esc(ex.id)}">Ouvrir cette installation dans la maquette</button>
+    <button type="button" class="petit" data-fiche="${esc(ex.id)}">Télécharger la fiche de câblage</button></p>`;
+}
+// programme corrigé dessiné (logigramme LOGO! ou échelle à contacts Zelio)
+function dessinProgramme(ex) {
+  const p = window.PROGRAMMES && ex.base && PROGRAMMES[ex.base];
+  if (!p || !p[ex.techno]) return '';
+  const noms = {};
+  if (ex.es) for (const [rep, app] of ex.es.entrees.concat(ex.es.sorties)) noms[rep] = app;
+  const d = ex.techno === 'logo' ? SchemasExercices.fbd(p.logo, noms) : SchemasExercices.ladder(p.zelio);
+  return `<p style="margin:2px 0;font-weight:700;font-size:13.5px">Programme à obtenir ${ex.techno === 'logo' ? '(logigramme LOGO!)' : '(langage à contacts Zelio)'}</p><div class="dessin">${d}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-box],[data-fiche]'); if (!b) return;
+  const ex = EX.find(x => x.id === (b.dataset.box || b.dataset.fiche)); if (!ex) return;
+  const f = SchemasExercices.fiche(ex);
+  if (b.dataset.fiche) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(f, null, 2)], { type: 'application/json' })); a.download = ex.base + '.fiche.json';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return;
+  }
+  try { localStorage.setItem('fiche-cablage:transfert', JSON.stringify({ fiche: f, t: Date.now(), pour: f.automate })); } catch (err) { /* stockage indisponible */ }
+  if (window.top !== window) { try { window.top.location.hash = f.automate === 'zelio' ? '#zelio' : '#logo'; return; } catch (err) { /* page externe */ } }
+  window.open(f.automate === 'zelio' ? 'maquette-zelio.html' : 'maquette-logo.html', '_blank');
+});
 function feuille(ex, opt) {
   const [nomT, , couleur] = TECHNOS[ex.techno];
   const logiciel = ex.techno === 'knx' ? 'ETS5' : ex.techno === 'logo' ? 'LOGO!Soft Comfort' : 'Zelio Soft';
@@ -167,13 +205,13 @@ function feuille(ex, opt) {
       <div style="grid-column:1/3"><b>Objectifs :</b> ${esc(ex.objectifs.join(' · '))}</div></div>
     <div class="ident"><div style="flex:2">Nom, prénom : <span style="display:inline-block;width:60%">&nbsp;</span></div><div>Date : <span style="display:inline-block;width:55%">&nbsp;</span></div></div>
     <h4>Situation</h4><p style="font-size:14.5px;margin:4px 0">${fmt(ex.contexte)}</p>
-    ${ex.tableaux.map(tableau).join('')}
+    ${ex.tableaux.map(tableau).join('')}${schemaCablage(ex)}
     <h4>À faire</h4><ol>${ex.consignes.map(c => `<li>${fmt(c)}</li>`).join('')}</ol>
     <h4>Critères de réussite</h4><ul class="cases">${ex.criteres.map(c => `<li>☐ ${fmt(c)}</li>`).join('')}</ul>`;
   if (ex.type === 'corriger') h += `<h4>Mes réponses</h4><div class="cadre">Erreur 1 :<br><br>Erreur 2 :<br><br>(autres erreurs, corrections)</div>`;
   if (opt.aide && ex.aide && ex.aide.length) h += `<h4>Coups de pouce</h4><ul>${ex.aide.map(a => `<li>${fmt(a)}</li>`).join('')}</ul>`;
   if (opt.corrige && peutCorrige) {
-    h += `<div class="corrige"><h3>Corrigé – réservé au formateur</h3><ul>${ex.corrige.map(c => `<li>${fmt(c)}</li>`).join('')}</ul>${(ex.corrigeTableaux || []).map(tableau).join('')}</div>`;
+    h += `<div class="corrige"><h3>Corrigé – réservé au formateur</h3>${dessinProgramme(ex)}<ul>${ex.corrige.map(c => `<li>${fmt(c)}</li>`).join('')}</ul>${(ex.corrigeTableaux || []).map(tableau).join('')}</div>`;
   }
   return h + `<div class="pied">Exercice « ${esc(ex.id)} » · site MEV</div></div>`;
 }
