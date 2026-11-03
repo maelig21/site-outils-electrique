@@ -84,4 +84,19 @@
     }
   });
   global.PROGRAMMES['corriger-portail'] = global.PROGRAMMES['portail-auto'];
+  // niveau 5 : assemblages
+  const inv = global.PROGRAMMES['inversion-temps-mort'];
+  global.PROGRAMMES['atelier-complet'] = {
+    logo: inv.logo.concat([['B5', 'Interrupteur\nd’escalier', { Trg: 'I12' }, '30 s'], ['B6', 'Retard au\ndéclenchement', { Trg: 'I10' }, '60 s'], ['A3', 'AND', ['I11', 'B6']], ['O5', 'OR', ['B5', 'A3', 'O3']], ['Q8', 'out', ['O5']]]),
+    zelio: inv.zelio.concat([['009', ['IC', '(TT3)'], 'T3 : Fonction C (Repos), 30 s'], ['010', ['IA', '(TT4)'], 'T4 : Fonction C (Repos), 60 s'], ['011', [[['T3'], ['T4', 'IB'], ['Q3']], '(Q8)']]])
+  };
+  global.PROGRAMMES['corriger-atelier'] = global.PROGRAMMES['atelier-complet'];
+  global.PROGRAMMES['feu-pieton'] = {
+    logo: [['N1', 'NOT', ['I3']], ['B1', 'RS', { S: 'I1', R: 'N1' }], ['B2', CLIGN, { En: 'B1' }, '8 s / 8 s'], ['N2', 'NOT', ['B2']], ['A1', 'AND', ['N2', 'B1']],
+      ['B3', RETARD, { Trg: 'A1' }, '6 s'], ['B4', RETARD, { Trg: 'A1' }, '3 s'], ['B5', 'RS', { S: 'I6', R: 'B2' }], ['A4', 'AND', ['B4', 'B5']], ['O1', 'OR', ['B3', 'A4']],
+      ['N3', 'NOT', ['O1']], ['A2', 'AND', ['A1', 'N3']], ['A3', 'AND', ['A1', 'O1']], ['Q4', 'out', ['B2']], ['Q3', 'out', ['A2']], ['Q7', 'out', ['A3']]],
+    zelio: [['001', [[['I1'], ['M1']], 'I3', '(M1)']], ['002', ['M1', '(TT1)'], 'T1 : Fonction L (Clignoteur), tA = 8 s, tB = 8 s'], ['003', ['T1', '(Q4)']],
+      ['004', ['/T1', 'M1', '(TT2)'], 'T2 : Fonction A (Travail), 6 s'], ['005', ['/T1', 'M1', '(TT3)'], 'T3 : Fonction A (Travail), 3 s'], ['006', [[['I6'], ['M2']], '/T1', '(M2)']],
+      ['007', [[['T2'], ['T3', 'M2']], '(M3)']], ['008', ['/T1', 'M1', '/M3', '(Q3)']], ['009', ['/T1', 'M1', 'M3', '(Q7)']]]
+  };
 })(window);

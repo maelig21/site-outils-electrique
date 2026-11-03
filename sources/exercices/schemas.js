@@ -239,7 +239,7 @@
       const x = 45 + 25 * j, k = num(rep), xI = x0 + 10 * iE(k), y = 115 - 5 * j, t = TYPE_E[app] || 'bp';
       const type = { bp: 'bpNO', bpNF: 'bpNF', au: 'au', thermique: 'thermique', fdc: 'fdc', cellule: 'cellule', detecteur: 'detecteur', crepuscule: 'crepuscule' }[t];
       const props = type === 'fdc' ? { contact: 'NO', fonction: app === 'SQ1' ? 'portailOuvert' : app === 'SQ2' ? 'portailFerme' : 'libre' } : type === 'detecteur' ? { contact: 'NO' } : {};
-      const s = S(type, x, 60, app, props, app === 'S4' ? 'Bouton du portail' : court(desc));   // « ouverture » dans le nom ferait lire un contact à ouverture
+      const s = S(type, x, 60, app, props, app === 'S4' ? 'Bouton poussoir' : court(desc));   // « ouverture » dans le nom ferait lire un contact à ouverture
       F(railL, (x - 20) / 5, s, 0);
       F(s, 1, api, iE(k), [[x, y], [xI, y]]);
     });

@@ -160,7 +160,7 @@ const peutDonner = !!(acces && acces.role === 'formateur') && typeof EspaceFichi
 const connecte = typeof EspaceFichiers !== 'undefined' && EspaceFichiers.connecte();
 
 // ---- feuille d'exercice
-const niveauTxt = n => '●'.repeat(n) + '○'.repeat(4 - n);
+const niveauTxt = n => '●'.repeat(n) + '○'.repeat(5 - n);
 function tableau(t) {
   return (t.titre ? `<p style="margin:6px 0 2px;font-weight:700;font-size:13.5px">${esc(t.titre)}</p>` : '') +
     `<table><thead><tr>${t.entetes.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.lignes.map(l => `<tr>${l.map(c => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;

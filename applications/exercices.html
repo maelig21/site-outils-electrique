@@ -211,7 +211,7 @@
   // paire(base, l, z) : crée l'exercice LOGO! et l'exercice Zelio à partir d'un cahier des charges commun.
   // l / z : { consignes?, aide?, corrige?, tableau?, contexte? } propres à chaque logiciel.
   // Zelio : une temporisation demande plus de manipulations (bobine TT, fonction du contact T) : on ajoute quelques minutes
-  const PLUS_ZELIO = { minuterie: 5, clignotant: 5, 'eclairage-presence': 5, 'portail-feu': 5, 'portail-auto': 10, 'volet-roulant': 10, 'feu-tricolore': 10, 'inversion-temps-mort': 10, 'portail-complet': 10, 'corriger-portail': 5 };
+  const PLUS_ZELIO = { minuterie: 5, clignotant: 5, 'eclairage-presence': 5, 'portail-feu': 5, 'portail-auto': 10, 'volet-roulant': 10, 'feu-tricolore': 10, 'inversion-temps-mort': 10, 'portail-complet': 10, 'corriger-portail': 5, 'atelier-complet': 15, 'feu-pieton': 10, 'corriger-atelier': 10 };
   const dureeDe = (b, zelio) => zelio && PLUS_ZELIO[b.id] ? (parseInt(b.duree, 10) + PLUS_ZELIO[b.id]) + ' min' : b.duree;
   function paire(b, l, z) {
     [['logo', 'LOGO!', 'LOGO!Soft Comfort', 'en logigramme (FBD)', l, false], ['zelio', 'Zelio', 'Zelio Soft', 'en langage à contacts (LD)', z, true]].forEach(([techno, nom, logiciel, langage, spec, zelio]) => {
@@ -474,6 +474,41 @@
     consignes: ['Recopie ce programme dans Zelio Soft et observe les trois symptômes en simulation.', 'Explique par écrit la cause de chacun.', 'Corrige le programme.', 'Vérifie un cycle complet, avec et sans obstacle.'],
     aide: ['I7 vaut **1** quand le portail est ouvert : quel type de contact faut-il dans la ligne 001 ?', 'Pour la réouverture, il faut mémoriser « obstacle pendant la fermeture » (relais auxiliaire M1) et empêcher les deux sens d\'être actifs ensemble.'],
     corrige: ['**Défaut 1** (S4 ne fait rien) : le contact I7 de la ligne 001 est normalement ouvert : I7 vaut 0 portail fermé, le courant ne passe jamais. **Correction** : contact **I7 normalement fermé**.', '**Défaut 2** (pas de réouverture) : la cellule I9 n\'est pas utilisée. **Correction** : ajouter une ligne « Q6, I9 normalement fermé, bobine M1 », mettre le contact **M1** en parallèle de I6 dans la ligne 001 et un contact **Q5 normalement fermé** dans la ligne de Q6.', '**Défaut 3** (feu) : la ligne du feu n\'utilise que Q5. **Correction** : mettre **Q6** en parallèle de Q5.', 'Solution proposée : à valider sur la maquette avant de la donner.'] });
+
+  // ---- niveau 5 : programmes de synthèse (assemblent plusieurs fonctions ; solutions proposées, à valider sur la maquette)
+  paire({ id: 'atelier-complet', titre: 'Atelier complet : moteur, sécurités et éclairage', niveau: 5, duree: '120 min',
+    objectifs: ['Assembler plusieurs fonctions dans un même programme.', 'Organiser un programme long : un bloc par fonction.'],
+    contexte: 'Un seul automate gère l\'atelier. **Moteur deux sens** : **S1** avant, **S2** arrière ; un contacteur ne s\'enclenche que **3 s après** la demande ; le bouton de l\'autre sens arrête le sens en cours ; **S3**, **S0** et **F2** (à ouverture) arrêtent tout. **H1** = moteur en marche, **H2** = demande en attente des 3 s. **Éclairage E1-E2** : il s\'allume (1) **30 s** après un appui sur **S5**, (2) **60 s** après chaque détection de présence **B2**, mais seulement **la nuit** (**B3** = 1), et (3) tant que le moteur tourne.',
+    entrees: [E.S1, E.S2, E.S3, E.S0, E.F2, E.B2, E.B3, E.S5], sorties: [S.KM1, S.KM2, S.H1, S.H2, S.E12],
+    criteres: ['Temps mort de 3 s, verrouillage et trois sécurités du moteur.', 'H1 et H2 se comportent comme demandé.', 'L\'éclairage répond aux trois conditions, chacune testée seule.', 'Le programme est organisé en blocs lisibles (un bloc par fonction).', 'Chaque fonction a été testée en simulation avant d\'assembler.'] },
+  { aide: ['Découpe : moteur (reprends « Inversion de sens avec temps mort »), éclairage (reprends « Éclairage temporisé » et « Éclairage qui reste allumé après la présence »), puis relie.', 'L\'éclairage est un **OR** de trois conditions ; la troisième est la sortie « marche » du moteur.'],
+    corrige: ['**Moteur** (comme « Inversion de sens avec temps mort ») : AND(I3 ; I4 ; I5) → NOT ; deux RS B1 / B2 (S ← I1 / I2 ; R ← OR(NOT ; bouton de l\'autre sens)) ; deux retards de 3 s B3 / B4 → **Q1** / **Q2** ; OR(B3 ; B4) → **Q3** ; attente **Q4** ← AND(OR(B1 ; B2) ; NOT(OR(B3 ; B4))).', '**Éclairage** : Interrupteur d\'escalier **B5** (Trg ← I12, 30 s) ; Retard au déclenchement **B6** (Trg ← I10, 60 s) ; **AND (A3)** : I11 et B6.', '**Q8** ← OR(B5 ; A3 ; OR(B3 ; B4)).', 'Solution proposée : à valider sur la maquette avant de la donner.'] },
+  { aide: ['Une ligne (ou un groupe de lignes) par fonction. Le moteur est le même que dans « Inversion de sens avec temps mort ».', 'Deux temporisateurs pour l\'éclairage (30 s et 60 s, fonction « Repos »), avec le contact Q3 en parallèle.'],
+    corrige: ['**Moteur** : lignes 001 à 008 comme dans « Inversion de sens avec temps mort » (M1, M2, T1 et T2 de 3 s, Q1, Q2, Q3, Q4).', '009 : contact **IC**, bobine **TT3** (**Fonction C : Repos**, 30 s). 010 : contact **IA**, bobine **TT4** (**Fonction C : Repos**, 60 s).', '011 : contact **T3**, ou contacts **T4** puis **IB**, ou contact **Q3** (trois branches en parallèle), bobine **Q8**.', 'Solution proposée : à valider sur la maquette avant de la donner.'] });
+
+  paire({ id: 'feu-pieton', titre: 'Feu tricolore avec appel piéton', niveau: 5, duree: '90 min',
+    objectifs: ['Mémoriser un événement et modifier un cycle en conséquence.', 'Combiner plusieurs temporisations et une mémoire.'],
+    contexte: 'Reprends le **feu tricolore de chantier** (rouge 8 s, vert 6 s, orange 2 s). Ajoute un **bouton d\'appel piéton S4** : s\'il est appuyé **pendant le vert**, le vert est **raccourci à 3 s** (au lieu de 6 s) avant le passage à l\'orange. L\'appel n\'est mémorisé que pendant le vert et l\'orange ; il est effacé au début du rouge.',
+    entrees: [E.S1, E.S3, ['I6', 'S4', 'Bouton d\'appel piéton']], sorties: [S.H1, S.H2, S.H3],
+    criteres: ['Sans appel : rouge 8 s, vert 6 s, orange 2 s.', 'Appel pendant le vert : le vert dure 3 s.', 'Un appel pendant le rouge ne change pas le cycle suivant.', 'S3 éteint tout.', 'Les tests ont été faits en temps accéléré.'] },
+  { aide: ['Deux retards sur la phase « pas rouge » : 6 s et 3 s. L\'orange démarre quand le premier est écoulé, **ou** quand le second est écoulé **et** qu\'un appel est mémorisé.', 'L\'appel est une mémoire RS dont la remise à zéro est le **rouge**.'],
+    corrige: ['Comme « Feu tricolore de chantier » : **RS marche (B1)**, **générateur (B2)** 8 s / 8 s → **Q4**, **AND (A1)** : NOT(B2) et B1, **retard (B3)** 6 s ← A1.', '**Retard à l\'enclenchement (B4)**, 3 s : Trg ← A1. **RS appel (B5)** : S ← I6 ; R ← B2.', '**AND (A4)** : B4 et B5 ; **OR (O1)** : B3 et A4 = « passer à l\'orange ».', 'Vert **Q3** ← AND(A1 ; NOT(O1)). Orange **Q7** ← AND(A1 ; O1).', 'Solution proposée : à valider sur la maquette avant de la donner.'] },
+  { aide: ['Une mémoire M2 pour l\'appel, remise à zéro par le rouge. Une mémoire M3 « passer à l\'orange ».', 'Trois temporisateurs : clignoteur 8 s / 8 s (le rouge), « Travail » 6 s et « Travail » 3 s.'],
+    corrige: ['001 : contact **I1** (↓), contact **M1** (maintien, ↓), contact **I3**, bobine **M1**. 002 : contact **M1**, bobine **TT1** (**Fonction L : Clignoteur**, tA = 8 s, tB = 8 s). 003 : contact **T1**, bobine **Q4** (rouge).', '004 : **T1 normalement fermé**, **M1**, bobine **TT2** (**Fonction A : Travail**, 6 s). 005 : **T1 normalement fermé**, **M1**, bobine **TT3** (**Fonction A : Travail**, 3 s).', '006 : contact **I6** (↓), contact **M2** (maintien), contact **T1 normalement fermé**, bobine **M2**.', '007 : contact **T2**, ou contacts **T3** puis **M2** (deux branches en parallèle), bobine **M3**.', '008 : T1 normalement fermé, M1, **M3 normalement fermé**, bobine **Q3** (vert). 009 : T1 normalement fermé, M1, **M3**, bobine **Q7** (orange).', 'Solution proposée : à valider sur la maquette avant de la donner.'] });
+
+  paire({ id: 'corriger-atelier', type: 'corriger', titre: 'Corriger l\'atelier : cinq défauts', niveau: 5, duree: '60 min',
+    objectifs: ['Diagnostiquer plusieurs défauts dans un programme long.', 'Corriger sans tout réécrire.'],
+    contexte: 'Le programme de l\'atelier (voir « Atelier complet ») a été écrit par un collègue. Il présente **cinq défauts** : **S0 et F2 n\'arrêtent pas le moteur** ; **on peut inverser le sens sans arrêt** ; le contacteur **s\'enclenche immédiatement**, sans le temps mort de 3 s ; le voyant **H2 reste allumé** tant que le moteur tourne ; l\'éclairage s\'allume **même de jour** sur détection de présence.',
+    entrees: [E.S1, E.S2, E.S3, E.S0, E.F2, E.B2, E.B3, E.S5], sorties: [S.KM1, S.KM2, S.H1, S.H2, S.E12],
+    criteres: ['Les cinq défauts sont repérés et expliqués.', 'Chacun est corrigé dans le programme.', 'Chaque correction est vérifiée séparément en simulation.'] },
+  { tableaux: [{ titre: 'Programme à corriger', entetes: ['Élément', 'Entrée / liaison'], lignes: [['RS avant B1', 'S ← I1 ; R ← NOT(I3)'], ['RS arrière B2', 'S ← I2 ; R ← NOT(I3)'], ['Sortie Q1', 'B1'], ['Sortie Q2', 'B2'], ['Sortie Q3 (marche)', 'OR(B1 ; B2)'], ['Sortie Q4 (attente)', 'OR(B1 ; B2)'], ['Interrupteur d\'escalier B5, 30 s', 'Trg ← I12'], ['Retard au déclenchement B6, 60 s', 'Trg ← I10'], ['Sortie Q8', 'OR(B5 ; B6 ; Q3)']] }],
+    consignes: ['Recopie ce programme dans LOGO!Soft Comfort et observe les cinq défauts en simulation.', 'Explique par écrit la cause de chacun.', 'Corrige le programme.', 'Vérifie chaque correction séparément.'],
+    aide: ['Compare chaque fonction avec « Inversion de sens avec temps mort » et « Éclairage qui reste allumé après la présence ».', 'Q4 doit s\'éteindre dès qu\'un contacteur est enclenché.'],
+    corrige: ['**Défaut 1** : S0 et F2 absents. **Correction** : R ← OR(NOT(AND(I3 ; I4 ; I5)) ; bouton de l\'autre sens).', '**Défaut 2** : pas de verrouillage. **Correction** : R de B1 ← … OR I2 ; R de B2 ← … OR I1.', '**Défaut 3** : Q1 et Q2 reliés aux RS. **Correction** : deux **retards à l\'enclenchement** de 3 s (Trg ← B1, Trg ← B2) → Q1 et Q2 ; Q3 ← OR des deux retards.', '**Défaut 4** : Q4 ← AND(OR(B1 ; B2) ; NOT(OR des deux retards)).', '**Défaut 5** : B6 doit être combiné avec la nuit : **AND(I11 ; B6)** dans le OR de Q8.', 'Solution proposée : à valider sur la maquette avant de la donner.'] },
+  { tableaux: [{ titre: 'Programme à corriger', entetes: ['Ligne', 'Contenu'], lignes: [['001', 'Contact I1 (relié à la ligne 002) — contact I3 — bobine M1'], ['002', 'Contact M1 en parallèle de I1'], ['003', 'Contact I2 (relié à la ligne 004) — contact I3 — bobine M2'], ['004', 'Contact M2 en parallèle de I2'], ['005', 'Contact M1 — bobine TT1 (Travail, 3 s)'], ['006', 'Contact M2 — bobine TT2 (Travail, 3 s)'], ['007', 'Contact M1 — bobine Q1'], ['008', 'Contact T2 — bobine Q2'], ['009', 'Contacts Q1 et Q2 en parallèle — bobine Q3'], ['010', 'Contacts M1 et M2 en parallèle — bobine Q4'], ['011', 'Contact IC — bobine TT3 (Repos, 30 s)'], ['012', 'Contact IA — bobine TT4 (Repos, 60 s)'], ['013', 'Contacts T3, T4 et Q3 en parallèle — bobine Q8']] }],
+    consignes: ['Recopie ce programme dans Zelio Soft et observe les cinq défauts en simulation.', 'Explique par écrit la cause de chacun.', 'Corrige le programme.', 'Vérifie chaque correction séparément.'],
+    aide: ['Compare chaque fonction avec « Inversion de sens avec temps mort » et « Éclairage qui reste allumé après la présence ».', 'Dans la ligne 013, demande-toi quelles conditions doivent être réunies **en même temps** pour une des branches.'],
+    corrige: ['**Défaut 1** : S0 et F2 absents. **Correction** : ajouter les contacts **I4** et **I5** en série dans les lignes 001 et 003.', '**Défaut 2** : pas de verrouillage. **Correction** : ajouter dans la ligne 001 un contact **I2 normalement fermé** et dans la ligne 003 un contact **I1 normalement fermé**.', '**Défaut 3** : la ligne 007 utilise **M1** au lieu de **T1** : pas de temps mort. **Correction** : contact **T1**.', '**Défaut 4** : la ligne 010 doit être en série avec **Q1 et Q2 normalement fermés** : H2 ne doit s\'allumer que pendant l\'attente.', '**Défaut 5** : dans la ligne 013, **T4** doit être en série avec **IB** (nuit).', 'Solution proposée : à valider sur la maquette avant de la donner.'] });
 
   // volet roulant : câblage du « Module seul » de la maquette (pas de volet sur la box)
   const VOLET_E = [['I1', 'BP1', 'Bouton montée (contact à fermeture)'], ['I2', 'BP2', 'Bouton descente (contact à fermeture)'], ['I3', 'BP3', 'Bouton stop (contact à fermeture)']];
@@ -788,7 +823,7 @@
       const x = 45 + 25 * j, k = num(rep), xI = x0 + 10 * iE(k), y = 115 - 5 * j, t = TYPE_E[app] || 'bp';
       const type = { bp: 'bpNO', bpNF: 'bpNF', au: 'au', thermique: 'thermique', fdc: 'fdc', cellule: 'cellule', detecteur: 'detecteur', crepuscule: 'crepuscule' }[t];
       const props = type === 'fdc' ? { contact: 'NO', fonction: app === 'SQ1' ? 'portailOuvert' : app === 'SQ2' ? 'portailFerme' : 'libre' } : type === 'detecteur' ? { contact: 'NO' } : {};
-      const s = S(type, x, 60, app, props, app === 'S4' ? 'Bouton du portail' : court(desc));   // « ouverture » dans le nom ferait lire un contact à ouverture
+      const s = S(type, x, 60, app, props, app === 'S4' ? 'Bouton poussoir' : court(desc));   // « ouverture » dans le nom ferait lire un contact à ouverture
       F(railL, (x - 20) / 5, s, 0);
       F(s, 1, api, iE(k), [[x, y], [xI, y]]);
     });
@@ -923,6 +958,21 @@
     }
   });
   global.PROGRAMMES['corriger-portail'] = global.PROGRAMMES['portail-auto'];
+  // niveau 5 : assemblages
+  const inv = global.PROGRAMMES['inversion-temps-mort'];
+  global.PROGRAMMES['atelier-complet'] = {
+    logo: inv.logo.concat([['B5', 'Interrupteur\nd’escalier', { Trg: 'I12' }, '30 s'], ['B6', 'Retard au\ndéclenchement', { Trg: 'I10' }, '60 s'], ['A3', 'AND', ['I11', 'B6']], ['O5', 'OR', ['B5', 'A3', 'O3']], ['Q8', 'out', ['O5']]]),
+    zelio: inv.zelio.concat([['009', ['IC', '(TT3)'], 'T3 : Fonction C (Repos), 30 s'], ['010', ['IA', '(TT4)'], 'T4 : Fonction C (Repos), 60 s'], ['011', [[['T3'], ['T4', 'IB'], ['Q3']], '(Q8)']]])
+  };
+  global.PROGRAMMES['corriger-atelier'] = global.PROGRAMMES['atelier-complet'];
+  global.PROGRAMMES['feu-pieton'] = {
+    logo: [['N1', 'NOT', ['I3']], ['B1', 'RS', { S: 'I1', R: 'N1' }], ['B2', CLIGN, { En: 'B1' }, '8 s / 8 s'], ['N2', 'NOT', ['B2']], ['A1', 'AND', ['N2', 'B1']],
+      ['B3', RETARD, { Trg: 'A1' }, '6 s'], ['B4', RETARD, { Trg: 'A1' }, '3 s'], ['B5', 'RS', { S: 'I6', R: 'B2' }], ['A4', 'AND', ['B4', 'B5']], ['O1', 'OR', ['B3', 'A4']],
+      ['N3', 'NOT', ['O1']], ['A2', 'AND', ['A1', 'N3']], ['A3', 'AND', ['A1', 'O1']], ['Q4', 'out', ['B2']], ['Q3', 'out', ['A2']], ['Q7', 'out', ['A3']]],
+    zelio: [['001', [[['I1'], ['M1']], 'I3', '(M1)']], ['002', ['M1', '(TT1)'], 'T1 : Fonction L (Clignoteur), tA = 8 s, tB = 8 s'], ['003', ['T1', '(Q4)']],
+      ['004', ['/T1', 'M1', '(TT2)'], 'T2 : Fonction A (Travail), 6 s'], ['005', ['/T1', 'M1', '(TT3)'], 'T3 : Fonction A (Travail), 3 s'], ['006', [[['I6'], ['M2']], '/T1', '(M2)']],
+      ['007', [[['T2'], ['T3', 'M2']], '(M3)']], ['008', ['/T1', 'M1', '/M3', '(Q3)']], ['009', ['/T1', 'M1', 'M3', '(Q7)']]]
+  };
 })(window);
 
 </script>
@@ -943,7 +993,7 @@ const peutDonner = !!(acces && acces.role === 'formateur') && typeof EspaceFichi
 const connecte = typeof EspaceFichiers !== 'undefined' && EspaceFichiers.connecte();
 
 // ---- feuille d'exercice
-const niveauTxt = n => '●'.repeat(n) + '○'.repeat(4 - n);
+const niveauTxt = n => '●'.repeat(n) + '○'.repeat(5 - n);
 function tableau(t) {
   return (t.titre ? `<p style="margin:6px 0 2px;font-weight:700;font-size:13.5px">${esc(t.titre)}</p>` : '') +
     `<table><thead><tr>${t.entetes.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.lignes.map(l => `<tr>${l.map(c => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
