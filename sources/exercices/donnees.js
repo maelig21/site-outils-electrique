@@ -42,7 +42,7 @@
   }
 
   // ======================================================================== LOGO! et Zelio
-  paire({ id: 'eclairage', titre: 'Éclairage de l\'atelier à l\'appui', niveau: 1, duree: '20 min',
+  paire({ id: 'eclairage', titre: 'Éclairage de l\'atelier à l\'appui', niveau: 1, duree: '10 min',
     objectifs: ['Relier une entrée à une sortie.', 'Utiliser la simulation du logiciel.'],
     contexte: 'Dans l\'atelier, le bouton poussoir **S5** doit allumer les luminaires **E1-E2** uniquement **tant qu\'on appuie** dessus.',
     entrees: [E.S5], sorties: [S.E12],
@@ -50,7 +50,7 @@
   { aide: ['Une sortie peut être reliée **directement** à une entrée.'], corrige: ['Une entrée **I12** reliée directement à une sortie **Q8**. Aucun bloc n\'est nécessaire.'] },
   { aide: ['Un contact de l\'entrée IC, puis une bobine de la sortie Q8.'], corrige: ['Ligne 001 : un contact **IC** (entrée), puis une bobine **Q8** (sortie, action normale).'] });
 
-  paire({ id: 'telerupteur', titre: 'Éclairage de l\'atelier au télérupteur', niveau: 1, duree: '20 min',
+  paire({ id: 'telerupteur', titre: 'Éclairage de l\'atelier au télérupteur', niveau: 1, duree: '15 min',
     objectifs: ['Mémoriser un état.', 'Utiliser un télérupteur programmé.'],
     contexte: 'Le même bouton **S5** doit maintenant se comporter comme un **télérupteur** : un appui allume les luminaires, l\'appui suivant les éteint. Le câblage ne change pas.',
     entrees: [E.S5], sorties: [S.E12],
@@ -58,7 +58,7 @@
   { aide: ['Cherche, dans les fonctions spéciales (SF), un bloc « relais à impulsion ».'], corrige: ['Un bloc **relais à impulsion** : entrée **Trg** ← I12 ; sa sortie commande Q8. L\'entrée R reste libre.'] },
   { aide: ['Dans la liste des sorties, chaque sortie existe avec quatre types de bobine : normale, télérupteur, S (set) et R (reset).'], corrige: ['Même schéma que l\'exercice précédent, mais la bobine **Q8** est de type **Actif sur front (Télérupteur)** (2ᵉ colonne de la liste des sorties).'] });
 
-  paire({ id: 'marche-arret', titre: 'Marche / arrêt d\'un moteur', niveau: 2, duree: '40 min',
+  paire({ id: 'marche-arret', titre: 'Marche / arrêt d\'un moteur', niveau: 2, duree: '30 min',
     objectifs: ['Réaliser un auto-maintien.', 'Traiter un bouton d\'arrêt à contact à ouverture.'],
     contexte: 'Un moteur doit démarrer en **sens avant** quand on appuie sur **S1** et **continuer seul** après le relâchement. Un appui sur **S3** l\'arrête. Le voyant **H1** est allumé pendant la marche.',
     entrees: [E.S1, E.S3], sorties: [S.KM1, S.H1],
@@ -68,7 +68,7 @@
   { aide: ['Le schéma ressemble à celui d\'un contacteur : marche en parallèle avec le maintien, le tout en série avec l\'arrêt.', 'I3 vaut 1 au repos : un contact **normal** suffit.'],
     corrige: ['Ligne 001 : contact **I1** (relié à la ligne du dessous), contact **I3**, bobine **Q1**.', 'Ligne 002 : contact **Q1** (maintien) en parallèle de I1.', 'Ligne 003 : contact **Q1**, bobine **Q3** (voyant).', 'Aucune inversion sur I3 : au repos le contact normal laisse passer le courant.'] });
 
-  paire({ id: 'securites', titre: 'Moteur avec arrêt d\'urgence et thermique', niveau: 2, duree: '45 min',
+  paire({ id: 'securites', titre: 'Moteur avec arrêt d\'urgence et thermique', niveau: 2, duree: '40 min',
     objectifs: ['Associer plusieurs sécurités à contact à ouverture.', 'Signaler un défaut.'],
     contexte: 'Reprends le moteur précédent. Il doit aussi s\'arrêter (et ne pas pouvoir démarrer) si l\'**arrêt d\'urgence S0** est enfoncé ou si le **relais thermique F2** a déclenché. Dans ce dernier cas, le voyant rouge **H2** s\'allume.',
     entrees: [E.S1, E.S3, E.S0, E.F2], sorties: [S.KM1, S.H1, S.H2],
@@ -78,7 +78,7 @@
   { aide: ['En série, les contacts à ouverture se comportent comme les « fermés au repos » d\'un schéma classique.'],
     corrige: ['Ligne 001 : contacts **I1** (relié à la ligne du dessous), **I3**, **I4**, **I5**, bobine **Q1**.', 'Ligne 002 : contact **Q1** (maintien) en parallèle de I1.', 'Ligne 003 : contact **I5 normalement fermé** (clic droit › Normalement fermé), bobine **Q4** (voyant défaut).', 'Ligne 004 : contact **Q1**, bobine **Q3** (voyant marche).'] });
 
-  paire({ id: 'minuterie', titre: 'Éclairage temporisé 30 secondes', niveau: 2, duree: '40 min',
+  paire({ id: 'minuterie', titre: 'Éclairage temporisé 30 secondes', niveau: 1, duree: '20 min',
     objectifs: ['Utiliser une temporisation.', 'Tester avec un temps accéléré.'],
     contexte: 'Un appui sur **S5** allume les luminaires de l\'atelier pendant **30 secondes**, puis ils s\'éteignent seuls.',
     entrees: [E.S5], sorties: [S.E12],
@@ -88,7 +88,7 @@
   { aide: ['Le temporisateur Zelio a plusieurs **fonctions** (double-clic sur T1). L\'une d\'elles, « Repos », garde la sortie active un certain temps **après** la fin de la commande.', 'Un temporisateur se commande par une bobine « T » et se lit par un contact « T ».'],
     corrige: ['Ligne 001 : contact **IC**, bobine **TT1** (colonne « T » de la liste des temporisateurs).', 'Ligne 002 : contact **T1**, bobine **Q8**.', 'Double-clic sur le contact T1 : **Fonction C : Repos**, durée **30 s**.', 'Fonctionnement : pendant l\'appui sur IC, T1 est actif ; au relâchement, il reste actif encore 30 s, puis retombe, et Q8 avec lui.'] });
 
-  paire({ id: 'deux-sens', titre: 'Moteur dans les deux sens, verrouillé', niveau: 3, duree: '60 min',
+  paire({ id: 'deux-sens', titre: 'Moteur dans les deux sens, verrouillé', niveau: 3, duree: '50 min',
     objectifs: ['Réaliser un verrouillage des deux sens de marche.', 'Raisonner sur deux auto-maintiens.'],
     contexte: 'S1 démarre le moteur en **sens avant** (KM1), S2 en **sens arrière** (KM2), S3 arrête. Il doit être **impossible** que KM1 et KM2 soient alimentés en même temps.',
     entrees: [E.S1, E.S2, E.S3], sorties: [S.KM1, S.KM2],
@@ -99,7 +99,7 @@
     corrige: ['Ligne 001 : **I1** (relié à la ligne du dessous), **I3**, **Q2 normalement fermé**, bobine **Q1**.', 'Ligne 002 : contact **Q1** en parallèle de I1.', 'Ligne 003 : **I2** (relié à la ligne du dessous), **I3**, **Q1 normalement fermé**, bobine **Q2**.', 'Ligne 004 : contact **Q2** en parallèle de I2.'] });
 
   // ---- lecture et correction de programme
-  paire({ id: 'corriger-moteur', type: 'corriger', titre: 'Corriger un programme de moteur', niveau: 2, duree: '30 min',
+  paire({ id: 'corriger-moteur', type: 'corriger', titre: 'Corriger un programme de moteur', niveau: 2, duree: '20 min',
     objectifs: ['Lire un programme existant.', 'Trouver une erreur à partir d\'un symptôme.'],
     contexte: 'Un collègue a écrit le programme ci-dessous pour le marche / arrêt du moteur (S1 marche, S3 arrêt, voyant H1 allumé pendant la marche). Il ne fonctionne pas : **le moteur ne démarre jamais**, et le voyant ne s\'allume que pendant l\'appui sur S1.',
     entrees: [E.S1, E.S3], sorties: [S.KM1, S.H1],
@@ -169,7 +169,7 @@
 
   // ======================================================================== exercices supplémentaires, de plus en plus difficiles
   // ---- LOGO! et Zelio
-  paire({ id: 'eclairage-nuit', titre: 'Éclairage de nuit sur détection', niveau: 2, duree: '30 min',
+  paire({ id: 'eclairage-nuit', titre: 'Éclairage de nuit sur détection', niveau: 1, duree: '15 min',
     objectifs: ['Combiner deux conditions (ET).', 'Utiliser des capteurs.'],
     contexte: 'Les luminaires de l\'atelier **E1-E2** doivent s\'allumer seulement quand il fait **nuit** (interrupteur crépusculaire B3) **et** qu\'une **présence** est détectée (B2).',
     entrees: [E.B2, E.B3], sorties: [S.E12],
@@ -177,7 +177,7 @@
   { aide: ['Les deux conditions doivent être vraies **en même temps** : quel bloc logique ?'], corrige: ['Bloc **AND** (Fonctions de base) : entrées **I10** et **I11** ; sa sortie commande **Q8**.'] },
   { aide: ['Deux contacts **en série** : le courant passe si les deux sont fermés.'], corrige: ['Ligne 001 : contact **IA**, contact **IB**, bobine **Q8** (deux contacts en série = ET).'] });
 
-  paire({ id: 'clignotant', titre: 'Voyant de défaut clignotant', niveau: 3, duree: '40 min',
+  paire({ id: 'clignotant', titre: 'Voyant de défaut clignotant', niveau: 1, duree: '20 min',
     objectifs: ['Générer un clignotement.', 'Associer une signalisation à une sécurité.'],
     contexte: 'Quand le **relais thermique F2** déclenche, le voyant rouge **H2** doit **clignoter** : allumé 1 seconde, éteint 1 seconde. Il reste éteint tant que le thermique n\'a pas déclenché.',
     entrees: [E.F2], sorties: [S.H2],
@@ -187,7 +187,7 @@
   { aide: ['Le temporisateur Zelio a plusieurs **fonctions** (double-clic sur le contact T1), dont une fonction « clignoteur ».'],
     corrige: ['Ligne 001 : contact **I5 normalement fermé** (clic droit › Normalement fermé), bobine **TT1** (colonne « T » de la liste des temporisateurs).', 'Ligne 002 : contact **T1**, bobine **Q4**.', 'Double-clic sur T1 : **Fonction L : Clignoteur, commande maintenue asynchrone**, durée **tA = 1 s** (allumé) et **tB = 1 s** (éteint).', 'Tant que I5 vaut 0, T1 passe alternativement à 1 et à 0 : Q4 clignote.'] });
 
-  paire({ id: 'eclairage-presence', titre: 'Éclairage de nuit qui reste allumé après la présence', niveau: 3, duree: '45 min',
+  paire({ id: 'eclairage-presence', titre: 'Éclairage de nuit qui reste allumé après la présence', niveau: 2, duree: '25 min',
     objectifs: ['Utiliser un retard au déclenchement.', 'Combiner temporisation et logique.'],
     contexte: 'Reprends l\'éclairage de nuit : les luminaires doivent maintenant **rester allumés 60 secondes après la dernière détection**, pour ne pas s\'éteindre pendant que la personne est immobile. Il doit toujours faire **nuit** pour qu\'ils s\'allument.',
     entrees: [E.B2, E.B3], sorties: [S.E12],
@@ -197,7 +197,7 @@
   { aide: ['Le temporisateur doit rester actif **après** la fin de la détection : cherche, dans sa fenêtre de paramètres, la fonction « Repos ».'],
     corrige: ['Ligne 001 : contact **IA**, bobine **TT1**.', 'Ligne 002 : contact **T1**, contact **IB**, bobine **Q8**.', 'Double-clic sur T1 : **Fonction C : Repos**, durée **60 s**.', 'Fonctionnement : T1 est actif pendant la détection et reste actif 60 s après sa fin ; Q8 s\'allume seulement si IB (la nuit) est aussi à 1.'] });
 
-  paire({ id: 'portail', titre: 'Ouverture d\'un portail avec fin de course', niveau: 3, duree: '50 min',
+  paire({ id: 'portail', titre: 'Ouverture d\'un portail avec fin de course', niveau: 2, duree: '30 min',
     objectifs: ['Commander un mouvement jusqu\'à une fin de course.', 'Signaler un mouvement en cours.'],
     contexte: 'Un appui sur **S4** ouvre le portail (contacteur **KM3**). Le mouvement **continue seul** jusqu\'à ce que le portail atteigne le **fin de course ouvert SQ1**. Pendant tout le mouvement, le **feu orange H3** est allumé.',
     entrees: [E.S4, E.SQ1], sorties: [S.KM3, S.H3],
@@ -207,7 +207,7 @@
   { aide: ['Le fin de course doit **couper** le circuit quand il passe à 1 : contact normalement ouvert ou normalement fermé ?'],
     corrige: ['Ligne 001 : contact **I6** (relié à la ligne du dessous), contact **I7 normalement fermé** (clic droit › Normalement fermé), bobine **Q5**.', 'Ligne 002 : contact **Q5** (maintien) en parallèle de I6.', 'Ligne 003 : contact **Q5**, bobine **Q7** (feu orange).'] });
 
-  paire({ id: 'corriger-deux-sens', type: 'corriger', titre: 'Corriger un moteur deux sens dangereux', niveau: 3, duree: '40 min',
+  paire({ id: 'corriger-deux-sens', type: 'corriger', titre: 'Corriger un moteur deux sens dangereux', niveau: 3, duree: '30 min',
     objectifs: ['Repérer un défaut de sécurité.', 'Corriger un programme sans le réécrire entièrement.'],
     contexte: 'Un programme de marche avant / arrière fonctionne en apparence, mais l\'atelier a constaté **deux problèmes graves** : après un appui sur S1 puis sur S2, **les deux contacteurs KM1 et KM2 sont alimentés en même temps** ; et l\'**arrêt d\'urgence S0 n\'arrête pas le moteur**.',
     entrees: [E.S1, E.S2, E.S3, E.S0], sorties: [S.KM1, S.KM2],
@@ -231,7 +231,7 @@
   { aide: ['Utilise un relais auxiliaire M1 pour mémoriser « obstacle détecté pendant la fermeture ».', 'Un temporisateur Zelio a plusieurs fonctions : choisis la fonction « Travail » pour la pause de 10 s.'],
     corrige: ['001 : contact **I6** (↓), contact **I7 normalement fermé**, bobine **Q5**.', '002 : contact **Q5** (maintien, ↓).', '003 : contact **M1** (réouverture sur obstacle).', '004 : contact **Q6**, contact **I9 normalement fermé**, bobine **M1**.', '005 : contact **I7**, bobine **TT1** (double-clic sur T1 : **Fonction A : Travail**, 10 s).', '006 : contact **T1** (↓), contact **I8 normalement fermé**, contact **Q5 normalement fermé**, bobine **Q6**.', '007 : contact **Q6** (maintien).', '008 : contact **Q5** (↓) ; 009 : contact **Q6**, bobine **Q7**.', 'Solution proposée : à valider sur la maquette portail avant de la donner.'] });
 
-  paire({ id: 'portail-feu', titre: 'Portail avec feu orange de pré-signalisation', niveau: 3, duree: '60 min',
+  paire({ id: 'portail-feu', titre: 'Portail avec feu orange de pré-signalisation', niveau: 3, duree: '45 min',
     objectifs: ['Retarder un démarrage.', 'Faire clignoter une signalisation pendant un cycle.'],
     contexte: 'Pour la sécurité des piétons, le portail ne démarre plus immédiatement. Un appui sur **S4** lance le cycle : le **feu orange H3 clignote** (1 s allumé, 1 s éteint) et, **3 secondes plus tard**, le portail s\'ouvre (**KM3**). H3 continue de clignoter pendant tout le mouvement. À l\'arrivée sur le fin de course **SQ1**, le portail s\'arrête et le feu s\'éteint.',
     entrees: [E.S4, E.SQ1], sorties: [S.KM3, S.H3],
@@ -244,7 +244,7 @@
   // volet roulant : câblage du « Module seul » de la maquette (pas de volet sur la box)
   const VOLET_E = [['I1', 'BP1', 'Bouton montée (contact à fermeture)'], ['I2', 'BP2', 'Bouton descente (contact à fermeture)'], ['I3', 'BP3', 'Bouton stop (contact à fermeture)']];
   const VOLET_S = [['Q1', 'KM▲', 'Moteur du volet : montée'], ['Q2', 'KM▼', 'Moteur du volet : descente']];
-  paire({ id: 'volet-roulant', cablage: 'Entrées et sorties du module (mode « Module seul »)', titre: 'Volet roulant : montée, descente et arrêt automatique', niveau: 3, duree: '60 min',
+  paire({ id: 'volet-roulant', cablage: 'Entrées et sorties du module (mode « Module seul »)', titre: 'Volet roulant : montée, descente et arrêt automatique', niveau: 3, duree: '50 min',
     objectifs: ['Verrouiller deux sens de marche.', 'Arrêter un mouvement par temporisation.'],
     contexte: 'Un **volet roulant** est commandé par trois boutons : **BP1** monte, **BP2** descend, **BP3** arrête. Le volet ne doit **jamais** monter et descendre en même temps. Comme il n\'y a pas de fin de course, le moteur doit s\'arrêter **tout seul après 25 secondes** (la course complète dure 20 s). Dans la maquette, utilise le mode **Module seul**.',
     entrees: VOLET_E, sorties: VOLET_S,
