@@ -167,7 +167,8 @@ function tableau(t) {
 }
 // schéma de l'installation (LOGO! et Zelio) : appareils raccordés aux entrées / sorties, et fiche pour la maquette
 // programmes fautifs fournis à ouvrir directement dans le logiciel (documents/exercices-a-corriger/)
-const A_CORRIGER = { 'logo-corriger-moteur': 'lsc', 'logo-corriger-deux-sens': 'lsc', 'logo-corriger-portail': 'lsc', 'logo-corriger-atelier': 'lsc' };
+const A_CORRIGER = { 'logo-corriger-moteur': 'lsc', 'logo-corriger-deux-sens': 'lsc', 'logo-corriger-portail': 'lsc', 'logo-corriger-atelier': 'lsc',
+  'zelio-corriger-moteur': 'zm2', 'zelio-corriger-deux-sens': 'zm2', 'zelio-corriger-portail': 'zm2', 'zelio-corriger-atelier': 'zm2' };
 function fichierACorriger(ex) {
   const ext = A_CORRIGER[ex.id]; if (!ext) return '';
   const logiciel = ex.techno === 'logo' ? 'LOGO!Soft Comfort' : 'Zelio Soft';
