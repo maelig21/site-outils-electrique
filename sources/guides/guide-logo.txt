@@ -238,10 +238,10 @@ ii 💡 Le menu **Outils** propose aussi **Déterminer LOGO!** pour que le logic
 ---
 # PARTIE 8 – DÉFIS ET AUTO-ÉVALUATION
 | Défi | Ce qu'il faut obtenir | Indice |
-| 1 | Moteur dans les deux sens : S1 avant, S2 arrière, S3 arrêt, **sans pouvoir** commander les deux sens en même temps | Deux blocs RS, chacun remis à zéro par la sortie de l'autre |
+| 1 | Moteur dans les deux sens : S1 avant, S2 arrière, S3 arrêt, **sans pouvoir** commander les deux sens en même temps | Deux blocs RS ; le logiciel refuse les boucles de retour : fais remettre à zéro chaque sens par le **bouton** de l'autre sens |
 | 2 | Ajouter l'arrêt d'urgence (I4) et le thermique (I5) au moteur de la mission 3 | Un bloc AND avec I3, I4 et I5 (leurs contacts sont à ouverture), puis un NOT |
 | 3 | Le voyant rouge H2 (Q4) s'allume si le thermique se déclenche | I5 est à 0 quand il déclenche : utilise un NOT |
-| 4 | Les luminaires s'éteignent seuls 30 s après le dernier appui | Cherche une minuterie dans **Fonctions spéciales › Temporisations** |
+| 4 | Les luminaires s'éteignent seuls 30 s après le dernier appui | Cherche l'**Interrupteur d'éclairage d'escalier** dans **Fonctions spéciales › Temporisations** |
 | 5 | Le portail s'ouvre avec S4 et se referme seul après 10 s | Pense à un relais RS et à un retard |
 | Je sais… | Oui | Pas encore |
 | expliquer la différence entre une entrée et une sortie | ☐ | ☐ |

@@ -50,7 +50,7 @@ Pour changer la fonction, on **redessine le schéma**, sans recâbler.
 | Ligne | Une ligne du schéma, numérotée 001, 002… | 001 |
 | Branche en parallèle | Deux chemins pour le courant : l'un OU l'autre | auto-maintien |
 | Auto-maintien | La sortie reste à 1 grâce à son propre contact | marche / arrêt |
-| Contact à ouverture | Contact « inversé » : il passe quand l'élément vaut **0** | bouton d'arrêt |
+| Contact à ouverture | Contact **« normalement fermé »** : il passe quand l'élément vaut **0** | bouton d'arrêt |
 ## 1.4 Le bouton d'arrêt rouge
 Un bouton d'arrêt rouge est câblé en **contact à ouverture** : son entrée vaut **1 au repos** et **0 quand on appuie**. Dans un schéma à contacts, c'est **pratique** : tu places un contact **normal** de cette entrée **en série**. Au repos il laisse passer le courant ; quand on appuie, il coupe. Aucune inversion n'est nécessaire.
 ✅ Vérifie : quand on appuie sur l'arrêt, la valeur de l'entrée est-elle 1 ou 0 ? Réponse : **0**.
@@ -87,6 +87,8 @@ Un élément se place par **glisser-déposer** depuis une petite liste.
 | **R** | **Reset** : la sortie repasse à 0 |
 4. Fais glisser la **case voulue** de la ligne de la sortie (par exemple la 1ʳᵉ colonne de **Q8**) jusque dans la case **Bobine**.
 5. Pour **relier** un contact à la bobine, **clique** sur chaque case vide entre les deux, **sur le trait pointillé au milieu de la case** : un trait plein apparaît.
+6. **Contact normalement fermé** : par défaut, un contact est **normalement ouvert** (il passe quand l'élément vaut 1). Pour l'inverser, fais un **clic droit** sur le contact et choisis **Normalement fermé** : le nom s'écrit alors en minuscules (par exemple **i2**).
+7. **Temporisateur** : clique sur **T** dans la barre du bas. Une **bobine « T »** (par exemple TT1) lance le temporisateur ; son **contact « T »** (T1) change d'état au bout du délai. **Double-clique** sur le contact pour choisir sa **fonction** et sa **durée** : **A : Travail** (retard à l'enclenchement), **C : Repos** (retard au déclenchement, le contact reste actif un moment après la fin de la commande), **L : Clignoteur**… La durée se saisit avec un chiffre par case : pour 3 secondes, tape 0, 0, 3, 0 (écran « 003.0 »).
 !! ⚠️ Si une case reste vide entre le contact et la bobine, le courant **ne passe pas** : le programme ne marchera pas.
 ii 💡 Si une fenêtre de liste disparaît, reclique sur **I** ou **Q** dans la barre du bas. Il faut faire le glisser-déposer juste après l'avoir ouverte.
 ## 2.4 La simulation
@@ -229,10 +231,10 @@ Avec la vraie maquette de l'atelier, et avec l'accord de ton formateur, voici la
 ---
 # PARTIE 8 – DÉFIS ET AUTO-ÉVALUATION
 | Défi | Ce qu'il faut obtenir | Indice |
-| 1 | Moteur dans les deux sens (S1 avant, S2 arrière, S3 arrêt), sans pouvoir commander les deux sens en même temps | Deux lignes d'auto-maintien ; dans chacune, un contact **inversé** de la sortie opposée |
+| 1 | Moteur dans les deux sens (S1 avant, S2 arrière, S3 arrêt), sans pouvoir commander les deux sens en même temps | Deux lignes d'auto-maintien ; dans chacune, un contact **normalement fermé** de la sortie opposée |
 | 2 | Ajouter l'arrêt d'urgence (I4) et le thermique (I5) | Deux contacts normaux de plus **en série**, car ils sont à ouverture |
-| 3 | Le voyant H2 (Q4) s'allume si le thermique se déclenche | Un contact **inversé** de I5 |
-| 4 | Les luminaires s'éteignent seuls 30 s après le dernier appui | Un temporisateur : clique sur **T** dans la barre du bas |
+| 3 | Le voyant H2 (Q4) s'allume si le thermique se déclenche | Un contact **normalement fermé** de I5 |
+| 4 | Les luminaires s'éteignent seuls 30 s après le dernier appui | Un temporisateur : **T** dans la barre du bas, puis double-clic sur le contact T1 et choisis la **Fonction C : Repos** |
 | 5 | Le portail s'ouvre avec S4 et se referme seul après 10 s | Combine un auto-maintien et un temporisateur |
 | Je sais… | Oui | Pas encore |
 | expliquer la différence entre une entrée et une sortie | ☐ | ☐ |
