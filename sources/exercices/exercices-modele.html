@@ -166,9 +166,16 @@ function tableau(t) {
     `<table><thead><tr>${t.entetes.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.lignes.map(l => `<tr>${l.map(c => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 // schéma de l'installation (LOGO! et Zelio) : appareils raccordés aux entrées / sorties, et fiche pour la maquette
+// programmes fautifs fournis à ouvrir directement dans le logiciel (documents/exercices-a-corriger/)
+const A_CORRIGER = { 'logo-corriger-moteur': 'lsc', 'logo-corriger-deux-sens': 'lsc', 'logo-corriger-portail': 'lsc', 'logo-corriger-atelier': 'lsc' };
+function fichierACorriger(ex) {
+  const ext = A_CORRIGER[ex.id]; if (!ext) return '';
+  const logiciel = ex.techno === 'logo' ? 'LOGO!Soft Comfort' : 'Zelio Soft';
+  return `<p class="hors-impression note" style="margin:8px 0"><b>Programme à corriger :</b> <a class="petit" style="display:inline-block;text-decoration:none;padding:3px 9px;border:1px solid #003566;border-radius:6px;color:#003566" href="../documents/exercices-a-corriger/${esc(ex.id)}.${ext}" download>Télécharger le fichier .${ext} (à ouvrir dans ${logiciel})</a></p>`;
+}
 function schemaCablage(ex) {
   if (ex.techno === 'knx' || !ex.es || !ex.es.entrees.length) return '';
-  return `<p style="margin:10px 0 2px;font-weight:700;font-size:13.5px">Schéma de l'installation</p><div class="dessin">${SchemasExercices.cablage(ex)}</div>
+  return fichierACorriger(ex) + `<p style="margin:10px 0 2px;font-weight:700;font-size:13.5px">Schéma de l'installation</p><div class="dessin">${SchemasExercices.cablage(ex)}</div>
     <p class="hors-impression note" style="margin:4px 0">Schéma de câblage à charger dans la maquette : <button type="button" class="petit" data-edit="${esc(ex.id)}">Ouvrir dans l'éditeur de schémas</button>
     <button type="button" class="petit" data-schema="${esc(ex.id)}">Télécharger le schéma</button>
     <button type="button" class="petit" data-box="${esc(ex.id)}">Tester directement dans la maquette</button></p>`;
