@@ -169,8 +169,9 @@ function tableau(t) {
 function schemaCablage(ex) {
   if (ex.techno === 'knx' || !ex.es || !ex.es.entrees.length) return '';
   return `<p style="margin:10px 0 2px;font-weight:700;font-size:13.5px">Schéma de l'installation</p><div class="dessin">${SchemasExercices.cablage(ex)}</div>
-    <p class="hors-impression note" style="margin:4px 0">Pour tester : <button type="button" class="petit" data-box="${esc(ex.id)}">Ouvrir cette installation dans la maquette</button>
-    <button type="button" class="petit" data-fiche="${esc(ex.id)}">Télécharger la fiche de câblage</button></p>`;
+    <p class="hors-impression note" style="margin:4px 0">Schéma de câblage à charger dans la maquette : <button type="button" class="petit" data-edit="${esc(ex.id)}">Ouvrir dans l'éditeur de schémas</button>
+    <button type="button" class="petit" data-schema="${esc(ex.id)}">Télécharger le schéma</button>
+    <button type="button" class="petit" data-box="${esc(ex.id)}">Tester directement dans la maquette</button></p>`;
 }
 // programme corrigé dessiné (logigramme LOGO! ou échelle à contacts Zelio)
 function dessinProgramme(ex) {
@@ -182,14 +183,20 @@ function dessinProgramme(ex) {
   return `<p style="margin:2px 0;font-weight:700;font-size:13.5px">Programme à obtenir ${ex.techno === 'logo' ? '(logigramme LOGO!)' : '(langage à contacts Zelio)'}</p><div class="dessin">${d}</div>`;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-box],[data-fiche]'); if (!b) return;
-  const ex = EX.find(x => x.id === (b.dataset.box || b.dataset.fiche)); if (!ex) return;
-  const f = SchemasExercices.fiche(ex);
-  if (b.dataset.fiche) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(f, null, 2)], { type: 'application/json' })); a.download = ex.base + '.fiche.json';
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return;
+  const b = e.target.closest('[data-box],[data-schema],[data-edit]'); if (!b) return;
+  const ex = EX.find(x => x.id === (b.dataset.box || b.dataset.schema || b.dataset.edit)); if (!ex) return;
+  if (b.dataset.schema || b.dataset.edit) {
+    const doc = SchemasExercices.schemaAuto(ex);
+    if (b.dataset.schema) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 1)], { type: 'application/json' })); a.download = ex.base + '-' + ex.techno + '.schema.json';
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return;
+    }
+    try { localStorage.setItem('schemas-auto.depuis-exercice', JSON.stringify({ doc, t: Date.now() })); } catch (err) { /* stockage indisponible */ }
+    if (window.top !== window) { try { window.top.location.hash = '#automatisme'; return; } catch (err) { /* page externe */ } }
+    window.open('schemas-automatisme.html', '_blank'); return;
   }
+  const f = SchemasExercices.fiche(ex);
   try { localStorage.setItem('fiche-cablage:transfert', JSON.stringify({ fiche: f, t: Date.now(), pour: f.automate })); } catch (err) { /* stockage indisponible */ }
   if (window.top !== window) { try { window.top.location.hash = f.automate === 'zelio' ? '#zelio' : '#logo'; return; } catch (err) { /* page externe */ } }
   window.open(f.automate === 'zelio' ? 'maquette-zelio.html' : 'maquette-logo.html', '_blank');

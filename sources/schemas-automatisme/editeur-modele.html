@@ -861,6 +861,18 @@ try { doc = memoire.lire('brouillon', null); if (!doc || doc.format !== 'schema-
 if (!doc) doc = EXEMPLES_OK ? exemple() : nouveauDoc();
 charger(doc);
 requestAnimationFrame(ajuster);
+// schéma envoyé par la page « Exercices » (clé du localStorage, valable 10 minutes) : repris au démarrage et dès que l'onglet est de nouveau visible
+function reprendreExercice() {
+  try {
+    const t = JSON.parse(localStorage.getItem('schemas-auto.depuis-exercice'));
+    if (!t || !t.doc || Date.now() - (t.t || 0) > 10 * 60 * 1000) return;
+    localStorage.removeItem('schemas-auto.depuis-exercice');
+    memoriser(); charger(t.doc); modeSimulation(false); ajuster();
+  } catch (e) { /* stockage indisponible ou schéma illisible */ }
+}
+reprendreExercice();
+window.addEventListener('storage', e => { if (e.key === 'schemas-auto.depuis-exercice') reprendreExercice(); });
+window.addEventListener('focus', reprendreExercice);
 </script>
 </body>
 </html>

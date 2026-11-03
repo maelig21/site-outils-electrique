@@ -213,5 +213,75 @@
     return { format: 'fiche-cablage', version: 1, titre: ex.titre, automate: ex.techno, es };
   }
 
-  global.SchemasExercices = { fbd, ladder, cablage, fiche };
+  // ======================================================================== schéma de câblage complet (format de l'éditeur « Schémas d'automatisme »)
+  // circuit de commande (boutons → entrées, sorties → bobines / voyants / lampes) + circuit de puissance du moteur, du portail ou du volet.
+  // Se charge dans l'éditeur du site (« Ouvrir »), qui l'envoie ensuite à la maquette : la box n'affiche que ces appareils.
+  function schemaAuto(ex) {
+    const zelio = ex.techno === 'zelio', ZEL = '123456789ABCDEFG';
+    const nomE = k => zelio ? 'I' + ZEL[k] : 'I' + (k + 1), nomS = k => zelio ? 'Q' + ZEL[k] : 'Q' + (k + 1);
+    const d = { format: 'schema-automatisme', version: 1, titre: ex.titre + ' (câblage)', auteur: 'Site MEV', date: new Date().toLocaleDateString('fr-FR'), symboles: [], fils: [], suivant: 1 };
+    let id = 1;
+    const S = (type, x, y, rep, props, nom) => { const s = { id: id++, type, x, y, rot: 0, rep: rep || '', nom: nom || '', props: props || {} }; d.symboles.push(s); return s; };
+    const F = (a, ia, b, ib, pts) => d.fils.push({ id: id++, a: { s: a.id, i: ia }, b: { s: b.id, i: ib }, pts: pts || [] });
+    const cx = 200, cy = 150, x0 = cx - 85 + 10, NH = 14;       // automate à 12 E / 8 S : 14 bornes en haut, 16 en bas
+    const iE = k => 2 + k, iQ1 = k => NH + 2 * k, iQ2 = k => NH + 2 * k + 1;
+    const num = rep => parseInt(String(rep).slice(1), 10) - 1;
+    const sor = ex.es.sorties.slice(), a = x => sor.some(s => s[1] === x);
+    if (a('KM3') && !a('KM4')) sor.push(['Q6', 'KM4', 'Contacteur portail, fermeture (non utilisé)']);
+    const railL = S('rail', 20, 25, '', { potentiel: 'L', longueur: 280 }), railN = S('rail', 20, 265, '', { potentiel: 'N', longueur: 280 });
+    const api = S('automate', cx, cy, 'A1', { modele: zelio ? 'zelio-12' : 'logo-12' }, zelio ? 'Zelio' : 'LOGO!');
+    S('texte', 20, 15, '', { texte: 'Circuit de commande' });
+    F(railL, 0, api, 0, [[20, 120], [x0, 120]]);
+    F(railN, 2, api, 1, [[30, 122], [x0 + 10, 122]]);
+    // entrées : appareils alimentés par L, câblés en escalier vers l'automate
+    const ent = ex.es.entrees.slice().sort((p, q) => num(p[0]) - num(q[0]));
+    ent.forEach(([rep, app, desc], j) => {
+      const x = 45 + 25 * j, k = num(rep), xI = x0 + 10 * iE(k), y = 115 - 5 * j, t = TYPE_E[app] || 'bp';
+      const type = { bp: 'bpNO', bpNF: 'bpNF', au: 'au', thermique: 'thermique', fdc: 'fdc', cellule: 'cellule', detecteur: 'detecteur', crepuscule: 'crepuscule' }[t];
+      const props = type === 'fdc' ? { contact: 'NO', fonction: app === 'SQ1' ? 'portailOuvert' : app === 'SQ2' ? 'portailFerme' : 'libre' } : type === 'detecteur' ? { contact: 'NO' } : {};
+      const s = S(type, x, 60, app, props, app === 'S4' ? 'Bouton du portail' : court(desc));   // « ouverture » dans le nom ferait lire un contact à ouverture
+      F(railL, (x - 20) / 5, s, 0);
+      F(s, 1, api, iE(k), [[x, y], [xI, y]]);
+    });
+    // sorties : communs Q.1 alimentés par L, Q.2 vers les bobines, voyants et lampes, puis vers N
+    const sk = sor.map(s => [num(s[0]), s]).sort((p, q) => p[0] - q[0]);
+    let prec = null;
+    sk.forEach(([k, [rep, app, desc]]) => {
+      const x1 = x0 + 20 * k, x2 = x1 + 10;
+      if (prec === null) F(railL, 0, api, iQ1(k), [[20, 181], [x1, 181]]); else F(api, iQ1(prec), api, iQ1(k), [[x0 + 20 * prec, 181], [x1, 181]]);
+      prec = k;
+      let s;
+      if (/^KM/.test(app)) s = S('bobine', x2, 220, app, {}, court(desc));
+      else if (app === 'H1' || app === 'H2') s = S('voyant', x2, 220, app, { couleur: app === 'H1' ? 'vert' : 'rouge' }, court(desc));
+      else if (app === 'H3') s = S('feu', x2, 220, app, {}, 'Feu orange');
+      else s = S('lampe', x2, 220, 'E1', {}, court(desc));
+      F(api, iQ2(k), s, 0);
+      F(s, 1, railN, (x2 - 20) / 5);
+    });
+    // puissance : KM… alimentent le moteur (deux contacteurs = deux sens, deux phases croisées)
+    const km = sor.filter(s => /^KM/.test(s[1])).map(s => s[1]);
+    if (km.length) {
+      const X = 305, qx = X + 30, therm = ex.es.entrees.some(e => e[1] === 'F2');
+      const famille = /KM3|KM4/.test(km[0]) ? 'Portail' : /KM[▲▼]/.test(km[0]) ? 'Volet roulant' : 'Moteur';
+      S('texte', X, 30, '', { texte: 'Circuit de puissance' });
+      const rails = ['L1', 'L2', 'L3'].map((p, k) => S('rail', X, 40 + 5 * k, '', { potentiel: p, longueur: 110 }));
+      const q1 = S('disj3', qx, 80, 'Q1', {}, 'Disjoncteur moteur');
+      rails.forEach((r, k) => F(r, (qx - 10 + 10 * k - X) / 5, q1, k));
+      const kms = km.slice(0, 2).map((r, i) => S('contacteur3', qx + 50 * i, 140, r, {}, ''));
+      const f2 = therm ? S('thermique3', qx, 190, 'F2', {}, 'Relais thermique') : null;
+      const m = S('moteur3', qx, therm ? 240 : 190, 'M1', {}, famille);
+      const cible = f2 || m, haut = k => f2 ? k : k;           // bornes hautes de la cible : indices 0, 1, 2
+      [0, 1, 2].forEach(k => {
+        F(q1, 3 + k, kms[0], k);
+        if (kms[1]) F(q1, 3 + k, kms[1], k, [[qx - 10 + 10 * k, 105 + 5 * k], [qx + 40 + 10 * k, 105 + 5 * k]]);
+        F(kms[0], 3 + k, cible, haut(k));
+        if (f2) F(f2, 3 + k, m, k);
+      });
+      if (kms[1]) { d.fils = d.fils.filter(w => !(w.a.s === kms[1].id && w.b.s === cible.id)); [[0, 2, 170], [1, 1, 165], [2, 0, 160]].forEach(([k, j, y]) => F(kms[1], 3 + k, cible, haut(j), [[qx + 40 + 10 * k, y], [qx - 10 + 10 * j, y]])); }
+    }
+    d.suivant = id;
+    return d;
+  }
+
+  global.SchemasExercices = { fbd, ladder, cablage, fiche, schemaAuto };
 })(window);
