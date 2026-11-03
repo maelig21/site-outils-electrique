@@ -305,7 +305,7 @@
   const kBase = { techno: 'knx', comp: 'CO5, CO7 (Titre Pro EEB : CP8)' };
   const ETS = ['Ouvre ton projet **ETS5** et vérifie que les appareils sont bien placés dans les lignes (voir le guide ETS5).'];
 
-  liste.push(Object.assign({}, kBase, { id: 'knx-eclairage', type: 'programmer', niveau: 1, duree: '40 min', titre: 'Commander un éclairage avec un poussoir',
+  liste.push(Object.assign({}, kBase, { id: 'knx-eclairage', type: 'programmer', niveau: 1, duree: '35 min', titre: 'Commander un éclairage avec un poussoir',
     objectifs: ['Créer des adresses de groupe.', 'Associer les objets de communication.', 'Vérifier les flags.'],
     contexte: 'Le projet contient un **actionneur de commutation** (1.1.1) qui alimente un éclairage, et un **poussoir** (1.1.2) avec voyant. Un appui sur le poussoir doit allumer ou éteindre l\'éclairage, et le voyant du poussoir doit indiquer l\'état réel.',
     tableaux: [ktab('Plan d\'adressage à créer', [['1/0/1', 'Éclairage – commande', '1.001 Commutation'], ['1/1/1', 'Éclairage – état', '1.001 Commutation']])],
@@ -443,7 +443,7 @@
     corrige: ['001 : contact **I1**, contact **Q2 normalement fermé**, bobine **Q1 de type S**.', '002 : contact **I2**, contact **Q1 normalement fermé**, bobine **Q2 de type S**.', '003 : contact **I3**, bobine **Q1 de type R**. 004 : contact **I3**, bobine **Q2 de type R**.', '005 : contact **T1**, bobine **Q1 de type R**. 006 : contact **T1**, bobine **Q2 de type R**.', '007 : contact **Q1** (↓) ; 008 : contact **Q2**, puis bobine **TT1** (double-clic sur T1 : **Fonction A : Travail**, 25 s).', 'Ici I3 est à **fermeture** : un contact normal suffit pour arrêter (à ne pas confondre avec S3 de la box).', 'Solution proposée : à valider dans le logiciel avant de la donner.'] });
 
   // ---- KNX
-  liste.push(Object.assign({}, kBase, { id: 'knx-va-et-vient', type: 'programmer', niveau: 1, duree: '35 min', titre: 'Un éclairage commandé de deux endroits',
+  liste.push(Object.assign({}, kBase, { id: 'knx-va-et-vient', type: 'programmer', niveau: 1, duree: '30 min', titre: 'Un éclairage commandé de deux endroits',
     objectifs: ['Associer plusieurs poussoirs à une même adresse de groupe.', 'Comprendre qu\'une adresse de groupe relie plusieurs appareils.'],
     contexte: 'Un couloir est éclairé par un **actionneur** (1.1.1). Deux **poussoirs** (1.1.2 et 1.1.3), placés aux deux extrémités, doivent commander cet éclairage. Les voyants des deux poussoirs indiquent l\'état.',
     tableaux: [ktab('Plan d\'adressage à créer', [['1/0/1', 'Couloir – commande', '1.001 Commutation'], ['1/1/1', 'Couloir – état', '1.001 Commutation']])],
