@@ -151,6 +151,10 @@
   .ph-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 64px; border: 0; border-radius: 12px; background: rgba(255,255,255,.14); color: #fff; padding: 8px 12px; font-size: 22px; cursor: pointer; }
   .ph-btn span { font-size: 12px; }
   .ph-vide { min-width: 64px; }
+  .ph-grille-reg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; padding: 6px 14px; background: rgba(255,255,255,.07); font-size: 13px; }
+  .ph-grille-reg[hidden] { display: none; }
+  .ph-grille-reg label { display: flex; flex-direction: column; gap: 1px; }
+  .ph-grille-reg input { width: 100%; }
   .ph-obt { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff; background: #1b9a3d; box-shadow: 0 0 0 3px rgba(0,0,0,.3) inset; cursor: pointer; }
   .ph-ok { border: 0; border-radius: 12px; background: #1b9a3d; color: #fff; font-weight: 700; padding: 12px 18px; font-size: 16px; cursor: pointer; }
   #ph-zoom { flex: 1; min-width: 0; }
@@ -289,7 +293,14 @@
   <div class="ph-scene" id="ph-scene"><div class="ph-cadre" id="ph-cadre"><video id="ph-video" playsinline muted autoplay></video><img id="ph-img" alt="" draggable="false" hidden><svg id="ph-grille" preserveAspectRatio="none"></svg></div></div>
   <p class="ph-aide" id="ph-aide"></p>
   <div class="ph-bas" id="ph-bas-cam"><button type="button" id="ph-galerie" class="ph-btn">🖼<span>Galerie</span></button><button type="button" id="ph-declencheur" class="ph-obt" aria-label="Prendre la photo"></button><span class="ph-vide"></span></div>
-  <div class="ph-bas" id="ph-bas-aj" hidden><button type="button" id="ph-reprendre" class="ph-btn">📷<span>Reprendre</span></button><input type="range" id="ph-zoom" min="30" max="400" step="1" aria-label="Zoom"><button type="button" id="ph-valider" class="ph-ok">✓ Valider</button></div>
+  <div class="ph-grille-reg" id="ph-grille-reg" hidden>
+    <label>Taille appareils<input type="range" id="ph-ga" min="20" max="120" step="1"></label>
+    <label>Appareils haut/bas<input type="range" id="ph-gt" min="0" max="90" step="1"></label>
+    <label>Étiquettes haut/bas<input type="range" id="ph-ge" min="40" max="180" step="1"></label>
+    <label>Espacement rangées<input type="range" id="ph-gk" min="60" max="140" step="1"></label>
+    <button type="button" id="ph-g-init" class="ph-btn" style="flex-direction:row;font-size:13px;padding:4px 10px;grid-column:1/-1;justify-self:start">↺ Valeurs d'origine</button>
+  </div>
+  <div class="ph-bas" id="ph-bas-aj" hidden><button type="button" id="ph-reprendre" class="ph-btn">📷<span>Reprendre</span></button><input type="range" id="ph-zoom" min="30" max="400" step="1" aria-label="Zoom"><button type="button" id="ph-grille-btn" class="ph-btn">⚙<span>Grille</span></button><button type="button" id="ph-valider" class="ph-ok">✓ Valider</button></div>
 </div>
 <nav class="onglets-tel" aria-label="Affichage sur téléphone"><button type="button" data-vue="coffret" class="on">🗄 Coffret</button><button type="button" data-vue="reglages">⚙ Réglages</button></nav>
 <div id="planche" aria-hidden="true"></div>
@@ -425,6 +436,7 @@ const ICONES = {
   store: ['Store', '<rect x="3" y="3" width="18" height="3" rx="1"/><path d="M5 6v13h14V6M5 10c2 1.5 4 1.5 6 0s4-1.5 6 0M12 19v2"/>'],
   video: ['Vidéo / caméra', '<path d="M3 8h11l3 2.5v4L14 17H3zM17 10.5l4-2v7l-4-2M6.5 12.5h.01"/>'],
   portegarage: ['Porte de garage', '<path d="M3 21V8.5L12 3l9 5.5V21M6 21V11h12v10M6 14h12M6 17h12"/>'],
+  minuterie: ['Minuterie', '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9v4.5l3 2M9.5 2.5h5M12 2.5V6M18.5 6.5l1.5-1.5"/>'],
   reserve: ['Réserve / libre', '<rect x="5" y="3" width="14" height="18" rx="2" stroke-dasharray="3 2.5"/>']
 };
 // Applications : un pictogramme et un nom, sans calibre ni puissance (« Four », « Lave-linge »…). Onglets : fréquemment utilisées / autres / personnalisées.
@@ -432,11 +444,11 @@ const APPLIS = [
   ['Chauffage', 'radiateur', 1], ['Chauffe-eau', 'chauffeeau', 1], ['Éclairage', 'lampe', 1], ['Four', 'four', 1], ['Interrupteur différentiel', 'differentiel', 1], ['Lave-vaisselle', 'lavevaisselle', 1],
   ['Machine à laver', 'lavelinge', 1], ['Parafoudre', 'parafoudre', 1], ['Plaque de cuisson', 'plaque', 1], ['Pompe à chaleur', 'clim', 1], ['Prise de courant', 'prise', 1], ['Réfrigérateur', 'frigo', 1], ['Sèche-linge', 'sechelinge', 1],
   ['Alarme', 'alarme', 0], ['Borne de recharge', 'borne', 0], ['Box internet', 'box', 0], ['Climatisation', 'clim', 0], ['Congélateur', 'frigo', 0], ['Contacteur jour / nuit', 'contacteur', 0], ['Disjoncteur de branchement', 'disjoncteur', 0],
-  ['Éclairage extérieur', 'lampeext', 0], ['Piscine', 'piscine', 0], ['Portail', 'portail', 0], ['Porte de garage', 'portegarage', 0], ['Prise extérieure', 'priseext', 0], ['Réserve', 'reserve', 0], ['Sauna', 'sauna', 0],
+  ['Éclairage extérieur', 'lampeext', 0], ['Minuterie', 'minuterie', 0], ['Piscine', 'piscine', 0], ['Portail', 'portail', 0], ['Porte de garage', 'portegarage', 0], ['Prise extérieure', 'priseext', 0], ['Réserve', 'reserve', 0], ['Sauna', 'sauna', 0],
   ['Sèche-serviette', 'sechesert', 0], ['Sonnerie', 'sonnette', 0], ['Store', 'store', 0], ['Télérupteur', 'telerupteur', 0], ['Télévision', 'tv', 0], ['Vidéo', 'video', 0], ['VMC', 'vmc', 0], ['Volet roulant', 'volet', 0]];
 const appliPerso = () => mem.lire('applisPerso', []);
 // Image proposée d'après les mots de la désignation tapée à la main (sans accents, en minuscules).
-const MOTS_ICONES = [['prise ext|prise de jardin', 'priseext'], ['piscine', 'piscine'], ['sauna', 'sauna'], ['seche.?serviette', 'sechesert'], ['porte de garage|garage', 'portegarage'], ['store', 'store'], ['video|camera', 'video'], ['lave.?vaisselle', 'lavevaisselle'], ['lave.?linge|machine a laver', 'lavelinge'], ['seche.?linge', 'sechelinge'], ['plaque|cuisson|induction', 'plaque'], ['four', 'four'],
+const MOTS_ICONES = [['minuterie', 'minuterie'], ['prise ext|prise de jardin', 'priseext'], ['piscine', 'piscine'], ['sauna', 'sauna'], ['seche.?serviette', 'sechesert'], ['porte de garage|garage', 'portegarage'], ['store', 'store'], ['video|camera', 'video'], ['lave.?vaisselle', 'lavevaisselle'], ['lave.?linge|machine a laver', 'lavelinge'], ['seche.?linge', 'sechelinge'], ['plaque|cuisson|induction', 'plaque'], ['four', 'four'],
   ['congel|frigo|refrig', 'frigo'], ['chauffe.?eau|cumulus|ballon', 'chauffeeau'], ['clim|pompe a chaleur|\\bpac\\b', 'clim'], ['convecteur|radiateur|chauffage|seche.?serviette', 'radiateur'],
   ['vmc|ventil|hotte', 'vmc'], ['volet|store', 'volet'], ['portail|garage', 'portail'], ['sonnette|carillon', 'sonnette'], ['alarme|securite|detecteur', 'alarme'],
   ['box|internet|wifi|vdi|rj45|telephone', 'box'], ['\\btv\\b|tele', 'tv'], ['borne|irve|recharge|vehicule', 'borne'], ['parafoudre|foudre', 'parafoudre'],
@@ -610,12 +622,15 @@ function geomPhoto() {
   const n = doc.rangees.length, nMax = Math.max(...doc.rangees.map(r => r.modules)), hEt = doc.hauteur, pitch = 138 + hEt + 16, mx = 38, haut = 22;
   return { mx, haut, pitch, hEt, pas: doc.pas, W: nMax * doc.pas + 2 * mx, H: haut + n * pitch + 20 - 16 };
 }
+// repères de la grille réglables sur la photo : hauteur des appareils (a), position des appareils (t), position des étiquettes (e), espacement des rangées en % (k)
+const GRILLE_DEF = { a: 58, t: 39, e: 101, k: 100 };
+const grilleP = () => Object.assign({}, GRILLE_DEF, doc.photoGrille || {});
 function grillePhoto(g) {
-  let s = '';
+  let s = ''; const P = grilleP();
   doc.rangees.forEach((r, i) => {
-    const y0 = g.haut + i * g.pitch, Lr = r.modules * g.pas, strip = y0 + 126;
-    s += `<rect x="${g.mx}" y="${y0 + 25}" width="${Lr}" height="85" fill="#4caf50" fill-opacity=".2" stroke="#4caf50" stroke-width="1.1"/>`;
-    for (let k = 1; k < r.modules; k++) s += `<line x1="${g.mx + k * g.pas}" y1="${y0 + 25}" x2="${g.mx + k * g.pas}" y2="${y0 + 110}" stroke="#fff" stroke-opacity=".75" stroke-width=".45" stroke-dasharray="2 2"/>`;
+    const y0 = g.haut + i * g.pitch * P.k / 100, Lr = r.modules * g.pas, strip = y0 + P.e;
+    s += `<rect x="${g.mx}" y="${y0 + P.t}" width="${Lr}" height="${P.a}" fill="#4caf50" fill-opacity=".2" stroke="#4caf50" stroke-width="1.1"/>`;
+    for (let k = 1; k < r.modules; k++) s += `<line x1="${g.mx + k * g.pas}" y1="${y0 + P.t}" x2="${g.mx + k * g.pas}" y2="${y0 + P.t + P.a}" stroke="#fff" stroke-opacity=".75" stroke-width=".45" stroke-dasharray="2 2"/>`;
     s += `<rect x="${g.mx}" y="${strip}" width="${Lr}" height="${g.hEt}" fill="#4caf50" fill-opacity=".38" stroke="#4caf50" stroke-width="1.1"/>`;
   });
   return s;
@@ -646,7 +661,7 @@ async function ouvrirPhoto(mode) {
   }
 }
 window.addEventListener('resize', () => { if (!$('#fen-photo').hidden) ajusterCadre(); });
-$('#ph-fermer').addEventListener('click', phFermer);
+$('#ph-fermer').addEventListener('click', () => { const aj = ph.mode === 'ajuster'; phFermer(); if (aj) { dessinerCoffret(); sauver(); } });   // les réglages de la grille sont gardés même si on ferme
 $('#ph-galerie').addEventListener('click', () => { phFermer(); $('#photo-fichier').removeAttribute('capture'); $('#photo-fichier').click(); });
 $('#ph-declencheur').addEventListener('click', () => {      // photographie la partie visible dans le cadre
   const v = $('#ph-video'); if (!v.videoWidth) return;
@@ -660,6 +675,13 @@ $('#ph-declencheur').addEventListener('click', () => {      // photographie la p
 $('#ph-reprendre').addEventListener('click', () => ouvrirPhoto('camera'));
 $('#ph-valider').addEventListener('click', () => { doc.photoZoom = Math.round(ph.z * 100); doc.photoX = Math.round(ph.dx * 10) / 10; doc.photoY = Math.round(ph.dy * 10) / 10; doc.vue = 'photo'; phFermer(); tout(); });
 $('#ph-zoom').addEventListener('input', e => { ph.z = +e.target.value / 100; phDessiner(); });
+// repères de la grille : taille des appareils, position des appareils / des étiquettes, espacement des rangées (la photo ne bouge pas)
+const GRILLE_CHAMPS = { 'ph-ga': 'a', 'ph-gt': 't', 'ph-ge': 'e', 'ph-gk': 'k' };
+function phGrilleChamps() { const P = grilleP(); for (const [id, c] of Object.entries(GRILLE_CHAMPS)) $('#' + id).value = P[c]; }
+function phGrilleRedessiner() { $('#ph-grille').innerHTML = grillePhoto(geomPhoto()); }
+for (const [id, c] of Object.entries(GRILLE_CHAMPS)) $('#' + id).addEventListener('input', e => { doc.photoGrille = Object.assign(grilleP(), { [c]: +e.target.value }); phGrilleRedessiner(); });
+$('#ph-g-init').addEventListener('click', () => { doc.photoGrille = null; phGrilleChamps(); phGrilleRedessiner(); });
+$('#ph-grille-btn').addEventListener('click', () => { const p = $('#ph-grille-reg'); p.hidden = !p.hidden; phGrilleChamps(); ajusterCadre(); });
 // déplacer au doigt (un doigt) ou à la souris, agrandir en pinçant ou à la molette
 const phCadre = $('#ph-cadre');
 phCadre.addEventListener('pointerdown', e => { if (ph.mode !== 'ajuster') return; phCadre.setPointerCapture(e.pointerId); ph.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); ph.pince = 0; });
@@ -719,22 +741,22 @@ const DEFS_COFFRET = `<defs>
 function vueCoffret() { return doc.vue === 'photo' && doc.photo ? 'photo' : ['interieur', 'plastron', 'porte'].includes(doc.vue) ? doc.vue : 'plastron'; }
 // vue « sur la photo » : la photo du vrai tableau en fond, avec des repères de modules et les étiquettes par-dessus
 function coffretPhoto(W, H, mx, haut, pitch, hEt, pas) {
-  const z = (doc.photoZoom || 100) / 100, dx = (doc.photoX || 0) * W / 100, dy = (doc.photoY || 0) * H / 100;
+  const P = grilleP(), z = (doc.photoZoom || 100) / 100, dx = (doc.photoX || 0) * W / 100, dy = (doc.photoY || 0) * H / 100;
   let s = `<defs><clipPath id="cpPhoto"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath></defs><rect width="${W}" height="${H}" fill="#222"/>
     <g clip-path="url(#cpPhoto)"><image href="${doc.photo}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" transform="translate(${W / 2 + dx} ${H / 2 + dy}) scale(${z}) translate(${-W / 2} ${-H / 2})"/></g>`;
   doc.rangees.forEach((r, i) => {
-    const y0 = haut + i * pitch, x0 = mx, Lr = r.modules * pas, strip = y0 + 126, liste = appareilsDe(r.id); let poignees = '';
-    s += `<rect x="${x0}" y="${y0 + 25}" width="${Lr}" height="85" fill="#fff" fill-opacity=".08" stroke="#fff" stroke-width=".7" pointer-events="none"/>`;
-    for (let k = 1; k < r.modules; k++) s += `<line x1="${x0 + k * pas}" y1="${y0 + 25}" x2="${x0 + k * pas}" y2="${y0 + 110}" stroke="#fff" stroke-opacity=".7" stroke-width=".4" stroke-dasharray="2 2" pointer-events="none"/>`;
+    const y0 = haut + i * pitch * P.k / 100, x0 = mx, Lr = r.modules * pas, strip = y0 + P.e, liste = appareilsDe(r.id); let poignees = '';
+    s += `<rect x="${x0}" y="${y0 + P.t}" width="${Lr}" height="${P.a}" fill="#fff" fill-opacity=".08" stroke="#fff" stroke-width=".7" pointer-events="none"/>`;
+    for (let k = 1; k < r.modules; k++) s += `<line x1="${x0 + k * pas}" y1="${y0 + P.t}" x2="${x0 + k * pas}" y2="${y0 + P.t + P.a}" stroke="#fff" stroke-opacity=".7" stroke-width=".4" stroke-dasharray="2 2" pointer-events="none"/>`;
     s += `<text x="${x0}" y="${y0 + 20}" font-size="8" font-family="Arial" font-weight="700" fill="#fff" stroke="#000" stroke-width=".4" paint-order="stroke" pointer-events="none">Rangée ${i + 1}</text>`;
     s += `<rect x="${x0}" y="${strip}" width="${Lr}" height="${hEt}" fill="#fff" fill-opacity=".35" stroke="#fff" stroke-width=".5" stroke-dasharray="2 2" pointer-events="none"/>`;
     for (const a of liste) {
       const x = x0 + a.debut * pas, w = a.largeur * pas, on = sel && sel.a === a.id;
-      s += `<g data-ap="${a.id}" style="cursor:pointer"><rect x="${x}" y="${y0 + 25}" width="${w}" height="85" fill="#2F7DE1" fill-opacity=".12"/><rect x="${x}" y="${strip}" width="${w}" height="${hEt}" fill="#fff" stroke="#333" stroke-width=".4"/>${contenuSvg(a, x, strip, 1)}</g>`;
-      if (on) { s += `<rect x="${x - 0.4}" y="${y0 + 25}" width="${w + 0.8}" height="85" fill="none" stroke="#2F7DE1" stroke-width="1.8" pointer-events="none"/><rect x="${x - 0.4}" y="${strip - 0.4}" width="${w + 0.8}" height="${hEt + 0.8}" fill="none" stroke="#2F7DE1" stroke-width="1.5" pointer-events="none"/>`;
+      s += `<g data-ap="${a.id}" style="cursor:pointer"><rect x="${x}" y="${y0 + P.t}" width="${w}" height="${P.a}" fill="#2F7DE1" fill-opacity=".12"/><rect x="${x}" y="${strip}" width="${w}" height="${hEt}" fill="#fff" stroke="#333" stroke-width=".4"/>${contenuSvg(a, x, strip, 1)}</g>`;
+      if (on) { s += `<rect x="${x - 0.4}" y="${y0 + P.t}" width="${w + 0.8}" height="${P.a}" fill="none" stroke="#2F7DE1" stroke-width="1.8" pointer-events="none"/><rect x="${x - 0.4}" y="${strip - 0.4}" width="${w + 0.8}" height="${hEt + 0.8}" fill="none" stroke="#2F7DE1" stroke-width="1.5" pointer-events="none"/>`;
         poignees += `<rect data-ch="${a.id}" data-ri="${i}" x="${x + w - 2.8}" y="${strip + hEt * 0.15}" width="5.6" height="${hEt * 0.7}" rx="2.8" fill="#2F7DE1" stroke="#fff" stroke-width=".9" style="cursor:ew-resize"/>`; }
     }
-    for (const [d0, f0] of libresDe(r)) s += `<rect class="slot" data-slot="${r.id}:${d0}:${f0 - d0}" x="${x0 + d0 * pas}" y="${y0 + 25}" width="${(f0 - d0) * pas}" height="${85 + hEt + 16}" fill="transparent"/>`;
+    for (const [d0, f0] of libresDe(r)) s += `<rect class="slot" data-slot="${r.id}:${d0}:${f0 - d0}" x="${x0 + d0 * pas}" y="${y0 + P.t}" width="${(f0 - d0) * pas}" height="${P.e - P.t + hEt}" fill="transparent"/>`;
     s += poignees;
   });
   return s;
