@@ -234,7 +234,7 @@ const PAS_DEFAUT = 17.5;                                // largeur normalisée d
 const COULEURS = ['#2F7DE1', '#D0573A', '#1FA35B', '#8E5BD0', '#E8A317', '#0E9AA7', '#C2410C', '#6B7280'];
 // Couleur d'une étiquette : elle colore le pictogramme et la bande du bas (où s'écrit l'emplacement : cuisine, garage…).
 const TONS = { vert: ['Vert', '#3d8b37'], noir: ['Noir', '#2b2e30'], bleu: ['Bleu', '#2f7de1'], orange: ['Orange', '#d9822b'], violet: ['Violet', '#9b5de5'], rouge: ['Rouge', '#cf2b21'] };
-const tonCle = a => TONS[a && a.ton] ? a.ton : 'vert';
+const tonCle = a => { const r = a && a.rangee != null ? rangee(a.rangee) : null, k = r ? r.ton : (a && a.ton); return TONS[k] ? k : 'vert'; };   // la couleur est celle de la RANGÉE (toutes ses étiquettes, vides comprises)
 const tonHex = a => doc.couleurs ? TONS[tonCle(a)][1] : '#3a3a3a';        // sans « couleurs » : tout en gris foncé
 const EMPLACEMENTS = ['Cuisine', 'Salon', 'Séjour', 'Chambre', 'Salle de bain', 'WC', 'Entrée', 'Couloir', 'Garage', 'Cellier', 'Buanderie', 'Cave', 'Combles', 'Extérieur', 'Atelier', 'Bureau'];
 // Pictogrammes (dessinés pour ce site, traits simples en 24 x 24) : reconnaissables au premier coup d'œil, même en petit sur une étiquette.
@@ -312,7 +312,7 @@ function nouveauDoc() {
   return d;
 }
 function rangeeNeuve(d, modules, i) {
-  return { id: d.suivant++, modules, calage: { x: 0.08, y: Math.min(0.1 + 0.16 * i, 0.8), w: 0.84, h: 0.12 } };
+  return { id: d.suivant++, modules, ton: (d.rangees && d.rangees.length && d.rangees[d.rangees.length - 1].ton) || 'vert', calage: { x: 0.08, y: Math.min(0.1 + 0.16 * i, 0.8), w: 0.84, h: 0.12 } };
 }
 const rangee = id => doc.rangees.find(r => r.id === id);
 const largeurMm = a => a.largeur * doc.pas - doc.retrait;      // largeur réelle imprimée d'une étiquette
@@ -579,6 +579,8 @@ function bandeSvg(r, glisse) {
   return s + '</svg>';
 }
 // Panneau « Configuration du module » : couleur, application (choisie dans la liste), nom affiché, emplacement, taille.
+// Pastilles de couleur : elles colorent TOUTE la rangée (pictogrammes et bandes, cases vides comprises) : pas de couleur oubliée sur la dernière étiquette.
+const tonsRangee = r => `<div class="tons">${Object.keys(TONS).map(k => `<button type="button" class="ton${tonCle({ ton: r.ton }) === k ? ' on' : ''}" data-tonr="${k}" data-rang="${r.id}" style="background:${TONS[k][1]}" title="Colorer toute la rangée en ${TONS[k][0].toLowerCase()}" aria-label="Rangée en ${TONS[k][0].toLowerCase()}"></button>`).join('')}</div>`;
 const iconeMini = (cle, t) => `<svg viewBox="0 0 24 24" ${ATTR_ICONE.replace('#000', 'currentColor')} width="${t}" height="${t}">${ICONES[cle][1]}</svg>`;
 function editeurHtml(r) {
   const a = sel && sel.r === r.id ? doc.appareils.find(x => x.id === sel.a) : null;
@@ -587,7 +589,7 @@ function editeurHtml(r) {
   return `<div class="cfg" data-e="${a.id}">
     <div class="cfg-tete"><b>Configuration du module</b><span class="nav"><button class="btn petit" data-act="prec" title="Étiquette précédente">◀</button><button class="btn petit" data-act="suiv" title="Étiquette suivante">▶</button>
       <button class="btn petit danger" data-act="supprimer">Effacer</button></span></div>
-    <div class="cfg-lig"><span>Couleur</span><div class="tons">${Object.keys(TONS).map(k => `<button type="button" class="ton${tonCle(a) === k ? ' on' : ''}" data-ton="${k}" style="background:${TONS[k][1]}" title="${TONS[k][0]}" aria-label="${TONS[k][0]}"></button>`).join('')}</div></div>
+    <div class="cfg-lig"><span>Couleur de la rangée</span>${tonsRangee(r)}</div>
     <div class="cfg-lig"><span>Application</span><button type="button" class="btn" data-act="appli">${ic ? iconeMini(ic, 22) : ''} ${esc(String(a.texte || '').split('\n')[0]) || 'Choisir une application…'} ›</button></div>
     <label class="cfg-lig"><span>Nom affiché</span><textarea rows="2" data-f="texte" maxlength="80" placeholder="ex. Four, Lave-linge… (Entrée = 2e ligne)">${esc(a.texte)}</textarea></label>
     <label class="cfg-lig"><span>Emplacement</span><input data-f="emplacement" maxlength="30" value="${esc(a.emplacement || '')}" placeholder="ex. Cuisine, Garage… (écrit dans la bande de couleur)"></label>
@@ -629,7 +631,8 @@ $('#appli-ajout').addEventListener('click', () => {
 $('#appli-fermer').addEventListener('click', () => $('#fen-appli').close());
 function dessinerRangees() {
   $('#rangees').innerHTML = doc.rangees.map((r, i) => `<section class="carte" data-carte="${r.id}">
-    <div class="rang-titre"><h2>Rangée ${i + 1} <small style="font-weight:400;color:var(--text-2)">· ${r.modules} modules · ${(r.modules * doc.pas).toLocaleString('fr-FR')} mm</small></h2></div>
+    <div class="rang-titre"><h2>Rangée ${i + 1} <small style="font-weight:400;color:var(--text-2)">· ${r.modules} modules · ${(r.modules * doc.pas).toLocaleString('fr-FR')} mm</small></h2>
+      <span style="display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text-2)">Couleur de la rangée ${tonsRangee(r)}</span></div>
     <div class="bande-scroll"><div class="bande" data-bande="${r.id}">${bandeSvg(r)}</div></div></section>`).join('');
   dessinerPanneau();
 }
@@ -748,10 +751,11 @@ centre.addEventListener('change', e => {
   } else if (f === 'debut') rafraichir();
 });
 centre.addEventListener('click', e => {
-  const ton = e.target.closest('[data-ton]'), emp = e.target.closest('[data-emp]');
-  if ((ton || emp) && sel) {                              // couleur de l'icône et de la bande ; emplacement proposé d'un clic (un second clic l'efface)
+  const tonr = e.target.closest('[data-tonr]'), emp = e.target.closest('[data-emp]');
+  if (tonr) { const r = rangee(+tonr.dataset.rang); if (r) { r.ton = tonr.dataset.tonr; rafraichir(); } return; }   // couleur de toute la rangée
+  if (emp && sel) {                                       // emplacement proposé d'un clic (un second clic l'efface)
     const c = doc.appareils.find(x => x.id === sel.a); if (!c) return;
-    if (ton) c.ton = ton.dataset.ton; else c.emplacement = c.emplacement === emp.dataset.emp ? '' : emp.dataset.emp;
+    c.emplacement = c.emplacement === emp.dataset.emp ? '' : emp.dataset.emp;
     rafraichir(); return;
   }
   const b = e.target.closest('[data-act]'); if (!b || !sel) return;
@@ -780,7 +784,7 @@ centre.addEventListener('click', e => {
   if (b.dataset.act === 'supprimer') { doc.appareils = doc.appareils.filter(x => x !== a); sel = null; rafraichir(); }
   if (b.dataset.act === 'dupliquer') {
     if (!libre(a.rangee, a.debut + a.largeur, a.largeur)) { alert('Pas assez de place à droite pour dupliquer cette étiquette.'); return; }
-    const c = { id: doc.suivant++, rangee: a.rangee, debut: a.debut + a.largeur, largeur: a.largeur, texte: a.texte, ton: a.ton, emplacement: a.emplacement, icone: a.icone }; doc.appareils.push(c); sel = { r: c.rangee, a: c.id }; rafraichir();
+    const c = { id: doc.suivant++, rangee: a.rangee, debut: a.debut + a.largeur, largeur: a.largeur, texte: a.texte, emplacement: a.emplacement, icone: a.icone }; doc.appareils.push(c); sel = { r: c.rangee, a: c.id }; rafraichir();
   }
 });
 document.addEventListener('keydown', e => {
@@ -800,8 +804,8 @@ function imprimer(testSeulement) {
   const utile = doc.orientation === 'paysage' ? 277 : 190;
   let h = `<div class="p-regle">${esc(doc.nom)} — contrôle : cette barre doit mesurer exactement <b>100 mm</b> (sinon, imprimez en « Taille réelle / 100 % », pas « Ajuster »).<div class="barre-100"></div></div>`;
   if (!testSeulement) doc.rangees.forEach((r, i) => {
-    const liste = appareilsDe(r.id).map(a => ({ debut: a.debut, largeur: a.largeur, texte: a.texte, icone: a.icone, ton: a.ton, emplacement: a.emplacement, fond: '#fff' }));
-    if (!doc.sansVides) libresDe(r, 0.01).forEach(([d, f]) => liste.push({ debut: d, largeur: f - d, texte: '', ton: 'vert', fond: '#fff' }));   // cadres des modules libres, un par module : repères de découpe et futurs appareils
+    const liste = appareilsDe(r.id).map(a => ({ debut: a.debut, largeur: a.largeur, texte: a.texte, icone: a.icone, ton: r.ton, emplacement: a.emplacement, fond: '#fff' }));
+    if (!doc.sansVides) libresDe(r, 0.01).forEach(([d, f]) => liste.push({ debut: d, largeur: f - d, texte: '', ton: r.ton, fond: '#fff' }));   // cadres des modules libres, un par module : repères de découpe et futurs appareils
     liste.sort((x, y) => x.debut - y.debut); if (!liste.length) return;
     h += `<div class="p-rangee"><div class="p-titre">Rangée ${i + 1} — ${r.modules} modules</div><div class="p-ligne">` + liste.map(a => {
       const L = agencement(a), aj = texteAjuste(a.texte, L.texte.w, L.texte.h), fs = policeMm(aj, L.texte.w, L.texte.h);
@@ -837,6 +841,10 @@ function charger(d) {
   if (!d || d.format !== 'etiquettes-tableau' || !Array.isArray(d.rangees) || !Array.isArray(d.appareils)) throw new Error('ce n\'est pas un tableau d\'étiquettes');
   doc = Object.assign(nouveauDoc(), d);
   doc.suivant = Math.max(doc.suivant || 1, ...doc.rangees.map(r => r.id + 1), ...doc.appareils.map(a => a.id + 1));
+  for (const r of doc.rangees) if (!TONS[r.ton]) {           // anciens tableaux : une couleur par étiquette -> la couleur la plus utilisée de la rangée devient celle de la rangée
+    const n = {}; for (const a of doc.appareils) if (a.rangee === r.id && TONS[a.ton]) n[a.ton] = (n[a.ton] || 0) + 1;
+    r.ton = Object.keys(n).sort((x, y) => n[y] - n[x])[0] || 'vert';
+  }
   sel = null; tout();
 }
 
