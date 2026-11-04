@@ -77,6 +77,7 @@
   .p-ligne { display: flex; flex-wrap: wrap; align-items: flex-start; }
   .p-eti { box-sizing: border-box; border: .25mm solid #777; position: relative; overflow: hidden; font-family: Arial, Helvetica, sans-serif; line-height: 1.15; color: #000; background: #fff; flex: none; }
   .p-ico { position: absolute; display: block; }
+  .p-bande { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; color: #fff; overflow: hidden; white-space: nowrap; }
   .p-txt { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; }
   .biblio summary { cursor: pointer; font-weight: 600; }
   .bib-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; }
@@ -85,6 +86,36 @@
   .bib:hover { border-color: var(--primary); }
   .bib.on { border-color: var(--sel); box-shadow: 0 0 0 2px var(--sel) inset; }
   .bib svg { width: 28px; height: 28px; flex: none; }
+  /* choix de la description du coffret (boutons larges, comme dans MySchneider) */
+  .choix { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .choix button { min-width: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-weight: 700; cursor: pointer; }
+  .choix button.on { background: #d9dcdd; border-color: #6b7479; }
+  .choix input { width: 64px; border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; }
+  /* configuration d'un module */
+  .cfg { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 10px; }
+  .cfg-tete { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: .03em; color: var(--text-2); }
+  .cfg-tete .nav { display: flex; gap: 6px; }
+  .cfg-lig { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: center; margin: 0; font-weight: 600; font-size: 14.5px; }
+  .cfg-lig textarea, .cfg-lig > input { border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; background: var(--surface); font-weight: 400; width: 100%; }
+  .cfg-lig input[type="number"] { border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; background: var(--surface); }
+  .tons { display: flex; gap: 10px; flex-wrap: wrap; }
+  .ton { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; }
+  .ton.on { box-shadow: 0 0 0 3px var(--primary); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); padding: 3px 11px; font-size: 13px; cursor: pointer; font-weight: 400; }
+  .chip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+  /* choix de l'application */
+  .fen-appli { border: 1px solid var(--line); border-radius: 14px; padding: 16px; max-width: 520px; width: 94%; background: var(--surface); color: var(--text); max-height: 88vh; }
+  .fen-appli[open] { display: flex; flex-direction: column; }
+  .appli-tete { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .onglets { display: flex; border-bottom: 1px solid var(--line); margin-top: 8px; }
+  .onglet { flex: 1; border: 0; background: none; padding: 9px 4px; cursor: pointer; font-weight: 600; border-bottom: 3px solid transparent; }
+  .onglet.on { border-bottom-color: var(--text); }
+  .appli-liste { overflow-y: auto; min-height: 120px; flex: 1; }
+  .appli-lig { display: flex; align-items: center; gap: 12px; padding: 9px 6px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .appli-lig span { flex: 1; font-size: 16px; }
+  .appli-lig:hover, .appli-lig.on { background: var(--surface-2); }
+  .appli-lig.on { box-shadow: inset 3px 0 0 var(--primary); }
   @media print {
     html, body { height: auto; overflow: visible; background: #fff; display: block; }
     body > *:not(#planche) { display: none !important; }
@@ -132,17 +163,19 @@
     </section>
     <section>
       <h3>Impression</h3>
-      <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:6px"><input type="checkbox" id="couleurs"> <span>Imprimer les couleurs de circuit (fond coloré léger)</span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:6px"><input type="checkbox" id="couleurs"> <span>Imprimer en couleur (pictogramme et bande d'emplacement) ; sinon tout en gris foncé</span></label>
       <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="vides"> <span>Étiquettes vides pour les modules libres</span></label>
     </section>
     <section>
       <h3>Coffret</h3>
       <label class="champ">Affichage
         <select id="vue"><option value="interieur">Intérieur : rail et appareils</option><option value="plastron">Avec plastron</option><option value="porte">Avec plastron et porte vitrée</option></select></label>
-      <label class="champ">Nombre de rangées<input id="nb-rangees" type="number" min="1" max="8"></label>
-      <label class="champ">Modules par rangée<input id="nb-modules" type="number" min="1" max="60"></label>
-      <div class="rang-ligne" style="flex-wrap:wrap"><small>Tailles courantes :</small>
-        <button class="btn petit" data-mods="13">13</button><button class="btn petit" data-mods="18">18</button><button class="btn petit" data-mods="24">24</button><button class="btn petit" data-mods="36">36</button></div>
+      <p class="note" style="margin:0 0 4px"><b>Nombre de modules par rangée</b></p>
+      <div class="choix" id="choix-modules"><button type="button" data-mods="13">13</button><button type="button" data-mods="18">18</button><button type="button" data-mods="24">24</button><button type="button" data-mods="36">36</button>
+        <input id="nb-modules" type="number" min="1" max="60" aria-label="Autre nombre de modules par rangée" title="Autre nombre de modules"></div>
+      <p class="note" style="margin:10px 0 4px"><b>Nombre de rangées</b></p>
+      <div class="choix" id="choix-rangees"><button type="button" data-nbr="1">1</button><button type="button" data-nbr="2">2</button><button type="button" data-nbr="3">3</button><button type="button" data-nbr="4">4</button><button type="button" data-nbr="5">5</button><button type="button" data-nbr="6">6</button>
+        <input id="nb-rangees" type="number" min="1" max="8" aria-label="Autre nombre de rangées" title="Autre nombre de rangées"></div>
       <div class="fixe" id="coffret-info" style="margin-top:8px"></div>
     </section>
   </aside>
@@ -164,6 +197,17 @@
   </main>
 </div>
 <div id="planche" aria-hidden="true"></div>
+<dialog id="fen-appli" class="fen-appli">
+  <div class="appli-tete"><h2 style="margin:0">Sélectionner l'application</h2><button class="btn petit" id="appli-fermer" type="button">Fermer</button></div>
+  <div class="onglets" id="appli-onglets"></div>
+  <input type="search" id="appli-filtre" placeholder="Rechercher une application…" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:7px 10px;margin:8px 0">
+  <div id="appli-perso" hidden class="fixe" style="margin-bottom:8px">
+    <b>Ajouter une application personnalisée</b>
+    <div style="display:flex;gap:8px;margin:6px 0"><input id="appli-nom" maxlength="40" placeholder="Nom (ex. Aquarium)" style="flex:1;border:1px solid var(--line);border-radius:9px;padding:6px 9px"><button class="btn" id="appli-ajout" type="button">Ajouter</button></div>
+    <div class="bib-grille ico" id="appli-perso-ico"></div>
+  </div>
+  <div id="appli-liste" class="appli-liste"></div>
+</dialog>
 <dialog id="fen-ligne" style="border:1px solid var(--line);border-radius:14px;padding:18px;max-width:520px;width:92%;background:var(--surface);color:var(--text)">
   <h2 style="margin:0 0 8px">Mes tableaux en ligne</h2>
   <div id="ligne-liste"></div>
@@ -178,9 +222,11 @@
 'use strict';
 const PAS_DEFAUT = 17.5;                                // largeur normalisée d'un module DIN (réglable : gabarit)
 const COULEURS = ['#2F7DE1', '#D0573A', '#1FA35B', '#8E5BD0', '#E8A317', '#0E9AA7', '#C2410C', '#6B7280'];
-// Couleurs de circuit : fond léger (économise l'encre) ; chaque teinte désigne une famille de circuits.
-const TEINTES = { jaune: ['Éclairage', '#FFF3A8'], bleu: ['Prises', '#BBD9FF'], rouge: ['Cuisson, gros appareils', '#FFC4BE'], orange: ['Chauffage, eau chaude', '#FFD9A8'],
-  vert: ['Ventilation, extérieur', '#BFE8C9'], violet: ['Volets, portail, commandes', '#DCCBF5'], gris: ['Protection, communication', '#D9DEE1'] };
+// Couleur d'une étiquette : elle colore le pictogramme et la bande du bas (où s'écrit l'emplacement : cuisine, garage…).
+const TONS = { vert: ['Vert', '#3d8b37'], noir: ['Noir', '#2b2e30'], bleu: ['Bleu', '#2f7de1'], orange: ['Orange', '#d9822b'], violet: ['Violet', '#9b5de5'], rouge: ['Rouge', '#cf2b21'] };
+const tonCle = a => TONS[a && a.ton] ? a.ton : 'vert';
+const tonHex = a => doc.couleurs ? TONS[tonCle(a)][1] : '#3a3a3a';        // sans « couleurs » : tout en gris foncé
+const EMPLACEMENTS = ['Cuisine', 'Salon', 'Séjour', 'Chambre', 'Salle de bain', 'WC', 'Entrée', 'Couloir', 'Garage', 'Cellier', 'Buanderie', 'Cave', 'Combles', 'Extérieur', 'Atelier', 'Bureau'];
 // Pictogrammes (dessinés pour ce site, traits simples en 24 x 24) : reconnaissables au premier coup d'œil, même en petit sur une étiquette.
 const ICONES = {
   lampe: ['Éclairage', '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'],
@@ -208,17 +254,25 @@ const ICONES = {
   differentiel: ['Interrupteur différentiel', '<rect x="5" y="2.5" width="14" height="19" rx="1.5"/><rect x="8" y="5.5" width="8" height="5" rx=".8"/><circle cx="12" cy="15" r="1.6"/><path d="M8 19h8"/>'],
   telerupteur: ['Télérupteur', '<rect x="4" y="7" width="16" height="10" rx="1.5"/><path d="M7 12h2l2-3 2 6 2-3h2"/>'],
   contacteur: ['Contacteur / heures creuses', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+  piscine: ['Piscine', '<path d="M3 18c1.5 1.2 3 1.2 4.5 0s3-1.2 4.5 0 3 1.2 4.5 0 3-1.2 4.5 0M8 13V6a2 2 0 0 1 4 0M16 13V6a2 2 0 0 0-4 0M8 9h8"/>'],
+  priseext: ['Prise extérieure', '<circle cx="12" cy="10" r="6.5"/><circle cx="10" cy="9" r="1"/><circle cx="14" cy="9" r="1"/><path d="M12 12.5v1M3 21h18M12 16.5V21"/>'],
+  sauna: ['Sauna', '<path d="M3 10l9-6.5 9 6.5M5 9v12h14V9M9 13.5c.8-1 .8-2 0-3M12.5 13.5c.8-1 .8-2 0-3M16 13.5c.8-1 .8-2 0-3M8 18h8"/>'],
+  sechesert: ['Sèche-serviette', '<path d="M5 3v18M19 3v18M5 7h14M5 11h14M5 15h14M5 19h14"/>'],
+  store: ['Store', '<rect x="3" y="3" width="18" height="3" rx="1"/><path d="M5 6v13h14V6M5 10c2 1.5 4 1.5 6 0s4-1.5 6 0M12 19v2"/>'],
+  video: ['Vidéo / caméra', '<path d="M3 8h11l3 2.5v4L14 17H3zM17 10.5l4-2v7l-4-2M6.5 12.5h.01"/>'],
+  portegarage: ['Porte de garage', '<path d="M3 21V8.5L12 3l9 5.5V21M6 21V11h12v10M6 14h12M6 17h12"/>'],
   reserve: ['Réserve / libre', '<rect x="5" y="3" width="14" height="18" rx="2" stroke-dasharray="3 2.5"/>']
 };
-// Appareils courants : désignation, couleur de circuit et image proposées d'un clic.
-const LIBELLES = [['Éclairage', 'jaune', 'lampe'], ['Éclairage extérieur', 'jaune', 'lampeext'], ['Prises 16 A', 'bleu', 'prise'], ['Prises 20 A', 'bleu', 'prise'], ['Prises cuisine', 'bleu', 'prise'],
-  ['Plaque de cuisson 32 A', 'rouge', 'plaque'], ['Four', 'rouge', 'four'], ['Lave-linge', 'rouge', 'lavelinge'], ['Lave-vaisselle', 'rouge', 'lavevaisselle'], ['Sèche-linge', 'rouge', 'sechelinge'],
-  ['Congélateur', 'rouge', 'frigo'], ['Chauffe-eau', 'orange', 'chauffeeau'], ['Convecteurs', 'orange', 'radiateur'], ['Radiateurs', 'orange', 'radiateur'], ['Climatisation', 'orange', 'clim'],
-  ['VMC', 'vert', 'vmc'], ['Volets roulants', 'violet', 'volet'], ['Portail', 'violet', 'portail'], ['Sonnette', 'gris', 'sonnette'], ['Alarme', 'gris', 'alarme'], ['Box / TV', 'gris', 'box'],
-  ['Borne de recharge', 'rouge', 'borne'], ['Parafoudre', 'gris', 'parafoudre'], ['Disjoncteur de branchement', 'gris', 'disjoncteur'], ['Inter diff 40 A 30 mA', 'gris', 'differentiel'],
-  ['Inter diff 63 A 30 mA', 'gris', 'differentiel'], ['Télérupteur', 'violet', 'telerupteur'], ['Contacteur HC / HP', 'orange', 'contacteur'], ['Réserve', '', 'reserve']];
+// Applications : un pictogramme et un nom, sans calibre ni puissance (« Four », « Lave-linge »…). Onglets : fréquemment utilisées / autres / personnalisées.
+const APPLIS = [
+  ['Chauffage', 'radiateur', 1], ['Chauffe-eau', 'chauffeeau', 1], ['Éclairage', 'lampe', 1], ['Four', 'four', 1], ['Interrupteur différentiel', 'differentiel', 1], ['Lave-vaisselle', 'lavevaisselle', 1],
+  ['Machine à laver', 'lavelinge', 1], ['Parafoudre', 'parafoudre', 1], ['Plaque de cuisson', 'plaque', 1], ['Pompe à chaleur', 'clim', 1], ['Prise de courant', 'prise', 1], ['Réfrigérateur', 'frigo', 1], ['Sèche-linge', 'sechelinge', 1],
+  ['Alarme', 'alarme', 0], ['Borne de recharge', 'borne', 0], ['Box internet', 'box', 0], ['Climatisation', 'clim', 0], ['Congélateur', 'frigo', 0], ['Contacteur jour / nuit', 'contacteur', 0], ['Disjoncteur de branchement', 'disjoncteur', 0],
+  ['Éclairage extérieur', 'lampeext', 0], ['Piscine', 'piscine', 0], ['Portail', 'portail', 0], ['Porte de garage', 'portegarage', 0], ['Prise extérieure', 'priseext', 0], ['Réserve', 'reserve', 0], ['Sauna', 'sauna', 0],
+  ['Sèche-serviette', 'sechesert', 0], ['Sonnerie', 'sonnette', 0], ['Store', 'store', 0], ['Télérupteur', 'telerupteur', 0], ['Télévision', 'tv', 0], ['Vidéo', 'video', 0], ['VMC', 'vmc', 0], ['Volet roulant', 'volet', 0]];
+const appliPerso = () => mem.lire('applisPerso', []);
 // Image proposée d'après les mots de la désignation tapée à la main (sans accents, en minuscules).
-const MOTS_ICONES = [['lave.?vaisselle', 'lavevaisselle'], ['lave.?linge|machine a laver', 'lavelinge'], ['seche.?linge', 'sechelinge'], ['plaque|cuisson|induction', 'plaque'], ['four', 'four'],
+const MOTS_ICONES = [['prise ext|prise de jardin', 'priseext'], ['piscine', 'piscine'], ['sauna', 'sauna'], ['seche.?serviette', 'sechesert'], ['porte de garage|garage', 'portegarage'], ['store', 'store'], ['video|camera', 'video'], ['lave.?vaisselle', 'lavevaisselle'], ['lave.?linge|machine a laver', 'lavelinge'], ['seche.?linge', 'sechelinge'], ['plaque|cuisson|induction', 'plaque'], ['four', 'four'],
   ['congel|frigo|refrig', 'frigo'], ['chauffe.?eau|cumulus|ballon', 'chauffeeau'], ['clim|pompe a chaleur|\\bpac\\b', 'clim'], ['convecteur|radiateur|chauffage|seche.?serviette', 'radiateur'],
   ['vmc|ventil|hotte', 'vmc'], ['volet|store', 'volet'], ['portail|garage', 'portail'], ['sonnette|carillon', 'sonnette'], ['alarme|securite|detecteur', 'alarme'],
   ['box|internet|wifi|vdi|rj45|telephone', 'box'], ['\\btv\\b|tele', 'tv'], ['borne|irve|recharge|vehicule', 'borne'], ['parafoudre|foudre', 'parafoudre'],
@@ -229,11 +283,10 @@ function devinerIcone(texte) {
   const m = MOTS_ICONES.find(([re]) => new RegExp(re).test(t)); return m ? m[1] : '';
 }
 const ATTR_ICONE = 'fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
-const iconeSvg = (cle, x, y, s) => `<svg x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 24 24" ${ATTR_ICONE} pointer-events="none">${ICONES[cle][1]}</svg>`;
-const teinte = a => (a && a.couleur && TEINTES[a.couleur]) ? TEINTES[a.couleur][1] : '#fff';
+const iconeSvg = (cle, x, y, s, col) => `<svg x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 24 24" ${ATTR_ICONE.replace('#000', col || '#000')} pointer-events="none">${ICONES[cle][1]}</svg>`;
 
 // Gabarits : largeur d'un module, hauteur et retrait de découpe. Les gabarits « maison » sont enregistrés dans ce navigateur.
-const GABARITS_BASE = [{ nom: 'Standard — module DIN de 17,5 mm', pas: 17.5, hauteur: 12, retrait: 0 }, { nom: 'Pas de 18 mm (certains coffrets)', pas: 18, hauteur: 12, retrait: 0 }];
+const GABARITS_BASE = [{ nom: 'Standard — module DIN de 17,5 mm', pas: 17.5, hauteur: 15, retrait: 0 }, { nom: 'Pas de 18 mm (certains coffrets)', pas: 18, hauteur: 15, retrait: 0 }];
 const gabaritsPerso = () => mem.lire('gabarits', []);
 const tousGabarits = () => GABARITS_BASE.concat(gabaritsPerso());
 const $ = s => document.querySelector(s);
@@ -244,7 +297,7 @@ const mem = { lire(c, d) { try { const v = localStorage.getItem('mev:etiquettes:
 let doc, sel = null;                                      // sel = { r: id rangée, a: id appareil }
 
 function nouveauDoc() {
-  const d = { format: 'etiquettes-tableau', version: 2, nom: 'Tableau', pas: PAS_DEFAUT, hauteur: 12, retrait: 0, couleurs: true, vides: false, orientation: 'paysage', rangees: [], appareils: [], photo: null, photoRatio: 0.75, suivant: 1 };
+  const d = { format: 'etiquettes-tableau', version: 2, nom: 'Tableau', pas: PAS_DEFAUT, hauteur: 15, retrait: 0, couleurs: true, vides: false, orientation: 'paysage', rangees: [], appareils: [], photo: null, photoRatio: 0.75, suivant: 1 };
   d.rangees.push(rangeeNeuve(d, 13, 0));
   return d;
 }
@@ -265,21 +318,30 @@ function policeMm(texte, largeurMm, hauteurMm) {
   const parLargeur = (largeurMm - 1.2) / (car * 0.55), parHauteur = (hauteurMm - 1.2) / (n * 1.18);
   return Math.max(1.6, Math.min(4.4, parLargeur, parHauteur));
 }
-// Disposition d'une étiquette (en mm, depuis son coin haut-gauche) : image à gauche du texte si la largeur le permet, sinon image au-dessus ; image seule centrée.
+// Disposition d'une étiquette (en mm, depuis son coin haut-gauche) : en haut le pictogramme et le nom de l'application (image à gauche du texte si la largeur le permet, sinon au-dessus),
+// en bas une bande de couleur où s'écrit l'emplacement (cuisine, garage…).
 function agencement(a) {
-  const W = largeurMm(a), H = doc.hauteur, ic = a.icone && ICONES[a.icone] ? a.icone : null;
-  if (!ic) return { W, H, texte: { x: 0, y: 0, w: W, h: H } };
-  if (!String(a.texte || '').trim()) { const s = Math.max(2, Math.min(H - 2, W - 2, 11)); return { W, H, icone: { x: (W - s) / 2, y: (H - s) / 2, s }, texte: { x: 0, y: 0, w: W, h: H } }; }
-  if (W >= 30) { const s = Math.min(H - 2.4, 9); return { W, H, icone: { x: 1.2, y: (H - s) / 2, s }, texte: { x: s + 2.4, y: 0, w: W - s - 3.6, h: H } }; }
-  const s = Math.max(2, Math.min(W - 2.4, H * 0.5, 7)); return { W, H, icone: { x: (W - s) / 2, y: 0.7, s }, texte: { x: 0, y: s + 1, w: W, h: Math.max(2, H - s - 1.4) } };
+  const W = largeurMm(a), H = doc.hauteur, ic = a.icone && ICONES[a.icone] ? a.icone : null, nom = String(a.texte || '').trim(), emp = String(a.emplacement || '').trim();
+  if (!ic && !nom && !emp) return { W, H, texte: { x: 0, y: 0, w: W, h: H } };
+  const hb = Math.max(2.4, Math.min(3.8, H * 0.26)), Hh = H - hb, bande = { x: 0, y: Hh, w: W, h: hb, texte: emp };
+  if (!ic) return { W, H, bande, texte: { x: 0, y: 0, w: W, h: Hh } };
+  if (!nom) { const s = Math.max(2, Math.min(Hh - 1.6, W - 2, 10)); return { W, H, bande, icone: { x: (W - s) / 2, y: (Hh - s) / 2, s }, texte: { x: 0, y: 0, w: W, h: Hh } }; }
+  if (W >= 30) { const s = Math.min(Hh - 2, 8); return { W, H, bande, icone: { x: 1.2, y: (Hh - s) / 2, s }, texte: { x: s + 2.4, y: 0, w: W - s - 3.6, h: Hh } }; }
+  const s = Math.max(2, Math.min(W - 2.4, Hh * 0.5, 7)); return { W, H, bande, icone: { x: (W - s) / 2, y: 0.6, s }, texte: { x: 0, y: s + 0.9, w: W, h: Math.max(2, Hh - s - 1.2) } };
 }
+const couleurIcone = a => doc.couleurs ? TONS[tonCle(a)][1] : '#000';
+const policeBande = (L) => Math.max(1.4, Math.min(L.bande.h * 0.62, (L.W - 1) / (Math.max(L.bande.texte.length, 1) * 0.55)));
 function contenuSvg(a, x, y0, k) {                        // dessin d'une étiquette dans la bande (k = pixels par mm)
   const L = agencement(a); let s = '';
-  if (L.icone) s += iconeSvg(a.icone, x + L.icone.x * k, y0 + L.icone.y * k, L.icone.s * k);
+  if (L.icone) s += iconeSvg(a.icone, x + L.icone.x * k, y0 + L.icone.y * k, L.icone.s * k, couleurIcone(a));
   if (String(a.texte || '').trim()) {
     const lignes = String(a.texte).split('\n'), fs = policeMm(a.texte, L.texte.w, L.texte.h) * k, cx = x + (L.texte.x + L.texte.w / 2) * k, cy = y0 + (L.texte.y + L.texte.h / 2) * k;
     const y = cy - ((lignes.length - 1) * fs * 1.15) / 2 + fs * 0.35;
     s += `<text text-anchor="middle" font-family="Arial" font-size="${fs}" fill="#000" pointer-events="none">${lignes.map((l, i) => `<tspan x="${cx}" y="${y + i * fs * 1.15}">${esc(l)}</tspan>`).join('')}</text>`;
+  }
+  if (L.bande) {
+    s += `<rect x="${x}" y="${y0 + L.bande.y * k}" width="${L.W * k}" height="${L.bande.h * k}" fill="${tonHex(a)}" pointer-events="none"/>`;
+    if (L.bande.texte) { const fb = policeBande(L) * k; s += `<text x="${x + L.W * k / 2}" y="${y0 + (L.bande.y + L.bande.h / 2) * k + fb * 0.35}" text-anchor="middle" font-family="Arial" font-size="${fb}" fill="#fff" pointer-events="none">${esc(L.bande.texte)}</text>`; }
   }
   return s;
 }
@@ -304,6 +366,7 @@ function dessinerGauche() {
   $('#gabarit').value = String(cur); $('#gab-suppr').hidden = cur < GABARITS_BASE.length;
   const nMax = Math.max(...doc.rangees.map(r => r.modules));
   $('#nb-rangees').value = doc.rangees.length; $('#nb-modules').value = nMax; $('#vue').value = vueCoffret();
+  document.querySelectorAll('[data-mods]').forEach(b => b.classList.toggle('on', +b.dataset.mods === nMax)); document.querySelectorAll('[data-nbr]').forEach(b => b.classList.toggle('on', +b.dataset.nbr === doc.rangees.length));
   $('#coffret-info').innerHTML = `<b>${doc.rangees.length}</b> rangée${doc.rangees.length > 1 ? 's' : ''} de <b>${nMax}</b> modules : largeur du rail <b>${(nMax * doc.pas).toLocaleString('fr-FR')} mm</b> (${nMax} × ${doc.pas.toLocaleString('fr-FR')} mm).`;
 }
 $('#nom').addEventListener('input', e => { doc.nom = e.target.value; sauver(); });
@@ -351,6 +414,7 @@ function modulesParRangee(n) {                           // toutes les rangées 
 }
 $('#nb-modules').addEventListener('change', e => modulesParRangee(Math.round(+e.target.value) || 1));
 document.querySelectorAll('[data-mods]').forEach(b => b.addEventListener('click', () => modulesParRangee(+b.dataset.mods)));
+document.querySelectorAll('[data-nbr]').forEach(b => b.addEventListener('click', () => { const i = $('#nb-rangees'); i.value = b.dataset.nbr; i.dispatchEvent(new Event('change')); }));
 
 // ---------------------------------------------------------------- coffret modélisé (dessiné en millimètres : un module = « largeur du module »)
 // Trois vues : intérieur (rail DIN, goulottes, appareils), avec plastron (cache en plastique percé devant chaque appareil), avec plastron et porte vitrée.
@@ -366,7 +430,7 @@ const DEFS_COFFRET = `<defs>
 function vueCoffret() { return ['interieur', 'plastron', 'porte'].includes(doc.vue) ? doc.vue : 'plastron'; }
 
 function appareilSvg(x, y0, w, a, grand) {                // disjoncteur / différentiel vu de face (x, w en mm ; y0 = haut de la rangée)
-  const cx = x + w / 2, lw = Math.min(w * 0.46, 8), tint = doc.couleurs && a.couleur ? teinte(a) : null;
+  const cx = x + w / 2, lw = Math.min(w * 0.46, 8), tint = (a.texte || a.icone) ? tonHex(a) : null;
   const vis = y => `<circle cx="${cx}" cy="${y}" r="2.4" fill="#8b949a" stroke="#6c757a" stroke-width=".3"/><line x1="${cx - 1.6}" y1="${y}" x2="${cx + 1.6}" y2="${y}" stroke="#4d565b" stroke-width=".5"/>`;
   return `<rect x="${x + 0.3}" y="${y0 + 25}" width="${w - 0.6}" height="85" rx="1.6" fill="url(#gDev)" stroke="#87929a" stroke-width=".5"/>
     <rect x="${x + 0.9}" y="${y0 + 26}" width="${w - 1.8}" height="10" rx="1" fill="#c3c9cc"/><rect x="${x + 0.9}" y="${y0 + 99}" width="${w - 1.8}" height="10" rx="1" fill="#c3c9cc"/>${vis(y0 + 31)}${vis(y0 + 104)}
@@ -407,7 +471,7 @@ function dessinerCoffret() {
     s += `<rect x="${x0}" y="${strip}" width="${Lr}" height="${hEt}" rx=".8" fill="#fff" stroke="#8f9aa0" stroke-width=".5"/>`;
     liste.forEach(a => {
       const x = x0 + a.debut * pas, w = a.largeur * pas, on = sel && sel.a === a.id;
-      s += `<g data-ap="${a.id}" style="cursor:pointer"><rect x="${x}" y="${strip}" width="${w}" height="${hEt}" fill="${doc.couleurs ? teinte(a) : '#fff'}" stroke="#333" stroke-width=".4"/>${contenuSvg(a, x, strip, 1)}</g>`;
+      s += `<g data-ap="${a.id}" style="cursor:pointer"><rect x="${x}" y="${strip}" width="${w}" height="${hEt}" fill="#fff" stroke="#333" stroke-width=".4"/>${contenuSvg(a, x, strip, 1)}</g>`;
       if (on) s += `<rect x="${x - 0.4}" y="${y0 + 23}" width="${w + 0.8}" height="88" rx="2" fill="none" stroke="#2F7DE1" stroke-width="1.8" pointer-events="none"/><rect x="${x - 0.4}" y="${strip - 0.4}" width="${w + 0.8}" height="${hEt + 0.8}" fill="none" stroke="#2F7DE1" stroke-width="1.5" pointer-events="none"/>`;
     });
     for (let k = 0; k < r.modules; k++) if (libre(r.id, k, 1))
@@ -446,33 +510,61 @@ function bandeSvg(r, glisse) {
   for (let i = 0; i < r.modules; i++) s += `<rect x="${i * PX}" y="${y0}" width="${PX}" height="${h}" fill="none" stroke="#9aa7ad" stroke-dasharray="3 3" stroke-width=".8"/><line x1="${i * PX + PX / 2}" y1="${y0 + h - 5}" x2="${i * PX + PX / 2}" y2="${y0 + h}" stroke="#b8c2c7" stroke-width=".8"/><text x="${i * PX + PX / 2}" y="12" text-anchor="middle" font-size="10" fill="#7b878d" font-family="Arial">${i + 1}</text>`;
   appareilsDe(r.id).forEach(a => {
     const x = a.debut * PX, w = a.largeur * PX, on = sel && sel.a === a.id;
-    s += `<g data-a="${a.id}" style="cursor:pointer"><rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${doc.couleurs ? teinte(a) : '#fff'}" stroke="${on ? '#2F7DE1' : '#333'}" stroke-width="${on ? 3 : 1.3}"/>${contenuSvg(a, x, y0, pxMm())}</g>`;
+    s += `<g data-a="${a.id}" style="cursor:pointer"><rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="#fff" stroke="${on ? '#2F7DE1' : '#333'}" stroke-width="${on ? 3 : 1.3}"/>${contenuSvg(a, x, y0, pxMm())}</g>`;
     if (on) s += `<rect data-h="${a.id}" x="${x + w - 7}" y="${y0}" width="14" height="${h}" rx="4" fill="#2F7DE1" fill-opacity=".5" style="cursor:ew-resize"><title>Tirer pour agrandir ou réduire (par demi-module)</title></rect>`;
   });
   if (glisse) { const d = Math.min(glisse.from, glisse.to), f = Math.max(glisse.from, glisse.to); s += `<rect x="${d * PX}" y="${y0}" width="${(f - d + 1) * PX}" height="${h}" fill="#2F7DE1" fill-opacity=".25" stroke="#2F7DE1" stroke-width="2"/>`; }
   return s + '</svg>';
 }
+// Panneau « Configuration du module » : couleur, application (choisie dans la liste), nom affiché, emplacement, taille.
+const iconeMini = (cle, t) => `<svg viewBox="0 0 24 24" ${ATTR_ICONE.replace('#000', 'currentColor')} width="${t}" height="${t}">${ICONES[cle][1]}</svg>`;
 function editeurHtml(r) {
   const a = sel && sel.r === r.id ? doc.appareils.find(x => x.id === sel.a) : null;
-  if (!a) return '<p class="note">Faites glisser la souris (ou le doigt) sur les modules d\'une rangée pour créer une étiquette ; cliquez une étiquette pour la modifier.</p>';
-  return `<div class="edit" data-e="${a.id}">
-    <label class="champ" style="margin:0">Désignation (Entrée = 2e ligne)<textarea rows="2" data-f="texte" maxlength="80">${esc(a.texte)}</textarea></label>
-    <label class="champ" style="margin:0">Largeur<input type="number" min="0.5" max="${r.modules}" step="0.5" data-f="largeur" value="${a.largeur}"> <small>modules (${(largeurMm(a)).toLocaleString('fr-FR')} mm)</small></label>
-    <label class="champ" style="margin:0">Position<input type="number" min="1" max="${r.modules}" step="0.5" data-f="debut" value="${a.debut + 1}"> <small>1er module</small></label>
-    <div class="large">
+  if (!a) return '<p class="note">Cliquez un emplacement libre (ou faites glisser la souris sur plusieurs modules) pour poser une étiquette ; cliquez une étiquette pour la configurer.</p>';
+  const ic = a.icone && ICONES[a.icone] ? a.icone : '';
+  return `<div class="cfg" data-e="${a.id}">
+    <div class="cfg-tete"><b>Configuration du module</b><span class="nav"><button class="btn petit" data-act="prec" title="Étiquette précédente">◀</button><button class="btn petit" data-act="suiv" title="Étiquette suivante">▶</button>
+      <button class="btn petit danger" data-act="supprimer">Effacer</button></span></div>
+    <div class="cfg-lig"><span>Couleur</span><div class="tons">${Object.keys(TONS).map(k => `<button type="button" class="ton${tonCle(a) === k ? ' on' : ''}" data-ton="${k}" style="background:${TONS[k][1]}" title="${TONS[k][0]}" aria-label="${TONS[k][0]}"></button>`).join('')}</div></div>
+    <div class="cfg-lig"><span>Application</span><button type="button" class="btn" data-act="appli">${ic ? iconeMini(ic, 22) : ''} ${esc(String(a.texte || '').split('\n')[0]) || 'Choisir une application…'} ›</button></div>
+    <label class="cfg-lig"><span>Nom affiché</span><textarea rows="2" data-f="texte" maxlength="80" placeholder="ex. Four, Lave-linge… (Entrée = 2e ligne)">${esc(a.texte)}</textarea></label>
+    <label class="cfg-lig"><span>Emplacement</span><input data-f="emplacement" maxlength="30" value="${esc(a.emplacement || '')}" placeholder="ex. Cuisine, Garage… (écrit dans la bande de couleur)"></label>
+    <div class="cfg-lig"><span></span><div class="chips">${EMPLACEMENTS.map(e => `<button type="button" class="chip${a.emplacement === e ? ' on' : ''}" data-emp="${esc(e)}">${esc(e)}</button>`).join('')}</div></div>
+    <div class="cfg-lig"><span>Taille</span><div class="chips" style="align-items:center">
       <button class="btn petit" data-act="moins" title="Réduire d'un demi-module">− ½ module</button><button class="btn petit" data-act="plus" title="Agrandir d'un demi-module (absorbe l'étiquette voisine si besoin)">+ ½ module</button>
+      <label>Largeur <input type="number" min="0.5" max="${r.modules}" step="0.5" data-f="largeur" value="${a.largeur}" style="width:70px"> modules (${(largeurMm(a)).toLocaleString('fr-FR')} mm)</label>
+      <label>Position <input type="number" min="1" max="${r.modules}" step="0.5" data-f="debut" value="${a.debut + 1}" style="width:70px"></label>
       <button class="btn petit" data-act="fusionner" title="Fusionner avec l'étiquette de droite : une seule cellule plus large">⇔ Fusionner avec la suivante</button>
-      <select data-f="couleur" title="Couleur de circuit"><option value="">Couleur : aucune</option>${Object.keys(TEINTES).map(k => `<option value="${k}"${a.couleur === k ? ' selected' : ''}>${esc(k)} — ${esc(TEINTES[k][0])}</option>`).join('')}</select>
-      <button class="btn petit" data-act="dupliquer">⧉ Dupliquer à droite</button><button class="btn petit danger" data-act="supprimer">Supprimer l'étiquette</button></div>
-    <details class="large biblio"${biblioOuverte ? ' open' : ''}><summary>Images et appareils courants</summary>
-      <p class="note" style="margin:6px 0">Cliquez un <b>appareil</b> : désignation, couleur et image se remplissent. Ou gardez votre texte et choisissez seulement une <b>image</b>.</p>
-      <input type="search" data-f="filtre" placeholder="Rechercher un appareil…" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:6px 9px;margin-bottom:6px">
-      <div class="bib-grille">${LIBELLES.map((l, i) => `<button type="button" class="bib" data-bib="${i}" title="${esc(l[0])}"><svg viewBox="0 0 24 24" ${ATTR_ICONE.replace('#000', 'currentColor')}>${ICONES[l[2]][1]}</svg><span>${esc(l[0])}</span></button>`).join('')}</div>
-      <p class="note" style="margin:10px 0 4px">Image seule (pour une désignation tapée à la main) :</p>
-      <div class="bib-grille ico">${Object.keys(ICONES).map(k => `<button type="button" class="bib${a.icone === k ? ' on' : ''}" data-ico="${k}" title="${esc(ICONES[k][0])}"><svg viewBox="0 0 24 24" ${ATTR_ICONE.replace('#000', 'currentColor')}>${ICONES[k][1]}</svg></button>`).join('')}
-        <button type="button" class="bib${a.icone === '' ? ' on' : ''}" data-ico="" title="Aucune image"><span>Aucune</span></button></div></details></div>`;
+      <button class="btn petit" data-act="dupliquer">⧉ Dupliquer à droite</button></div></div></div>`;
 }
-let biblioOuverte = true;
+
+// Choix de l'application (comme dans MySchneider) : onglets, recherche, applications personnalisées enregistrées dans ce navigateur.
+let appliOnglet = 'freq', appliFiltre = '', appliPersoIco = 'reserve';
+const normTxt = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function dessinerAppli() {
+  const a = sel ? doc.appareils.find(x => x.id === sel.a) : null, q = normTxt(appliFiltre);
+  const liste = (appliOnglet === 'freq' ? APPLIS.filter(x => x[2]) : appliOnglet === 'autres' ? APPLIS.filter(x => !x[2]) : appliPerso().map(p => [p.nom, p.icone, 0, true])).filter(x => !q || normTxt(x[0]).includes(q));
+  $('#appli-onglets').innerHTML = [['freq', 'Fréquemment utilisées'], ['autres', 'Autres'], ['perso', 'Personnalisées']].map(([k, t]) => `<button type="button" class="onglet${appliOnglet === k ? ' on' : ''}" data-onglet="${k}">${t}</button>`).join('');
+  $('#appli-liste').innerHTML = liste.map(x => `<div class="appli-lig${a && a.texte === x[0] ? ' on' : ''}" data-nom="${esc(x[0])}" data-ico="${x[1]}" role="button" tabindex="0">${iconeMini(x[1], 26)}<span>${esc(x[0])}</span>${x[3] ? `<button type="button" class="btn petit danger" data-sup="${esc(x[0])}" title="Supprimer cette application">✕</button>` : ''}</div>`).join('') || '<p class="note">Aucune application ici.</p>';
+  $('#appli-perso').hidden = appliOnglet !== 'perso';
+  $('#appli-perso-ico').innerHTML = Object.keys(ICONES).map(k => `<button type="button" class="bib${appliPersoIco === k ? ' on' : ''}" data-pico="${k}" title="${esc(ICONES[k][0])}">${iconeMini(k, 28)}</button>`).join('');
+}
+$('#appli-onglets').addEventListener('click', e => { const o = e.target.closest('[data-onglet]'); if (o) { appliOnglet = o.dataset.onglet; dessinerAppli(); } });
+$('#appli-filtre').addEventListener('input', e => { appliFiltre = e.target.value; dessinerAppli(); });
+$('#appli-liste').addEventListener('click', e => {
+  const sup = e.target.closest('[data-sup]');
+  if (sup) { e.stopPropagation(); mem.ecrire('applisPerso', appliPerso().filter(p => p.nom !== sup.dataset.sup)); dessinerAppli(); return; }
+  const lig = e.target.closest('[data-nom]'); if (!lig || !sel) return;
+  const a = doc.appareils.find(x => x.id === sel.a); if (!a) return;
+  a.texte = lig.dataset.nom; a.icone = lig.dataset.ico; delete a.iconeAuto;      // l'application remplit le nom et le pictogramme
+  $('#fen-appli').close(); rafraichir();
+});
+$('#appli-perso-ico').addEventListener('click', e => { const b = e.target.closest('[data-pico]'); if (b) { appliPersoIco = b.dataset.pico; dessinerAppli(); } });
+$('#appli-ajout').addEventListener('click', () => {
+  const nom = $('#appli-nom').value.trim(); if (!nom) { $('#appli-nom').focus(); return; }
+  mem.ecrire('applisPerso', appliPerso().filter(p => p.nom !== nom).concat([{ nom, icone: appliPersoIco }])); $('#appli-nom').value = ''; dessinerAppli();
+});
+$('#appli-fermer').addEventListener('click', () => $('#fen-appli').close());
 function dessinerRangees() {
   $('#rangees').innerHTML = doc.rangees.map((r, i) => `<section class="carte" data-carte="${r.id}">
     <div class="rang-titre"><h2>Rangée ${i + 1} <small style="font-weight:400;color:var(--text-2)">· ${r.modules} modules · ${(r.modules * doc.pas).toLocaleString('fr-FR')} mm</small></h2></div>
@@ -548,16 +640,15 @@ centre.addEventListener('pointerup', () => {
 });
 centre.addEventListener('input', e => {                   // saisie dans le panneau d'édition (sans le redessiner : le focus reste)
   const f = e.target.dataset.f, bloc = e.target.closest('[data-e]'); if (!f || !bloc) return;
-  if (f === 'filtre') {                                   // recherche dans la bibliothèque d'appareils
-    const norm = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(), q = norm(e.target.value);
-    bloc.querySelectorAll('.bib-grille:not(.ico) .bib').forEach(b => { b.style.display = norm(b.title).includes(q) ? '' : 'none'; }); return;
-  }
   const a = doc.appareils.find(x => x.id === +bloc.dataset.e); if (!a) return; const r = rangee(a.rangee);
   if (f === 'texte') {
     a.texte = e.target.value;
     if (a.icone === undefined || a.iconeAuto) {            // image proposée d'après les mots tapés, tant qu'on n'en a pas choisi une soi-même
       const g = devinerIcone(a.texte); if (g) { a.icone = g; a.iconeAuto = true; } else if (a.iconeAuto) { delete a.icone; delete a.iconeAuto; }
     }
+  } else if (f === 'emplacement') {
+    a.emplacement = e.target.value;
+    bloc.querySelectorAll('[data-emp]').forEach(c => c.classList.toggle('on', c.dataset.emp === a.emplacement));
   } else {
     const v = Math.round(+e.target.value * 2) / 2; if (!(v >= 0.5)) return;                  // demi-modules : certains appareils occupent 2,5 places
     const d = f === 'debut' ? v - 1 : a.debut, l = f === 'largeur' ? v : a.largeur;
@@ -568,28 +659,31 @@ centre.addEventListener('input', e => {                   // saisie dans le pann
 centre.addEventListener('change', e => {
   const f = e.target.dataset.f, bloc = e.target.closest('[data-e]'); if (!f || !bloc) return;
   const a = doc.appareils.find(x => x.id === +bloc.dataset.e); if (!a) return;
-  if (f === 'couleur') { a.couleur = e.target.value; majBande(a.rangee); dessinerCoffret(); sauver(); }
-  else if (f === 'largeur') {                             // trop large : la valeur absorbe les voisines de droite (avec confirmation)
+  if (f === 'largeur') {                                  // trop large : la valeur absorbe les voisines de droite (avec confirmation)
     const v = Math.round(+e.target.value * 2) / 2; if (v >= 0.5) appliquerLargeur(a, v, true); rafraichir();
   } else if (f === 'debut') rafraichir();
 });
-centre.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.biblio')) biblioOuverte = e.target.open; }, true);
 centre.addEventListener('click', e => {
-  const bib = e.target.closest('[data-bib]'), ico = e.target.closest('[data-ico]');
-  if ((bib || ico) && sel) {                              // bibliothèque : appareil complet, ou image seule
+  const ton = e.target.closest('[data-ton]'), emp = e.target.closest('[data-emp]');
+  if ((ton || emp) && sel) {                              // couleur de l'icône et de la bande ; emplacement proposé d'un clic (un second clic l'efface)
     const c = doc.appareils.find(x => x.id === sel.a); if (!c) return;
-    if (bib) { const l = LIBELLES[+bib.dataset.bib]; c.texte = l[0]; if (l[1]) c.couleur = l[1]; c.icone = l[2]; } else c.icone = ico.dataset.ico;
-    delete c.iconeAuto; rafraichir(); return;
+    if (ton) c.ton = ton.dataset.ton; else c.emplacement = c.emplacement === emp.dataset.emp ? '' : emp.dataset.emp;
+    rafraichir(); return;
   }
   const b = e.target.closest('[data-act]'); if (!b || !sel) return;
   const a = doc.appareils.find(x => x.id === sel.a); if (!a) return;
+  if (b.dataset.act === 'appli') { dessinerAppli(); $('#fen-appli').showModal(); return; }
+  if (b.dataset.act === 'prec' || b.dataset.act === 'suiv') {   // étiquette voisine de la même rangée
+    const l = appareilsDe(a.rangee), i = l.indexOf(a), v = l[i + (b.dataset.act === 'suiv' ? 1 : -1)];
+    if (v) { sel = { r: v.rangee, a: v.id }; rafraichir(); } return;
+  }
   if (b.dataset.act === 'plus') { appliquerLargeur(a, a.largeur + 0.5, true); rafraichir(); return; }
   if (b.dataset.act === 'moins') { if (a.largeur > 0.5) a.largeur -= 0.5; rafraichir(); return; }
   if (b.dataset.act === 'fusionner') { fusionner(a); rafraichir(); return; }
   if (b.dataset.act === 'supprimer') { doc.appareils = doc.appareils.filter(x => x !== a); sel = null; rafraichir(); }
   if (b.dataset.act === 'dupliquer') {
     if (!libre(a.rangee, a.debut + a.largeur, a.largeur)) { alert('Pas assez de place à droite pour dupliquer cette étiquette.'); return; }
-    const c = { id: doc.suivant++, rangee: a.rangee, debut: a.debut + a.largeur, largeur: a.largeur, texte: a.texte, couleur: a.couleur, icone: a.icone }; doc.appareils.push(c); sel = { r: c.rangee, a: c.id }; rafraichir();
+    const c = { id: doc.suivant++, rangee: a.rangee, debut: a.debut + a.largeur, largeur: a.largeur, texte: a.texte, ton: a.ton, emplacement: a.emplacement, icone: a.icone }; doc.appareils.push(c); sel = { r: c.rangee, a: c.id }; rafraichir();
   }
 });
 document.addEventListener('keydown', e => {
@@ -608,7 +702,7 @@ function imprimer(testSeulement) {
   const utile = doc.orientation === 'paysage' ? 277 : 190;
   let h = `<div class="p-regle">${esc(doc.nom)} — contrôle : cette barre doit mesurer exactement <b>100 mm</b> (sinon, imprimez en « Taille réelle / 100 % », pas « Ajuster »).<div class="barre-100"></div></div>`;
   if (!testSeulement) doc.rangees.forEach((r, i) => {
-    const liste = appareilsDe(r.id).map(a => ({ debut: a.debut, largeur: a.largeur, texte: a.texte, icone: a.icone, fond: doc.couleurs ? teinte(a) : '#fff' }));
+    const liste = appareilsDe(r.id).map(a => ({ debut: a.debut, largeur: a.largeur, texte: a.texte, icone: a.icone, ton: a.ton, emplacement: a.emplacement, fond: '#fff' }));
     if (doc.vides) {                                        // un emplacement libre = une étiquette vide, de la largeur du trou
       let k = 0; while (k < r.modules) {
         if (liste.some(x => x.debut <= k && k < x.debut + x.largeur)) { k++; continue; }
@@ -619,9 +713,10 @@ function imprimer(testSeulement) {
     liste.sort((x, y) => x.debut - y.debut); if (!liste.length) return;
     h += `<div class="p-rangee"><div class="p-titre">Rangée ${i + 1} — ${r.modules} modules</div><div class="p-ligne">` + liste.map(a => {
       const L = agencement(a), fs = policeMm(a.texte, L.texte.w, L.texte.h);
-      const ico = L.icone ? `<svg class="p-ico" style="left:${L.icone.x}mm;top:${L.icone.y}mm;width:${L.icone.s}mm;height:${L.icone.s}mm" viewBox="0 0 24 24" ${ATTR_ICONE}>${ICONES[a.icone][1]}</svg>` : '';
+      const ico = L.icone ? `<svg class="p-ico" style="left:${L.icone.x}mm;top:${L.icone.y}mm;width:${L.icone.s}mm;height:${L.icone.s}mm" viewBox="0 0 24 24" ${ATTR_ICONE.replace('#000', couleurIcone(a))}>${ICONES[a.icone][1]}</svg>` : '';
       const txt = String(a.texte || '').trim() ? `<div class="p-txt" style="left:${L.texte.x}mm;top:${L.texte.y}mm;width:${L.texte.w}mm;height:${L.texte.h}mm;font-size:${fs.toFixed(2)}mm">${esc(a.texte).split('\n').join('<br>')}</div>` : '';
-      return `<div class="p-eti" style="width:${L.W}mm;height:${L.H}mm;background:${a.fond}">${ico}${txt}</div>`;
+      const bande = L.bande ? `<div class="p-bande" style="top:${L.bande.y}mm;height:${L.bande.h}mm;background:${tonHex(a)};font-size:${policeBande(L).toFixed(2)}mm">${esc(L.bande.texte)}</div>` : '';
+      return `<div class="p-eti" style="width:${L.W}mm;height:${L.H}mm;background:${a.fond}">${ico}${txt}${bande}</div>`;
     }).join('') + '</div></div>';
   });
   const larges = doc.appareils.filter(a => largeurMm(a) > utile).length;
