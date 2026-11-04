@@ -161,6 +161,8 @@
     .coffret-zone svg { min-width: 760px; }
     #carte-coffret > .note:not(#coffret-titre) { font-size: 12.5px; }
     /* panneau de l'étiquette : tiroir en bas de l'écran, au-dessus des onglets */
+    .bande svg { touch-action: pan-x pan-y; }                  /* on peut faire défiler la rangée au doigt sans poser d'étiquette */
+    .bande svg [data-h], .coffret-zone svg [data-ch] { touch-action: none; }
     .travail.avec-panneau .centre { padding-bottom: 48vh; }
     .barre { position: static; }
     .note { font-size: 13px; }
@@ -572,7 +574,16 @@ function largeurCoffret(e) {                              // largeur voulue (par
   return Math.max(0.5, Math.min(rangee(d.rangee).modules - d.debut, Math.round(((mm - geomCof.mx) / doc.pas - d.debut) * 2) / 2));
 }
 $('#coffret-svg').addEventListener('pointerdown', e => {
-  const ap = e.target.closest('[data-ap]'), sl = e.target.closest('[data-slot]'), ch = e.target.closest('[data-ch]');
+  if (e.pointerType === 'touch' && !e.target.closest('[data-ch]')) { tapC = { x: e.clientX, y: e.clientY, cible: e.target }; return; }   // au doigt : agir à la levée seulement
+  coffretDown(e, e.target);
+});
+$('#coffret-svg').addEventListener('pointercancel', () => { tapC = null; });
+$('#coffret-svg').addEventListener('pointerup', e => {
+  if (!tapC) return; const d = tapC; tapC = null;
+  if (Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 10) coffretDown({ pointerId: -1 }, d.cible);
+});
+function coffretDown(e, cible) {
+  const ap = cible.closest('[data-ap]'), sl = cible.closest('[data-slot]'), ch = cible.closest('[data-ch]');
   if (ch) {                                               // poignée bleue : agrandir / réduire
     const a = doc.appareils.find(x => x.id === +ch.dataset.ch); if (!a) return;
     redimCof = { a, nl: a.largeur, ri: +ch.dataset.ri }; e.preventDefault();
@@ -587,9 +598,9 @@ $('#coffret-svg').addEventListener('pointerdown', e => {
     const [rid, d, l] = sl.dataset.slot.split(':').map(Number); if (!libre(rid, d, l)) return;
     const a = { id: doc.suivant++, rangee: rid, debut: d, largeur: l, texte: '' };
     doc.appareils.push(a); sel = { r: rid, a: a.id }; rafraichir();
-    const t = document.querySelector('[data-e="' + a.id + '"] textarea'); if (t) t.focus();
+    const t = document.querySelector('[data-e="' + a.id + '"] textarea'); if (t && clavierOk()) t.focus();
   }
-});
+}
 $('#coffret-svg').addEventListener('pointermove', e => {
   if (!redimCof) return;
   const nl = largeurCoffret(e); if (nl === redimCof.nl) return; redimCof.nl = nl;
@@ -732,9 +743,18 @@ function etendre(rid, from, to) {                         // tronque la sélecti
   for (let k = from + pas; pas > 0 ? k <= to : k >= to; k += pas) { if (!libre(rid, k, 1)) break; fin = k; }
   return fin;
 }
+// au doigt : on n'agit qu'à la levée du doigt, et seulement si le doigt n'a presque pas bougé (sinon c'est un défilement de la vue)
+const auDoigt = e => e.pointerType === 'touch';
+const clavierOk = () => !matchMedia('(pointer: coarse)').matches;          // sur téléphone, le clavier ne s'ouvre que si on touche la zone de texte
+let tapB = null, tapC = null;
 centre.addEventListener('pointerdown', e => {
   const svg = e.target.closest('svg[data-r]'); if (!svg) return;
-  const r = rangee(+svg.dataset.r), a = e.target.closest('[data-a]'), poignee = e.target.closest('[data-h]');
+  if (auDoigt(e) && !e.target.closest('[data-h]')) { tapB = { x: e.clientX, y: e.clientY, cible: e.target, svg }; return; }
+  bandeDown(e, e.target, svg);
+});
+centre.addEventListener('pointercancel', () => { tapB = null; });
+function bandeDown(e, cible, svg) {
+  const r = rangee(+svg.dataset.r), a = cible.closest('[data-a]'), poignee = cible.closest('[data-h]');
   if (poignee) { const ap = doc.appareils.find(x => x.id === +poignee.dataset.h); redim = { a: ap, r, nl: ap.largeur }; try { svg.setPointerCapture(e.pointerId); } catch (x) { /* pointeur non capturable */ } return; }
   if (a) { sel = { r: r.id, a: +a.dataset.a }; rafraichir(); return; }
   const i = cellule(e, r);
@@ -744,7 +764,7 @@ centre.addEventListener('pointerdown', e => {
     return;
   }
   glisse = { r: r.id, from: i, to: i }; try { svg.setPointerCapture(e.pointerId); } catch (x) { /* pointeur non capturable */ } majGlisse(glisse);
-});
+}
 centre.addEventListener('pointermove', e => {
   if (redim) {                                            // agrandissement à la poignée, par demi-module
     const b = e.target.closest('svg').getBoundingClientRect(), mod = (e.clientX - b.left) / (b.width / redim.r.modules);
@@ -755,13 +775,21 @@ centre.addEventListener('pointermove', e => {
   if (!glisse) return; const r = rangee(glisse.r), to = etendre(r.id, glisse.from, cellule(e, r));
   if (to !== glisse.to) { glisse.to = to; majGlisse(glisse); }
 });
-centre.addEventListener('pointerup', () => {
-  if (redim) { const d = redim; redim = null; if (d.nl !== d.a.largeur) appliquerLargeur(d.a, d.nl, true); rafraichir(); return; }
+function finGlisse() {
   if (!glisse) return; const g = glisse; glisse = null;
   const debut = Math.min(g.from, g.to), largeur = Math.abs(g.to - g.from) + 1;
   const a = { id: doc.suivant++, rangee: g.r, debut, largeur, texte: '' };
   doc.appareils.push(a); sel = { r: g.r, a: a.id }; rafraichir();
-  const t = document.querySelector('[data-e="' + a.id + '"] textarea'); if (t) t.focus();
+  const t = document.querySelector('[data-e="' + a.id + '"] textarea'); if (t && clavierOk()) t.focus();
+}
+centre.addEventListener('pointerup', e => {
+  if (tapB) {                                              // doigt levé : un appui (≈ immobile) agit ; un glissement n'a fait que défiler
+    const d = tapB; tapB = null;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 10) { bandeDown({ clientX: d.x, clientY: d.y, pointerId: -1, target: d.cible }, d.cible, d.svg); finGlisse(); }
+    return;
+  }
+  if (redim) { const d = redim; redim = null; if (d.nl !== d.a.largeur) appliquerLargeur(d.a, d.nl, true); rafraichir(); return; }
+  finGlisse();
 });
 centre.addEventListener('input', e => {                   // saisie dans le panneau d'édition (sans le redessiner : le focus reste)
   const f = e.target.dataset.f, bloc = e.target.closest('[data-e]'); if (!f || !bloc) return;
