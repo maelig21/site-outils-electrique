@@ -632,7 +632,7 @@ $('#appli-fermer').addEventListener('click', () => $('#fen-appli').close());
 function dessinerRangees() {
   $('#rangees').innerHTML = doc.rangees.map((r, i) => `<section class="carte" data-carte="${r.id}">
     <div class="rang-titre"><h2>Rangée ${i + 1} <small style="font-weight:400;color:var(--text-2)">· ${r.modules} modules · ${(r.modules * doc.pas).toLocaleString('fr-FR')} mm</small></h2>
-      <span style="display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text-2)">Couleur de la rangée ${tonsRangee(r)}</span></div>
+      <span style="display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text-2)">Couleur de la rangée ${tonsRangee(r)}<button class="btn petit" type="button" data-dup="${r.id}" title="Ajoute, juste après, une rangée identique (mêmes étiquettes, même couleur)">⧉ Dupliquer la rangée</button></span></div>
     <div class="bande-scroll"><div class="bande" data-bande="${r.id}">${bandeSvg(r)}</div></div></section>`).join('');
   dessinerPanneau();
 }
@@ -751,6 +751,15 @@ centre.addEventListener('change', e => {
   } else if (f === 'debut') rafraichir();
 });
 centre.addEventListener('click', e => {
+  const dup = e.target.closest('[data-dup]');
+  if (dup) {                                              // rangée identique juste après : mêmes modules, même couleur, mêmes étiquettes
+    const r = rangee(+dup.dataset.dup); if (!r) return;
+    if (doc.rangees.length >= 8) { alert('Le tableau a déjà 8 rangées, c\'est le maximum.'); return; }
+    const n = { ...r, id: doc.suivant++ };
+    doc.rangees.splice(doc.rangees.indexOf(r) + 1, 0, n);
+    for (const a of appareilsDe(r.id)) doc.appareils.push({ ...a, id: doc.suivant++, rangee: n.id });
+    sel = null; tout(); return;
+  }
   const tonr = e.target.closest('[data-tonr]'), emp = e.target.closest('[data-emp]');
   if (tonr) { const r = rangee(+tonr.dataset.rang); if (r) { r.ton = tonr.dataset.tonr; rafraichir(); } return; }   // couleur de toute la rangée
   if (emp && sel) {                                       // emplacement proposé d'un clic (un second clic l'efface)
