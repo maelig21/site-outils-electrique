@@ -42,6 +42,14 @@
 
   .travail { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); overflow: hidden; }
   .gauche { background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+  .travail.avec-panneau { grid-template-columns: 300px minmax(0, 1fr) 410px; }
+  .droite { background: var(--surface); border-left: 1px solid var(--line); overflow-y: auto; padding: 14px; }
+  .droite[hidden] { display: none; }
+  .pan-tete { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 16px; font-family: "Barlow Semi Condensed", Barlow, sans-serif; }
+  .droite .cfg { margin-top: 8px; padding-top: 0; border-top: 0; }
+  .droite .cfg-lig { grid-template-columns: 1fr; gap: 4px; }
+  .droite .cfg-lig > span:empty { display: none; }
+  @media (max-width: 1280px) { .travail.avec-panneau { grid-template-columns: 300px minmax(0, 1fr); } .droite { position: fixed; right: 14px; bottom: 14px; width: min(420px, calc(100vw - 28px)); max-height: 72vh; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.28); z-index: 20; } }
   .centre { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
   .carte { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
   .carte h2 { margin: 0 0 8px; font-size: 19px; }
@@ -195,6 +203,7 @@
       <button class="btn" id="test-echelle">Imprimer seulement la barre de contrôle</button>
     </section>
   </main>
+  <aside class="droite" id="panneau" hidden aria-label="Configuration de l'étiquette"></aside>
 </div>
 <div id="planche" aria-hidden="true"></div>
 <dialog id="fen-appli" class="fen-appli">
@@ -488,16 +497,16 @@ function dessinerCoffret() {
 }
 $('#coffret-svg').addEventListener('pointerdown', e => {
   const ap = e.target.closest('[data-ap]'), sl = e.target.closest('[data-slot]');
-  if (ap) {                                               // appareil : on le sélectionne, son éditeur s'affiche sous le coffret
+  if (ap) {                                               // appareil : on le sélectionne, son panneau de configuration s'affiche à droite
     const a = doc.appareils.find(x => x.id === +ap.dataset.ap); if (!a) return;
     sel = { r: a.rangee, a: a.id }; rafraichir();
-    const c = document.querySelector('[data-e="' + a.id + '"]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
+    return;
   }
   if (sl) {                                               // emplacement libre : une étiquette d'un module (à agrandir ensuite)
     const [rid, k] = sl.dataset.slot.split(':').map(Number); if (!libre(rid, k, 1)) return;
     const a = { id: doc.suivant++, rangee: rid, debut: k, largeur: 1, texte: '' };
     doc.appareils.push(a); sel = { r: rid, a: a.id }; rafraichir();
-    const t = document.querySelector('[data-e="' + a.id + '"] textarea'); if (t) { t.focus(); t.scrollIntoView({ block: 'center' }); }
+    const t = document.querySelector('[data-e="' + a.id + '"] textarea'); if (t) t.focus();
   }
 });
 
@@ -568,7 +577,16 @@ $('#appli-fermer').addEventListener('click', () => $('#fen-appli').close());
 function dessinerRangees() {
   $('#rangees').innerHTML = doc.rangees.map((r, i) => `<section class="carte" data-carte="${r.id}">
     <div class="rang-titre"><h2>Rangée ${i + 1} <small style="font-weight:400;color:var(--text-2)">· ${r.modules} modules · ${(r.modules * doc.pas).toLocaleString('fr-FR')} mm</small></h2></div>
-    <div class="bande-scroll"><div class="bande" data-bande="${r.id}">${bandeSvg(r)}</div></div><div class="zone-edit" data-zedit="${r.id}">${editeurHtml(r)}</div></section>`).join('');
+    <div class="bande-scroll"><div class="bande" data-bande="${r.id}">${bandeSvg(r)}</div></div></section>`).join('');
+  dessinerPanneau();
+}
+// Panneau de configuration à droite : il reste à l'écran pendant qu'on passe d'une étiquette à l'autre (plus besoin de remonter ni de redescendre).
+function dessinerPanneau() {
+  const a = sel ? doc.appareils.find(x => x.id === sel.a) : null, p = $('#panneau');
+  p.hidden = !a; document.querySelector('.travail').classList.toggle('avec-panneau', !!a);
+  if (!a) { p.innerHTML = ''; return; }
+  const r = rangee(a.rangee), i = doc.rangees.indexOf(r);
+  p.innerHTML = `<div class="pan-tete"><b>Rangée ${i + 1} · module ${a.debut + 1}${a.largeur > 1 ? ' à ' + (a.debut + a.largeur) : ''}</b><button class="btn petit" type="button" data-act="fermer" title="Fermer (Échap)">✕</button></div>` + editeurHtml(r);
 }
 function majBande(rid, glisse) { const z = document.querySelector('[data-bande="' + rid + '"]'); if (z) z.innerHTML = bandeSvg(rangee(rid), glisse); }
 // pendant le glissement on ne redessine que le rectangle de sélection (redessiner la bande interromprait le geste)
@@ -585,17 +603,19 @@ function majPrevis(rid, debut, largeur) {
   let t = svg.querySelector('.gl'); if (!t) { t = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); t.setAttribute('class', 'gl'); t.setAttribute('fill', '#2F7DE1'); t.setAttribute('fill-opacity', '.25'); t.setAttribute('stroke', '#2F7DE1'); t.setAttribute('stroke-width', '2'); t.setAttribute('pointer-events', 'none'); svg.appendChild(t); }
   t.setAttribute('x', debut * PX); t.setAttribute('y', 18); t.setAttribute('width', largeur * PX); t.setAttribute('height', doc.hauteur * pxMm());
 }
-// Agrandir une étiquette absorbe les étiquettes voisines de droite qu'elle recouvre (on ne peut pas recouvrir celles de gauche).
-function absorbees(a, nl) { return doc.appareils.filter(x => x.rangee === a.rangee && x.id !== a.id && x.debut < a.debut + nl && a.debut < x.debut + x.largeur); }
+// Agrandir une étiquette POUSSE les étiquettes de droite (elles gardent leur largeur) ; seules celles qui sortiraient au bout de la rangée sont supprimées.
 function appliquerLargeur(a, nl, confirmer) {
   const r = rangee(a.rangee); nl = Math.max(0.5, Math.min(nl, r.modules - a.debut));
-  const g = absorbees(a, nl);
-  if (g.length) {
-    if (g.some(x => x.debut < a.debut)) return false;
-    const noms = g.map(x => '« ' + (String(x.texte || '').split('\n')[0] || 'vide') + ' »').join(', ');
-    if (confirmer && !confirm('Agrandir cette étiquette supprime ' + (g.length > 1 ? 'les étiquettes voisines' : 'l\'étiquette voisine') + ' : ' + noms + '. Continuer ?')) return false;
-    doc.appareils = doc.appareils.filter(x => !g.includes(x));
+  const droite = appareilsDe(a.rangee).filter(x => x !== a && x.debut >= a.debut + a.largeur - 1e-9);
+  let fin = a.debut + nl; const decales = new Map();
+  for (const x of droite) { const d = Math.max(x.debut, fin); decales.set(x, d); fin = d + x.largeur; }
+  const perdues = droite.filter(x => decales.get(x) + x.largeur > r.modules + 1e-9);
+  if (perdues.length) {
+    const noms = perdues.map(x => '« ' + (String(x.texte || '').split('\n')[0] || 'vide') + ' »').join(', ');
+    if (confirmer && !confirm('Les étiquettes de droite sont poussées ; ' + (perdues.length > 1 ? 'les dernières ne tiennent plus et seront supprimées' : 'la dernière ne tient plus et sera supprimée') + ' : ' + noms + '. Continuer ?')) return false;
   }
+  for (const x of droite) if (!perdues.includes(x)) x.debut = decales.get(x);
+  doc.appareils = doc.appareils.filter(x => !perdues.includes(x));
   a.largeur = nl; return true;
 }
 function fusionner(a) {                                   // une seule cellule du début de « a » jusqu'à la fin de l'étiquette suivante
@@ -605,7 +625,7 @@ function fusionner(a) {                                   // une seule cellule d
   a.largeur = suivante.debut + suivante.largeur - a.debut; doc.appareils = doc.appareils.filter(x => x !== suivante);
 }
 
-const centre = $('#rangees'); let glisse = null, redim = null;
+const centre = document.querySelector('.travail'); let glisse = null, redim = null;
 const cellule = (e, r) => { const b = e.target.closest('svg').getBoundingClientRect(); return Math.max(0, Math.min(r.modules - 1, Math.floor((e.clientX - b.left) / (b.width / r.modules)))); };
 function etendre(rid, from, to) {                         // tronque la sélection aux modules libres, à partir de « from »
   const pas = to >= from ? 1 : -1; let fin = from;
@@ -672,9 +692,22 @@ centre.addEventListener('click', e => {
   }
   const b = e.target.closest('[data-act]'); if (!b || !sel) return;
   const a = doc.appareils.find(x => x.id === sel.a); if (!a) return;
+  if (b.dataset.act === 'fermer') { sel = null; rafraichir(); return; }
   if (b.dataset.act === 'appli') { dessinerAppli(); $('#fen-appli').showModal(); return; }
   if (b.dataset.act === 'prec' || b.dataset.act === 'suiv') {   // étiquette voisine de la même rangée
-    const l = appareilsDe(a.rangee), i = l.indexOf(a), v = l[i + (b.dataset.act === 'suiv' ? 1 : -1)];
+    // module voisin : s'il est vide, une étiquette d'un module y est posée, pour enchaîner toute la rangée sans toucher à la souris
+    const r = rangee(a.rangee), l = appareilsDe(a.rangee), suiv = b.dataset.act === 'suiv', EPS = 1e-9;
+    const k = suiv ? Math.ceil(a.debut + a.largeur - EPS) : Math.ceil(a.debut - EPS) - 1;
+    let v = suiv ? l.find(x => x.debut >= a.debut + a.largeur - EPS) : [...l].reverse().find(x => x.debut + x.largeur <= a.debut + EPS);
+    if (k >= 0 && k < r.modules && libre(r.id, k, 1)) { v = { id: doc.suivant++, rangee: r.id, debut: k, largeur: 1, texte: '' }; doc.appareils.push(v); }
+    if (!v) {                                             // fin de rangée : on passe à la rangée suivante (ou précédente)
+      const r2 = doc.rangees[doc.rangees.indexOf(r) + (suiv ? 1 : -1)];
+      if (r2) {
+        const k2 = suiv ? 0 : Math.ceil(r2.modules - EPS) - 1, l2 = appareilsDe(r2.id);
+        v = l2.find(x => x.debut <= k2 + EPS && x.debut + x.largeur > k2 + EPS);
+        if (!v) { v = { id: doc.suivant++, rangee: r2.id, debut: k2, largeur: 1, texte: '' }; doc.appareils.push(v); }
+      }
+    }
     if (v) { sel = { r: v.rangee, a: v.id }; rafraichir(); } return;
   }
   if (b.dataset.act === 'plus') { appliquerLargeur(a, a.largeur + 0.5, true); rafraichir(); return; }
@@ -687,6 +720,7 @@ centre.addEventListener('click', e => {
   }
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && sel && !$('#fen-appli').open) { sel = null; rafraichir(); return; }
   if (e.key === 'Delete' && sel && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { doc.appareils = doc.appareils.filter(x => x.id !== sel.a); sel = null; rafraichir(); }
 });
 
