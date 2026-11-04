@@ -621,7 +621,7 @@
   { aide: ['Reprends le **verrouillage de deux sens** et le **moteur avec sécurités** : les sécurités S3, S0, F2 se regroupent dans un bloc AND.', 'Le défaut est la **négation** de « S0 et F2 sont tous les deux à 1 » : il commande le clignotant.'],
     corrige: ['**AND (A1)** : I3, I4, I5 ; **NOT (N1)** de A1 ; **OR (O1)** : N1 et I2 ; **OR (O2)** : N1 et I1.', '**RS avant (B1)** : S ← I1 ; R ← O1. **RS arrière (B2)** : S ← I2 ; R ← O2. Q1 ← B1 ; Q2 ← B2 ; **OR (O3)** : B1 et B2 → Q3.', 'Défaut : **AND (A2)** : I4 et I5 ; **NOT (N3)** de A2 ; **Générateur d\'impulsions asynchrone (B3)** 1 s / 1 s : En ← N3 → **Q4**.', 'Solution proposée : à valider sur la maquette avant de la donner.'] },
   { aide: ['Chaque sens a son auto-maintien et son contact **normalement fermé** de l\'autre sens ; les sécurités sont en série.', 'Le clignotant se commande avec deux contacts **normalement fermés** (I4, I5) en **parallèle** : il suffit qu\'un des deux soit ouvert.'],
-    corrige: ['001 : **I1** (↓), **Q1** (↓), contacts **I3**, **I4**, **I5**, **Q2 normalement fermé**, bobine **Q1**.', '002 : **I2** (↓), **Q2** (↓), contacts **I3**, **I4**, **I5**, **Q1 normalement fermé**, bobine **Q2**.', '003 : **Q1** (↓), **Q2**, bobine **Q3**.', '004 : **I4 normalement fermé** (↓), **I5 normalement fermé**, bobine **TT1** (**Fonction L : Clignoteur**, tA = 1 s, tB = 1 s). 005 : contact **T1**, bobine **Q4**.', 'Solution proposée : à valider sur la maquette avant de la donner.'] });
+    corrige: ['001 : **I1** (↓), **Q1** (↓), contacts **I3**, **I4**, **I5**, **I2 normalement fermé**, **Q2 normalement fermé**, bobine **Q1**.', '002 : **I2** (↓), **Q2** (↓), contacts **I3**, **I4**, **I5**, **I1 normalement fermé**, **Q1 normalement fermé**, bobine **Q2**.', '003 : **Q1** (↓), **Q2**, bobine **Q3**.', '004 : **I4 normalement fermé** (↓), **I5 normalement fermé**, bobine **TT1** (**Fonction L : Clignoteur**, tA = 1 s, tB = 1 s). 005 : contact **T1**, bobine **Q4**.', 'Solution proposée : à valider sur la maquette avant de la donner.'] });
 
   paire({ id: 'tapis-bourrage', titre: 'Tapis de magasin : détection de bourrage', niveau: 4, duree: '80 min',
     objectifs: ['Détecter une anomalie par un temps.', 'Enchaîner arrêt, marche arrière brève et signalisation.'],
@@ -1108,7 +1108,7 @@
       logo: [['A1', 'AND', ['I3', 'I4', 'I5']], ['N1', 'NOT', ['A1']], ['O1', 'OR', ['N1', 'I2']], ['O2', 'OR', ['N1', 'I1']], ['B1', 'RS', { S: 'I1', R: 'O1' }], ['B2', 'RS', { S: 'I2', R: 'O2' }],
         ['O3', 'OR', ['B1', 'B2']], ['A2', 'AND', ['I4', 'I5']], ['N3', 'NOT', ['A2']], ['B3', CLIGN, { En: 'N3' }, '1 s / 1 s'],
         ['Q1', 'out', ['B1']], ['Q2', 'out', ['B2']], ['Q3', 'out', ['O3']], ['Q4', 'out', ['B3']]],
-      zelio: [['001', [[['I1'], ['Q1']], 'I3', 'I4', 'I5', '/Q2', '(Q1)']], ['002', [[['I2'], ['Q2']], 'I3', 'I4', 'I5', '/Q1', '(Q2)']], ['003', [[['Q1'], ['Q2']], '(Q3)']],
+      zelio: [['001', [[['I1'], ['Q1']], 'I3', 'I4', 'I5', '/I2', '/Q2', '(Q1)']], ['002', [[['I2'], ['Q2']], 'I3', 'I4', 'I5', '/I1', '/Q1', '(Q2)']], ['003', [[['Q1'], ['Q2']], '(Q3)']],
         ['004', [[['/I4'], ['/I5']], '(TT1)'], 'T1 : Fonction L (Clignoteur), tA = 1 s, tB = 1 s'], ['005', ['T1', '(Q4)']]]
     },
     'tapis-bourrage': {
