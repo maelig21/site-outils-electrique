@@ -208,7 +208,7 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-b
     <div class="seg" role="group" aria-label="Disposition rapide"><button id="pvPresetCote" title="Schéma à gauche, tableaux en colonne à droite">À côté</button><button id="pvPresetDessous" title="Schéma en haut, tableaux en dessous">En dessous</button><button id="pvPresetSur" title="Schéma sur toute la page, tableaux posés dessus">Sur le schéma</button><button id="pvPresetRv" title="Page 1 : le schéma en grand. Page 2 : les tableaux">Recto / verso</button></div>
     <button class="btn" id="pvPages" title="Ajouter ou retirer une 2e page à imprimer">+ Page 2 (verso)</button>
     <details class="pv-menu"><summary class="btn">Tableaux affichés ▾</summary><div class="pv-pop" id="pvBlockList"></div></details>
-    <span class="pv-msg" id="pvHint">Tout se déplace à la souris. Schéma : glisser pour déplacer, coin jaune = taille, poignées orange = rogner. Tableaux : glisser, poignées bleues tout autour = largeur / hauteur / taille (double-clic sur un coin : ajuster à la page). Rond au-dessus d'un tableau : tourner (Maj = par 15°, double-clic = remettre droit).</span>
+    <span class="pv-msg" id="pvHint">Tout se déplace à la souris. Schéma : glisser pour déplacer, coin jaune = taille, poignées orange = rogner. Tableaux : glisser, poignées bleues tout autour = largeur / hauteur / taille (double-clic sur un coin : ajuster à la page). Rond au-dessus d'un tableau ou du schéma : tourner (Maj = par 15°, double-clic = remettre droit).</span>
     <span class="pv-spacer"></span>
     <div class="grp"><button class="btn" id="pvOut" title="Dézoomer (−)">−</button><span class="pv-zoom" id="pvZoom">Ajusté</span><button class="btn" id="pvIn" title="Zoomer (+)">+</button><button class="btn" id="pvFit" title="Toute la page à l'écran (0)">Ajuster</button><button class="btn" id="pv100" title="Page A4 à taille réelle">100 %</button></div>
     <div class="grp"><select class="btn" id="pvPage" title="Orientation de la page A4"><option value="paysage">A4 paysage</option><option value="portrait">A4 portrait</option></select><button class="btn" id="pvFull" title="Pour le vidéoprojecteur (F)">Plein écran</button><button class="btn" id="pvDl">Télécharger PNG</button><button class="btn primary" id="pvPrint">Imprimer / PDF</button><button class="btn" id="pvClose" title="Échap">Fermer</button></div>
@@ -1670,6 +1670,16 @@ const blockSize = k => ({w:doc.layout?.size?.[k]?.w || BLOCKS[k].w, s:doc.layout
 // Rotation d'un tableau (degrés, sens horaire, autour de son centre) et encombrement réel du tableau tourné (boîte englobante, mm)
 const blockRot = k => doc.layout?.rot?.[k] || 0;
 function rotBox(w, h, deg){ const a = deg * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return {w:w * c + h * s, h:w * s + h * c}; }
+// Rotation du schéma d'installation (degrés, sens horaire, autour du centre de son cadre)
+const rotVec = (x, y, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return {x:x * c - y * s, y:x * s + y * c}; };
+const schRot = (sch, yPile, h) => sch.rot ? ` transform="rotate(${r2(sch.rot)} ${r2(sch.x + sch.w / 2)} ${r2(yPile + h / 2)})"` : '';
+// Nouveau rognage c (ancien o, échelle f) : le cadre est recalé pour que ce qui reste visible ne bouge pas sur la page, même tourné
+function applyCrop(L, o, c, f, vw, vh){
+  const sch = L.sch, W = sch.w, Hh = (vh - o.t - o.b) * f, W2 = (vw - c.l - c.r) * f, H2 = (vh - c.t - c.b) * f;
+  const v = rotVec((c.l - o.l) * f + W2 / 2 - W / 2, (c.t - o.t) * f + H2 / 2 - Hh / 2, sch.rot || 0);
+  const cx = sch.x + W / 2 + v.x, cy = sch.y + Hh / 2 + v.y;
+  sch.w = r2(W2); sch.x = r2(cx - W2 / 2); sch.y = r2(cy - H2 / 2);
+}
 // Position (coin haut-gauche du cadre non tourné) qui garde le tableau tourné dans la page : son centre reste à l'intérieur
 function keepIn(p, dm, deg, P){
   const rb = rotBox(dm.w, dm.h, deg), ox = (rb.w - dm.w) / 2, oy = (rb.h - dm.h) / 2;
@@ -1738,7 +1748,11 @@ function flow(keys, R, dims, vertical){
 function applyPreset(name, SI){
   const L = doc.layout, P = pageDims(), D = infoData(), keys = shownBlocks(D);
   SI ||= schemaInner();
-  const cr = cropOf(), cw = SI.vw - cr.l - cr.r, ch = SI.vh - cr.t - cr.b, a = ch / cw;
+  const cr = cropOf(), cw = SI.vw - cr.l - cr.r, ch = SI.vh - cr.t - cr.b;
+  // Schéma tourné : seuls les angles droits sont conservés par une disposition rapide (un angle libre est remis droit)
+  const rot0 = L.sch?.rot || 0, rot = rot0 % 90 === 0 ? rot0 : 0, quart = Math.abs(rot) % 180 === 90;
+  if (rot && name === 'sur') name = 'cote';                // « Sur le schéma » suppose le schéma droit
+  const a = (quart ? cw : ch) / (quart ? ch : cw);         // hauteur / largeur affichées
   const X0 = P.m, Y0 = P.m, W = P.pw - 2 * P.m, H = P.ph - 2 * P.m;
   const keepRows = L.size?.multi?.rows;   // le multifilaire garde son nombre de lignes
   L.preset = name; L.size = {}; L.pos = {};
@@ -1790,7 +1804,11 @@ function applyPreset(name, SI){
       L.pos[k] = {x:r2(right - (res.pos[k].x - R.x) - d.w), y:r2(res.pos[k].y)};
     }
   }
-  L.sch = {x:r2(L.sch.x), y:r2(L.sch.y), w:r2(L.sch.w), p:L.sch.p || 0};
+  if (quart){   // la disposition a calculé l'encombrement affiché ; le cadre (non tourné) a la largeur et la hauteur échangées, même centre
+    const wd = L.sch.w, hd = wd * a, cxm = L.sch.x + wd / 2, cym = L.sch.y + hd / 2;
+    L.sch = {...L.sch, w:hd, x:cxm - hd / 2, y:cym - wd / 2};
+  }
+  L.sch = {x:r2(L.sch.x), y:r2(L.sch.y), w:r2(L.sch.w), p:L.sch.p || 0, rot};
   if (keepRows && L.size.multi) L.size.multi.rows = keepRows;
 }
 // Anciennes mises en page (avant la page A4 fixe) : on repart d'une disposition rapide
@@ -1828,8 +1846,10 @@ function pageSvg(opts = {}){
   const sp = Math.min(L.sch.p || 0, n - 1);
   if (onPage(sp)){
     const sy = L.sch.y + off(sp);
-    s += `<svg data-schema="1" x="${r2(L.sch.x)}" y="${r2(sy)}" width="${r2(L.sch.w)}" height="${r2(schH)}" viewBox="${r2(cr.l)} ${r2(cr.t)} ${r2(cw)} ${r2(ch)}">${SI.inner}</svg>`;
+    // schéma tourné : tout (dessin, zone de déplacement, poignées) tourne autour du centre du cadre
+    s += `<g${schRot(L.sch, sy, schH)}><svg data-schema="1" x="${r2(L.sch.x)}" y="${r2(sy)}" width="${r2(L.sch.w)}" height="${r2(schH)}" viewBox="${r2(cr.l)} ${r2(cr.t)} ${r2(cw)} ${r2(ch)}">${SI.inner}</svg>`;
     if (opts.px) s += `<rect data-schmove="1" x="${r2(L.sch.x)}" y="${r2(sy)}" width="${r2(L.sch.w)}" height="${r2(schH)}" fill="transparent" style="cursor:move"><title>Glisser pour déplacer le schéma (aussi vers l'autre page)</title></rect>`;
+    s += '</g>';
   }
   for (const k of shownBlocks(D)){
     // Sécurité : un tableau plus grand que la page est ramené à la taille de la page, et gardé dans la page
@@ -1846,10 +1866,14 @@ function pageSvg(opts = {}){
   if (opts.px && onPage(sp)){
     const u = opts.px, x = L.sch.x, y = L.sch.y + off(sp), w = L.sch.w, h = schH;
     const bar = (side, bx, by, bw, bh, cur) => `<rect data-crop="${side}" x="${r2(bx)}" y="${r2(by)}" width="${r2(bw)}" height="${r2(bh)}" rx="${r2(3 * u)}" fill="#f08c00" stroke="#fff" stroke-width="${r2(1.5 * u)}" style="cursor:${cur}"><title>Rogner le schéma (double-clic : annuler ce rognage)</title></rect>`;
-    s += `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" fill="none" stroke="#f08c00" stroke-width="${r2(u)}" stroke-dasharray="${r2(6 * u)} ${r2(4 * u)}" pointer-events="none"/>`
+    s += `<g${schRot(L.sch, y, h)}><rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" fill="none" stroke="#f08c00" stroke-width="${r2(u)}" stroke-dasharray="${r2(6 * u)} ${r2(4 * u)}" pointer-events="none"/>`
       + bar('l', x - 4 * u, y + h / 2 - 16 * u, 8 * u, 32 * u, 'ew-resize') + bar('r', x + w - 4 * u, y + h / 2 - 16 * u, 8 * u, 32 * u, 'ew-resize')
       + bar('t', x + w / 2 - 16 * u, y - 4 * u, 32 * u, 8 * u, 'ns-resize') + bar('b', x + w / 2 - 16 * u, y + h - 4 * u, 32 * u, 8 * u, 'ns-resize')
-      + `<rect data-sch="s" x="${r2(x + w - 7 * u)}" y="${r2(y + h - 7 * u)}" width="${r2(14 * u)}" height="${r2(14 * u)}" rx="${r2(3 * u)}" fill="#e0a800" stroke="#fff" stroke-width="${r2(1.5 * u)}" style="cursor:nwse-resize"><title>Agrandir / réduire le schéma</title></rect>`;
+      + `<rect data-sch="s" x="${r2(x + w - 7 * u)}" y="${r2(y + h - 7 * u)}" width="${r2(14 * u)}" height="${r2(14 * u)}" rx="${r2(3 * u)}" fill="#e0a800" stroke="#fff" stroke-width="${r2(1.5 * u)}" style="cursor:nwse-resize"><title>Agrandir / réduire le schéma</title></rect>`
+      // poignée de rotation (rond au-dessus du schéma, comme une image dans Word)
+      + `<line x1="${r2(x + w / 2)}" y1="${r2(y - 4 * u)}" x2="${r2(x + w / 2)}" y2="${r2(y - 19 * u)}" stroke="#f08c00" stroke-width="${r2(1.5 * u)}" pointer-events="none"/>
+        <g data-schrot="1" style="cursor:grab"><title>Tourner le schéma (Maj : par 15°, double-clic : le remettre droit)</title><circle cx="${r2(x + w / 2)}" cy="${r2(y - 26 * u)}" r="${r2(8 * u)}" fill="#fff" stroke="#f08c00" stroke-width="${r2(2 * u)}"/>
+        <path d="M ${r2(x + w / 2 - 3.9 * u)} ${r2(y - 27 * u)} A ${r2(3.9 * u)} ${r2(3.9 * u)} 0 1 1 ${r2(x + w / 2)} ${r2(y - 22 * u)}" fill="none" stroke="#f08c00" stroke-width="${r2(1.6 * u)}"/><path d="M ${r2(x + w / 2 - 6.6 * u)} ${r2(y - 26 * u)} l ${r2(2.7 * u)} ${r2(2.6 * u)} l ${r2(2.7 * u)} ${r2(-2.6 * u)} z" fill="#f08c00"/></g></g>`;
   }
   const H = opts.page === undefined ? n * P.ph + (n - 1) * PGAP : P.ph;
   // DEFS : hachures et flèches disponibles sur toutes les pages (la légende en a besoin même sans le schéma).
@@ -2608,7 +2632,7 @@ function toPage(p0, y, h){
 pvBody.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   const t = e.target, g = t.closest('[data-block]');
-  const mode = t.dataset.crop ? 'crop' : t.dataset.sch ? 'scale' : t.dataset.schmove ? 'schmove' : g ? (t.closest('[data-h]')?.dataset.h || 'move') : null;
+  const mode = t.closest('[data-schrot]') ? 'schrot' : t.dataset.crop ? 'crop' : t.dataset.sch ? 'scale' : t.dataset.schmove ? 'schmove' : g ? (t.closest('[data-h]')?.dataset.h || 'move') : null;
   if (!mode) return;
   e.preventDefault();
   const now = Date.now(), key = mode + (t.dataset.crop || '') + (g?.dataset.block || '');
@@ -2619,11 +2643,10 @@ pvBody.addEventListener('pointerdown', e => {
   }
   if (dbl && mode === 'crop'){
     // Double-clic sur une poignée orange : on annule le rognage de ce côté sans changer la taille du dessin
-    pushHist(); const side = t.dataset.crop, cr = cropOf(), f = pvPage.f;
-    if (side === 'l') L.sch.x = r2(L.sch.x - cr.l * f); if (side === 't') L.sch.y = r2(L.sch.y - cr.t * f);
-    L.sch.w = r2(L.sch.w + (side === 'l' || side === 'r' ? cr[side] * f : 0));
-    L.crop = {...cr, [side]:0}; save(); showSheet(); return;
+    pushHist(); const side = t.dataset.crop, cr = cropOf(), f = pvPage.f, SIc = schemaInner(), nv = {...cr, [side]:0};
+    applyCrop(L, cr, nv, f, SIc.vw, SIc.vh); L.crop = nv; save(); showSheet(); return;
   }
+  if (dbl && mode === 'schrot'){ pushHist(); L.sch.rot = 0; save(); showSheet(); return; }   // double-clic sur la poignée de rotation du schéma : il se remet droit
   if (dbl && ['tl', 'tr', 'bl', 'br'].includes(mode)){
     // Double-clic sur un coin : le tableau prend la plus grande taille qui tient dans la page, calé dans la marge
     pushHist(); const k = g.dataset.block, P = pageDims(), D = infoData(), {w} = blockSize(k), d0 = blockMM(k, D, w, 1);
@@ -2641,22 +2664,34 @@ pvBody.addEventListener('pointermove', e => {
   if (!pvDrag) return;
   const d = pvDrag, dx = (e.clientX - d.sx) * d.mm, dy = (e.clientY - d.sy) * d.mm, L = doc.layout, L0 = d.L0, P = pageDims();
   d.moved = true;
+  // glissé de la souris ramené dans le repère du schéma (il peut être tourné)
+  const ang0 = L0.sch.rot || 0, ld = rotVec(dx, dy, -ang0), ldx = ld.x, ldy = ld.y;
   if (d.mode === 'schmove'){
     const pl = toPage((L0.sch.p || 0), L0.sch.y + dy, pvPage.ch * pvPage.f);
     L.sch.x = r2(L0.sch.x + dx); L.sch.y = pl.y; L.sch.p = pl.p;
+  } else if (d.mode === 'schrot'){
+    // Poignée de rotation du schéma : angle de la souris autour du centre du cadre (0° = poignée en haut). Aimantation sur les angles droits ; Maj = par 15°.
+    const rc = pvBody.querySelector('svg').getBoundingClientRect(), mx = (e.clientX - rc.left) * d.mm, my = (e.clientY - rc.top) * d.mm;
+    const cx = L0.sch.x + L0.sch.w / 2, cy = L0.sch.y + (L0.sch.p || 0) * pageStep() + pvPage.ch * pvPage.f / 2;
+    let ang = Math.atan2(mx - cx, -(my - cy)) * 180 / Math.PI;
+    if (e.shiftKey) ang = Math.round(ang / 15) * 15; else { const q = Math.round(ang / 90) * 90; if (Math.abs(ang - q) < 4) ang = q; }
+    ang = Math.round(ang * 10) / 10; if (ang <= -180) ang += 360;
+    L.sch.rot = Math.abs(ang) < 0.05 ? 0 : ang;
   } else if (d.mode === 'scale'){
-    L.sch.w = r2(clamp(L0.sch.w + Math.max(dx, dy * pvPage.cw / pvPage.ch), 30, P.pw * 2));
+    // Taille : le coin haut-gauche du cadre reste fixe sur la page, même tourné
+    const W0 = L0.sch.w, H0 = W0 * pvPage.ch / pvPage.cw, W1 = clamp(W0 + Math.max(ldx, ldy * pvPage.cw / pvPage.ch), 30, P.pw * 2), H1 = W1 * pvPage.ch / pvPage.cw;
+    const v = rotVec((W1 - W0) / 2, (H1 - H0) / 2, ang0);
+    L.sch.w = r2(W1); L.sch.x = r2(L0.sch.x + W0 / 2 + v.x - W1 / 2); L.sch.y = r2(L0.sch.y + H0 / 2 + v.y - H1 / 2);
   } else if (d.mode === 'crop'){
     // Rogner : le dessin garde sa taille ; ce qui est coupé disparaît, le reste ne bouge pas
     const o = {l:0, r:0, t:0, b:0, ...(L0.crop || {})}, c = {...o}, f = d.f, MIN = 120, vw = d.cache.SI.vw, vh = d.cache.SI.vh;
-    if (d.side === 'r') c.r = clamp(o.r - dx / f, 0, vw - o.l - MIN);
-    if (d.side === 'l') c.l = clamp(o.l + dx / f, 0, vw - o.r - MIN);
-    if (d.side === 'b') c.b = clamp(o.b - dy / f, 0, vh - o.t - MIN);
-    if (d.side === 't') c.t = clamp(o.t + dy / f, 0, vh - o.b - MIN);
+    if (d.side === 'r') c.r = clamp(o.r - ldx / f, 0, vw - o.l - MIN);
+    if (d.side === 'l') c.l = clamp(o.l + ldx / f, 0, vw - o.r - MIN);
+    if (d.side === 'b') c.b = clamp(o.b - ldy / f, 0, vh - o.t - MIN);
+    if (d.side === 't') c.t = clamp(o.t + ldy / f, 0, vh - o.b - MIN);
     for (const k of ['l', 'r', 't', 'b']) c[k] = Math.round(c[k]);
     L.crop = c;
-    L.sch.w = r2((vw - c.l - c.r) * f);
-    L.sch.x = r2(L0.sch.x + (c.l - o.l) * f); L.sch.y = r2(L0.sch.y + (c.t - o.t) * f);
+    L.sch = {...L.sch, x:L0.sch.x, y:L0.sch.y, w:L0.sch.w}; applyCrop(L, o, c, f, vw, vh);
     d.cache.SI = schemaInner();   // les cotes se recalent sur le nouveau bord
   } else {
     const k = d.key, sz0 = L0.size?.[k] || {w:BLOCKS[k].w, s:1}, p0 = L0.pos?.[k] || {x:P.m, y:P.m};
