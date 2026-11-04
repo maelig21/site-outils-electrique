@@ -130,11 +130,38 @@
     #planche { display: block; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
+  .onglets-tel { display: none; }
   @media (max-width: 860px) {
-    .travail { grid-template-columns: 1fr; overflow-y: auto; }
-    .gauche { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
-    .centre { overflow: visible; }
-    body { overflow: auto; }
+    body { overflow: auto; padding-bottom: 64px; }
+    .travail, .travail.avec-panneau { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+    .gauche, .centre { min-width: 0; overflow: visible; }
+    .gauche { border-right: 0; padding: 14px 14px 24px; }
+    .centre { padding: 10px; gap: 10px; }
+    .carte { padding: 12px; }
+    /* un seul écran à la fois : le coffret, ou les réglages (onglets en bas) */
+    body[data-vue="coffret"] .gauche { display: none; }
+    body[data-vue="reglages"] .centre { display: none; }
+    .onglets-tel { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--bar); box-shadow: 0 -2px 10px rgba(0,0,0,.25); padding-bottom: env(safe-area-inset-bottom); }
+    .onglets-tel button { flex: 1; border: 0; background: none; color: #cfd6da; padding: 11px 6px; font-size: 15px; font-weight: 600; font-family: "Barlow Semi Condensed", Barlow, sans-serif; min-height: 52px; border-top: 3px solid transparent; cursor: pointer; }
+    .onglets-tel button.on { color: #fff; border-top-color: var(--accent); background: rgba(255,255,255,.08); }
+    /* barre du haut : titre, puis boutons sur une ligne qui défile */
+    .barre { padding: 8px 10px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; position: sticky; top: 0; z-index: 25; }
+    .barre .titre { font-size: 17px; white-space: nowrap; margin-right: 2px; }
+    .barre .info { display: none; }
+    .barre .btn { flex: none; padding: 9px 12px; font-size: 14px; }
+    /* champs lisibles et faciles à toucher */
+    input, select, textarea { font-size: 16px; }
+    .choix button { min-width: 48px; min-height: 44px; font-size: 16px; }
+    .btn.petit { min-height: 40px; padding: 8px 12px; }
+    .ton { width: 40px; height: 40px; }
+    .chip { padding: 8px 13px; font-size: 14px; }
+    .edit { grid-template-columns: 1fr 1fr; }
+    .edit > :first-child { grid-column: 1 / -1; }
+    .coffret-zone svg { min-width: 760px; }
+    #carte-coffret > .note:not(#coffret-titre) { font-size: 12.5px; }
+    /* panneau de l'étiquette : tiroir en bas de l'écran, au-dessus des onglets */
+    .travail.avec-panneau .centre { padding-bottom: 62vh; }
+    .droite { position: fixed; left: 0; right: 0; bottom: 52px; width: auto; max-height: 62vh; border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.3); z-index: 28; padding-bottom: 20px; }
   }
 </style>
 </head>
@@ -207,6 +234,7 @@
   </main>
   <aside class="droite" id="panneau" hidden aria-label="Configuration de l'étiquette"></aside>
 </div>
+<nav class="onglets-tel" aria-label="Affichage sur téléphone"><button type="button" data-vue="coffret" class="on">🗄 Coffret</button><button type="button" data-vue="reglages">⚙ Réglages</button></nav>
 <div id="planche" aria-hidden="true"></div>
 <dialog id="fen-appli" class="fen-appli">
   <div class="appli-tete"><h2 style="margin:0">Sélectionner l'application</h2><button class="btn petit" id="appli-fermer" type="button">Fermer</button></div>
@@ -970,6 +998,12 @@ $('#ligne-liste').addEventListener('click', async e => {
 // ---------------------------------------------------------------- démarrage
 const brouillon = mem.lire('brouillon', null);
 try { charger(brouillon); } catch (e) { doc = nouveauDoc(); tout(); }
+// téléphone : onglets Coffret / Réglages (sans effet sur grand écran)
+(function () {
+  const montrer = v => { document.body.dataset.vue = v; document.querySelectorAll('.onglets-tel button').forEach(b => b.classList.toggle('on', b.dataset.vue === v)); window.scrollTo(0, 0); };
+  document.querySelectorAll('.onglets-tel button').forEach(b => b.addEventListener('click', () => montrer(b.dataset.vue)));
+  document.body.dataset.vue = 'coffret';
+})();
 </script>
 </body>
 </html>
