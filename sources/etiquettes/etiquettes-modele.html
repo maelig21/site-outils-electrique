@@ -164,6 +164,7 @@
       <label class="champ">Gabarit<select id="gabarit"></select></label>
       <label class="champ">Largeur d'un module (mm)<input id="pas" type="number" min="10" max="30" step="0.1"></label>
       <label class="champ">Hauteur des étiquettes (mm)<input id="hauteur" type="number" min="5" max="60" step="0.5"></label>
+      <div class="choix" id="choix-hauteur" style="margin:-2px 0 8px"><button type="button" data-haut="12">12</button><button type="button" data-haut="15">15</button><button type="button" data-haut="20">20</button><button type="button" data-haut="25">25</button><button type="button" data-haut="30">30</button><button type="button" data-haut="35">35</button></div>
       <label class="champ">Retrait de découpe (mm)<input id="retrait" type="number" min="0" max="3" step="0.1"></label>
       <div class="fixe">Largeur d'une étiquette = <b>modules × largeur du module − retrait</b>. Ces valeurs sont <b>imprimées telles quelles, en millimètres</b> : l'application ne réduit jamais les étiquettes. Mesurez votre coffret ou votre porte-étiquette et enregistrez le gabarit.</div>
       <button class="btn petit" id="gab-enreg" style="margin-top:8px">Enregistrer ce gabarit…</button>
@@ -295,7 +296,7 @@ const ATTR_ICONE = 'fill="none" stroke="#000" stroke-width="1.6" stroke-linecap=
 const iconeSvg = (cle, x, y, s, col) => `<svg x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 24 24" ${ATTR_ICONE.replace('#000', col || '#000')} pointer-events="none">${ICONES[cle][1]}</svg>`;
 
 // Gabarits : largeur d'un module, hauteur et retrait de découpe. Les gabarits « maison » sont enregistrés dans ce navigateur.
-const GABARITS_BASE = [{ nom: 'Standard — module DIN de 17,5 mm', pas: 17.5, hauteur: 15, retrait: 0 }, { nom: 'Pas de 18 mm (certains coffrets)', pas: 18, hauteur: 15, retrait: 0 }];
+const GABARITS_BASE = [{ nom: 'Standard — module 17,5 mm, étiquette de 30 mm (porte-étiquette de coffret)', pas: 17.5, hauteur: 30, retrait: 0 }, { nom: 'Module 17,5 mm, étiquette de 25 mm', pas: 17.5, hauteur: 25, retrait: 0 }, { nom: 'Module 17,5 mm, étiquette de 15 mm', pas: 17.5, hauteur: 15, retrait: 0 }, { nom: 'Module 17,5 mm, étiquette fine de 12 mm', pas: 17.5, hauteur: 12, retrait: 0 }, { nom: 'Pas de 18 mm (certains coffrets), étiquette de 30 mm', pas: 18, hauteur: 30, retrait: 0 }];
 const gabaritsPerso = () => mem.lire('gabarits', []);
 const tousGabarits = () => GABARITS_BASE.concat(gabaritsPerso());
 const $ = s => document.querySelector(s);
@@ -306,7 +307,7 @@ const mem = { lire(c, d) { try { const v = localStorage.getItem('mev:etiquettes:
 let doc, sel = null;                                      // sel = { r: id rangée, a: id appareil }
 
 function nouveauDoc() {
-  const d = { format: 'etiquettes-tableau', version: 2, nom: 'Tableau', pas: PAS_DEFAUT, hauteur: 15, retrait: 0, couleurs: true, vides: false, orientation: 'paysage', rangees: [], appareils: [], photo: null, photoRatio: 0.75, suivant: 1 };
+  const d = { format: 'etiquettes-tableau', version: 2, nom: 'Tableau', pas: PAS_DEFAUT, hauteur: 30, retrait: 0, couleurs: true, vides: false, orientation: 'paysage', rangees: [], appareils: [], photo: null, photoRatio: 0.75, suivant: 1 };
   d.rangees.push(rangeeNeuve(d, 13, 0));
   return d;
 }
@@ -338,18 +339,30 @@ function libre(rid, debut, largeur, sauf) {
 function policeMm(texte, largeurMm, hauteurMm) {
   const lignes = String(texte || '').split('\n'), n = Math.max(lignes.length, 1), car = Math.max(...lignes.map(l => l.length), 1);
   const parLargeur = (largeurMm - 1.2) / (car * 0.55), parHauteur = (hauteurMm - 1.2) / (n * 1.18);
-  return Math.max(1.6, Math.min(4.4, parLargeur, parHauteur));
+  return Math.max(1.6, Math.min(5, parLargeur, parHauteur));
+}
+// Retour à la ligne automatique : un nom long (« Interrupteur différentiel ») est coupé aux espaces en 2 ou 3 lignes si la police peut alors être plus grande. Un retour à la ligne tapé à la main est respecté.
+function texteAjuste(texte, w, h) {
+  const t = String(texte || '').trim(); if (!t || t.includes('\n')) return t;
+  const mots = t.split(/\s+/); if (mots.length < 2) return t;
+  let meilleur = t, fs = policeMm(t, w, h);
+  const essai = lignes => { const c = lignes.join('\n'), f = policeMm(c, w, h); if (f > fs + 0.05) { meilleur = c; fs = f; } };
+  for (let i = 1; i < mots.length; i++) {
+    essai([mots.slice(0, i).join(' '), mots.slice(i).join(' ')]);
+    for (let j = i + 1; j < mots.length; j++) essai([mots.slice(0, i).join(' '), mots.slice(i, j).join(' '), mots.slice(j).join(' ')]);
+  }
+  return meilleur;
 }
 // Disposition d'une étiquette (en mm, depuis son coin haut-gauche) : en haut le pictogramme et le nom de l'application (image à gauche du texte si la largeur le permet, sinon au-dessus),
 // en bas une bande de couleur où s'écrit l'emplacement (cuisine, garage…).
 function agencement(a) {
   const W = largeurMm(a), H = doc.hauteur, ic = a.icone && ICONES[a.icone] ? a.icone : null, nom = String(a.texte || '').trim(), emp = String(a.emplacement || '').trim();
-  if (!ic && !nom && !emp) { const hv = Math.max(2.4, Math.min(3.8, H * 0.26)); return { W, H, bande: { x: 0, y: H - hv, w: W, h: hv, texte: '' }, texte: { x: 0, y: 0, w: W, h: H - hv } }; }   // case vide : la bande de couleur est quand même imprimée
-  const hb = Math.max(2.4, Math.min(3.8, H * 0.26)), Hh = H - hb, bande = { x: 0, y: Hh, w: W, h: hb, texte: emp };
+  if (!ic && !nom && !emp) { const hv = Math.max(2.4, Math.min(5, H * 0.18)); return { W, H, bande: { x: 0, y: H - hv, w: W, h: hv, texte: '' }, texte: { x: 0, y: 0, w: W, h: H - hv } }; }   // case vide : la bande de couleur est quand même imprimée
+  const hb = Math.max(2.4, Math.min(5, H * 0.18)), Hh = H - hb, bande = { x: 0, y: Hh, w: W, h: hb, texte: emp };
   if (!ic) return { W, H, bande, texte: { x: 0, y: 0, w: W, h: Hh } };
-  if (!nom) { const s = Math.max(2, Math.min(Hh - 1.6, W - 2, 10)); return { W, H, bande, icone: { x: (W - s) / 2, y: (Hh - s) / 2, s }, texte: { x: 0, y: 0, w: W, h: Hh } }; }
-  if (W >= 30) { const s = Math.min(Hh - 2, 8); return { W, H, bande, icone: { x: 1.2, y: (Hh - s) / 2, s }, texte: { x: s + 2.4, y: 0, w: W - s - 3.6, h: Hh } }; }
-  const s = Math.max(2, Math.min(W - 2.4, Hh * 0.5, 7)); return { W, H, bande, icone: { x: (W - s) / 2, y: 0.6, s }, texte: { x: 0, y: s + 0.9, w: W, h: Math.max(2, Hh - s - 1.2) } };
+  if (!nom) { const s = Math.max(2, Math.min(Hh - 1.6, W - 2, 14)); return { W, H, bande, icone: { x: (W - s) / 2, y: (Hh - s) / 2, s }, texte: { x: 0, y: 0, w: W, h: Hh } }; }
+  if (W >= 30) { const s = Math.min(Hh - 2, 12); return { W, H, bande, icone: { x: 1.2, y: (Hh - s) / 2, s }, texte: { x: s + 2.4, y: 0, w: W - s - 3.6, h: Hh } }; }
+  const s = Math.max(2, Math.min(W - 2.4, Hh * 0.5, 10)); return { W, H, bande, icone: { x: (W - s) / 2, y: 0.6, s }, texte: { x: 0, y: s + 0.9, w: W, h: Math.max(2, Hh - s - 1.2) } };
 }
 const couleurIcone = a => doc.couleurs ? TONS[tonCle(a)][1] : '#000';
 const policeBande = (L) => Math.max(1.4, Math.min(L.bande.h * 0.62, (L.W - 1) / (Math.max(L.bande.texte.length, 1) * 0.55)));
@@ -357,7 +370,7 @@ function contenuSvg(a, x, y0, k) {                        // dessin d'une étiqu
   const L = agencement(a); let s = '';
   if (L.icone) s += iconeSvg(a.icone, x + L.icone.x * k, y0 + L.icone.y * k, L.icone.s * k, couleurIcone(a));
   if (String(a.texte || '').trim()) {
-    const lignes = String(a.texte).split('\n'), fs = policeMm(a.texte, L.texte.w, L.texte.h) * k, cx = x + (L.texte.x + L.texte.w / 2) * k, cy = y0 + (L.texte.y + L.texte.h / 2) * k;
+    const aj = texteAjuste(a.texte, L.texte.w, L.texte.h), lignes = aj.split('\n'), fs = policeMm(aj, L.texte.w, L.texte.h) * k, cx = x + (L.texte.x + L.texte.w / 2) * k, cy = y0 + (L.texte.y + L.texte.h / 2) * k;
     const y = cy - ((lignes.length - 1) * fs * 1.15) / 2 + fs * 0.35;
     s += `<text text-anchor="middle" font-family="Arial" font-size="${fs}" fill="#000" pointer-events="none">${lignes.map((l, i) => `<tspan x="${cx}" y="${y + i * fs * 1.15}">${esc(l)}</tspan>`).join('')}</text>`;
   }
@@ -388,6 +401,7 @@ function dessinerGauche() {
   $('#gabarit').value = String(cur); $('#gab-suppr').hidden = cur < GABARITS_BASE.length;
   const nMax = Math.max(...doc.rangees.map(r => r.modules));
   $('#nb-rangees').value = doc.rangees.length; $('#nb-modules').value = nMax; $('#vue').value = vueCoffret();
+  document.querySelectorAll('[data-haut]').forEach(b => b.classList.toggle('on', +b.dataset.haut === doc.hauteur));
   document.querySelectorAll('[data-mods]').forEach(b => b.classList.toggle('on', +b.dataset.mods === nMax)); document.querySelectorAll('[data-nbr]').forEach(b => b.classList.toggle('on', +b.dataset.nbr === doc.rangees.length));
   $('#coffret-info').innerHTML = `<b>${doc.rangees.length}</b> rangée${doc.rangees.length > 1 ? 's' : ''} de <b>${nMax}</b> modules : largeur du rail <b>${(nMax * doc.pas).toLocaleString('fr-FR')} mm</b> (${nMax} × ${doc.pas.toLocaleString('fr-FR')} mm).`;
 }
@@ -399,6 +413,7 @@ function reglage(champ, min, max) {                       // largeur de module, 
   });
 }
 reglage('pas', 10, 30); reglage('hauteur', 5, 60); reglage('retrait', 0, 3);
+document.querySelectorAll('[data-haut]').forEach(b => b.addEventListener('click', () => { doc.hauteur = +b.dataset.haut; tout(); }));
 $('#gabarit').addEventListener('change', e => {
   const g = tousGabarits()[+e.target.value]; if (!g) return;
   if (doc.appareils.length && (g.pas !== doc.pas) && !confirm('Changer la largeur du module modifie la largeur de toutes les étiquettes. Continuer ?')) { dessinerGauche(); return; }
@@ -789,9 +804,9 @@ function imprimer(testSeulement) {
     if (!doc.sansVides) libresDe(r, 0.01).forEach(([d, f]) => liste.push({ debut: d, largeur: f - d, texte: '', ton: 'vert', fond: '#fff' }));   // cadres des modules libres, un par module : repères de découpe et futurs appareils
     liste.sort((x, y) => x.debut - y.debut); if (!liste.length) return;
     h += `<div class="p-rangee"><div class="p-titre">Rangée ${i + 1} — ${r.modules} modules</div><div class="p-ligne">` + liste.map(a => {
-      const L = agencement(a), fs = policeMm(a.texte, L.texte.w, L.texte.h);
+      const L = agencement(a), aj = texteAjuste(a.texte, L.texte.w, L.texte.h), fs = policeMm(aj, L.texte.w, L.texte.h);
       const ico = L.icone ? `<svg class="p-ico" style="left:${L.icone.x}mm;top:${L.icone.y}mm;width:${L.icone.s}mm;height:${L.icone.s}mm" viewBox="0 0 24 24" ${ATTR_ICONE.replace('#000', couleurIcone(a))}>${ICONES[a.icone][1]}</svg>` : '';
-      const txt = String(a.texte || '').trim() ? `<div class="p-txt" style="left:${L.texte.x}mm;top:${L.texte.y}mm;width:${L.texte.w}mm;height:${L.texte.h}mm;font-size:${fs.toFixed(2)}mm">${esc(a.texte).split('\n').join('<br>')}</div>` : '';
+      const txt = String(a.texte || '').trim() ? `<div class="p-txt" style="left:${L.texte.x}mm;top:${L.texte.y}mm;width:${L.texte.w}mm;height:${L.texte.h}mm;font-size:${fs.toFixed(2)}mm">${esc(aj).split('\n').join('<br>')}</div>` : '';
       const bande = L.bande ? `<div class="p-bande" style="top:${L.bande.y}mm;height:${L.bande.h}mm;background:${tonHex(a)};font-size:${policeBande(L).toFixed(2)}mm">${esc(L.bande.texte)}</div>` : '';
       return `<div class="p-eti" style="width:${L.W}mm;height:${L.H}mm;background:${a.fond}">${ico}${txt}${bande}</div>`;
     }).join('') + '</div></div>';
