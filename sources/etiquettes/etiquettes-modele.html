@@ -316,8 +316,21 @@ function rangeeNeuve(d, modules, i) {
 const rangee = id => doc.rangees.find(r => r.id === id);
 const largeurMm = a => a.largeur * doc.pas - doc.retrait;      // largeur réelle imprimée d'une étiquette
 const appareilsDe = id => doc.appareils.filter(a => a.rangee === id).sort((x, y) => x.debut - y.debut);
+// Morceaux libres d'une rangée, découpés module par module (demi-modules compris) : [début, fin] d'au moins un demi-module, cliquables pour poser une étiquette.
+function libresDe(r) {
+  const occ = appareilsDe(r.id), EPS = 1e-9, morceaux = [];
+  for (let k = 0; k < r.modules; k++) {
+    let cur = k;
+    for (const o of occ) {
+      const d = Math.max(o.debut, k), f = Math.min(o.debut + o.largeur, k + 1); if (f <= d + EPS) continue;
+      if (d > cur + 0.5 - EPS) morceaux.push([cur, d]); cur = Math.max(cur, f);
+    }
+    if (k + 1 > cur + 0.5 - EPS) morceaux.push([cur, k + 1]);
+  }
+  return morceaux;
+}
 function libre(rid, debut, largeur, sauf) {
-  const r = rangee(rid); if (!r || debut < 0 || largeur < 1 || debut + largeur > r.modules) return false;
+  const r = rangee(rid); if (!r || debut < 0 || largeur < 0.5 || debut + largeur > r.modules) return false;
   return !doc.appareils.some(a => a.rangee === rid && a.id !== sauf && a.debut < debut + largeur && debut < a.debut + a.largeur);
 }
 
@@ -454,9 +467,11 @@ function goulotteSvg(x, y, l, pas, numeros, nb) {         // goulotte à peignes
   if (numeros) for (let k = 0; k < nb; k++) s += `<rect x="${x + (k + 0.5) * pas - 3.2}" y="${y + 6.5}" width="6.4" height="8.4" rx="1.2" fill="#f4f6f7" opacity=".92"/><text x="${x + (k + 0.5) * pas}" y="${y + 13}" text-anchor="middle" font-size="5.6" font-family="Arial" fill="#5a676d" pointer-events="none">${k + 1}</text>`;
   return s;
 }
+let geomCof = { mx: 38, haut: 22, pitch: 166 };           // repères du dessin du coffret (mm), pour la poignée de taille
 function dessinerCoffret() {
   const svg = $('#coffret-svg'), pas = doc.pas, nMax = Math.max(...doc.rangees.map(r => r.modules)), vue = vueCoffret(), n = doc.rangees.length;
   const mx = 38, haut = 22, bas = 20, hEt = doc.hauteur, pitch = 138 + hEt + 16, L = nMax * pas, W = L + 2 * mx, H = haut + n * pitch + bas - 16;
+  geomCof = { mx, haut, pitch };
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.style.maxWidth = Math.min(1100, Math.max(520, W * 4)) + 'px';
   $('#coffret-titre').textContent = `${doc.nom} — ${n} rangée${n > 1 ? 's' : ''} × ${nMax} modules (${L.toLocaleString('fr-FR')} mm)`;
   let s = DEFS_COFFRET + `<g filter="url(#ombre)"><rect x="3" y="3" width="${W - 6}" height="${H - 6}" rx="9" fill="url(#gCoffret)" stroke="#7b8991" stroke-width="2.6"/></g>
@@ -478,13 +493,16 @@ function dessinerCoffret() {
       for (const sx of [x0 - 6, x0 + Lr + 6]) s += `<circle cx="${sx}" cy="${y0 + 11}" r="1.8" fill="#aab3b8" stroke="#7d898f" stroke-width=".3"/><circle cx="${sx}" cy="${y0 + 115}" r="1.8" fill="#aab3b8" stroke="#7d898f" stroke-width=".3"/>`;
     }
     s += `<rect x="${x0}" y="${strip}" width="${Lr}" height="${hEt}" rx=".8" fill="#fff" stroke="#8f9aa0" stroke-width=".5"/>`;
+    let poignees = '';
     liste.forEach(a => {
       const x = x0 + a.debut * pas, w = a.largeur * pas, on = sel && sel.a === a.id;
       s += `<g data-ap="${a.id}" style="cursor:pointer"><rect x="${x}" y="${strip}" width="${w}" height="${hEt}" fill="#fff" stroke="#333" stroke-width=".4"/>${contenuSvg(a, x, strip, 1)}</g>`;
       if (on) s += `<rect x="${x - 0.4}" y="${y0 + 23}" width="${w + 0.8}" height="88" rx="2" fill="none" stroke="#2F7DE1" stroke-width="1.8" pointer-events="none"/><rect x="${x - 0.4}" y="${strip - 0.4}" width="${w + 0.8}" height="${hEt + 0.8}" fill="none" stroke="#2F7DE1" stroke-width="1.5" pointer-events="none"/>`;
+      if (on) poignees += `<rect data-ch="${a.id}" data-ri="${i}" x="${x + w - 2.8}" y="${y0 + 42}" width="5.6" height="46" rx="2.8" fill="#2F7DE1" stroke="#fff" stroke-width=".9" style="cursor:ew-resize"><title>Tirer pour agrandir ou réduire (par demi-module)</title></rect><rect data-ch="${a.id}" data-ri="${i}" x="${x + w - 2.8}" y="${strip + hEt * 0.15}" width="5.6" height="${hEt * 0.7}" rx="2.8" fill="#2F7DE1" stroke="#fff" stroke-width=".9" style="cursor:ew-resize"><title>Tirer pour agrandir ou réduire (par demi-module)</title></rect>`;
     });
-    for (let k = 0; k < r.modules; k++) if (libre(r.id, k, 1))
-      s += `<rect class="slot" data-slot="${r.id}:${k}" x="${x0 + k * pas}" y="${y0 + 25}" width="${pas}" height="85" fill="transparent" stroke="${vue === 'interieur' ? '#aab4ba' : 'none'}" stroke-width=".35" stroke-dasharray="2 2"><title>Emplacement libre : cliquer pour poser une étiquette</title></rect>`;
+    for (const [d0, f0] of libresDe(r))
+      s += `<rect class="slot" data-slot="${r.id}:${d0}:${f0 - d0}" x="${x0 + d0 * pas}" y="${y0 + 25}" width="${(f0 - d0) * pas}" height="85" fill="transparent" stroke="${vue === 'interieur' ? '#aab4ba' : 'none'}" stroke-width=".35" stroke-dasharray="2 2"><title>Emplacement libre : cliquer pour poser une étiquette</title></rect>`;
+    s += poignees;
   });
   if (vue === 'porte') {                                  // porte vitrée : vitre fumée, charnières à gauche, poignée à droite
     s += `<g pointer-events="none"><rect x="9" y="9" width="${W - 18}" height="${H - 18}" rx="5" fill="url(#gVitre)" stroke="#9aa5ab" stroke-width="3.2"/>
@@ -495,20 +513,40 @@ function dessinerCoffret() {
   }
   svg.innerHTML = s;
 }
+let redimCof = null;                                      // taille d'une étiquette tirée à la poignée, directement sur le coffret
+function largeurCoffret(e) {                              // largeur voulue (par demi-module) d'après la position de la souris sur le dessin
+  const svg = $('#coffret-svg'), rc = svg.getBoundingClientRect(), mm = (e.clientX - rc.left) * svg.viewBox.baseVal.width / rc.width, d = redimCof.a;
+  return Math.max(0.5, Math.min(rangee(d.rangee).modules - d.debut, Math.round(((mm - geomCof.mx) / doc.pas - d.debut) * 2) / 2));
+}
 $('#coffret-svg').addEventListener('pointerdown', e => {
-  const ap = e.target.closest('[data-ap]'), sl = e.target.closest('[data-slot]');
+  const ap = e.target.closest('[data-ap]'), sl = e.target.closest('[data-slot]'), ch = e.target.closest('[data-ch]');
+  if (ch) {                                               // poignée bleue : agrandir / réduire
+    const a = doc.appareils.find(x => x.id === +ch.dataset.ch); if (!a) return;
+    redimCof = { a, nl: a.largeur, ri: +ch.dataset.ri }; e.preventDefault();
+    try { $('#coffret-svg').setPointerCapture(e.pointerId); } catch (x) { /* pointeur non capturable */ } return;
+  }
   if (ap) {                                               // appareil : on le sélectionne, son panneau de configuration s'affiche à droite
     const a = doc.appareils.find(x => x.id === +ap.dataset.ap); if (!a) return;
     sel = { r: a.rangee, a: a.id }; rafraichir();
     return;
   }
-  if (sl) {                                               // emplacement libre : une étiquette d'un module (à agrandir ensuite)
-    const [rid, k] = sl.dataset.slot.split(':').map(Number); if (!libre(rid, k, 1)) return;
-    const a = { id: doc.suivant++, rangee: rid, debut: k, largeur: 1, texte: '' };
+  if (sl) {                                               // emplacement libre : une étiquette de la taille du morceau libre (un module au plus), à agrandir ensuite
+    const [rid, d, l] = sl.dataset.slot.split(':').map(Number); if (!libre(rid, d, l)) return;
+    const a = { id: doc.suivant++, rangee: rid, debut: d, largeur: l, texte: '' };
     doc.appareils.push(a); sel = { r: rid, a: a.id }; rafraichir();
     const t = document.querySelector('[data-e="' + a.id + '"] textarea'); if (t) t.focus();
   }
 });
+$('#coffret-svg').addEventListener('pointermove', e => {
+  if (!redimCof) return;
+  const nl = largeurCoffret(e); if (nl === redimCof.nl) return; redimCof.nl = nl;
+  const svg = $('#coffret-svg'); let t = svg.querySelector('.prev');   // aperçu : un rectangle, le dessin n'est pas refait pendant le geste
+  if (!t) { t = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); t.setAttribute('class', 'prev'); t.setAttribute('fill', '#2F7DE1'); t.setAttribute('fill-opacity', '.25'); t.setAttribute('stroke', '#2F7DE1'); t.setAttribute('stroke-width', '1.2'); t.setAttribute('pointer-events', 'none'); svg.appendChild(t); }
+  const y0 = geomCof.haut + redimCof.ri * geomCof.pitch + 23;
+  t.setAttribute('x', geomCof.mx + redimCof.a.debut * doc.pas); t.setAttribute('y', y0); t.setAttribute('width', nl * doc.pas); t.setAttribute('height', 88);
+});
+const finRedimCof = () => { if (!redimCof) return; const d = redimCof; redimCof = null; if (d.nl !== d.a.largeur) appliquerLargeur(d.a, d.nl, true); rafraichir(); };
+$('#coffret-svg').addEventListener('pointerup', finRedimCof); $('#coffret-svg').addEventListener('pointercancel', finRedimCof);
 
 // ---------------------------------------------------------------- rangées et appareils
 const PX = 54;                                            // affichage : un module = 54 px
@@ -604,9 +642,15 @@ function majPrevis(rid, debut, largeur) {
   t.setAttribute('x', debut * PX); t.setAttribute('y', 18); t.setAttribute('width', largeur * PX); t.setAttribute('height', doc.hauteur * pxMm());
 }
 // Agrandir une étiquette POUSSE les étiquettes de droite (elles gardent leur largeur) ; seules celles qui sortiraient au bout de la rangée sont supprimées.
+// La réduire RAMÈNE celles qui la touchaient : pas de trou laissé derrière elle.
 function appliquerLargeur(a, nl, confirmer) {
   const r = rangee(a.rangee); nl = Math.max(0.5, Math.min(nl, r.modules - a.debut));
   const droite = appareilsDe(a.rangee).filter(x => x !== a && x.debut >= a.debut + a.largeur - 1e-9);
+  if (nl < a.largeur) {
+    let bout = a.debut + a.largeur;
+    for (const x of droite) { if (Math.abs(x.debut - bout) > 1e-9) break; bout = x.debut + x.largeur; x.debut += nl - a.largeur; }
+    a.largeur = nl; return true;
+  }
   let fin = a.debut + nl; const decales = new Map();
   for (const x of droite) { const d = Math.max(x.debut, fin); decales.set(x, d); fin = d + x.largeur; }
   const perdues = droite.filter(x => decales.get(x) + x.largeur > r.modules + 1e-9);
@@ -637,7 +681,12 @@ centre.addEventListener('pointerdown', e => {
   const r = rangee(+svg.dataset.r), a = e.target.closest('[data-a]'), poignee = e.target.closest('[data-h]');
   if (poignee) { const ap = doc.appareils.find(x => x.id === +poignee.dataset.h); redim = { a: ap, r, nl: ap.largeur }; try { svg.setPointerCapture(e.pointerId); } catch (x) { /* pointeur non capturable */ } return; }
   if (a) { sel = { r: r.id, a: +a.dataset.a }; rafraichir(); return; }
-  const i = cellule(e, r); if (!libre(r.id, i, 1)) return;
+  const i = cellule(e, r);
+  if (!libre(r.id, i, 1)) {                               // module en partie occupé : on peut quand même poser une étiquette sur le morceau libre (≥ ½ module)
+    const b = svg.getBoundingClientRect(), fx = (e.clientX - b.left) / (b.width / r.modules), p = libresDe(r).find(q => fx >= q[0] && fx < q[1]);
+    if (p) { const n = { id: doc.suivant++, rangee: r.id, debut: p[0], largeur: p[1] - p[0], texte: '' }; doc.appareils.push(n); sel = { r: r.id, a: n.id }; rafraichir(); }
+    return;
+  }
   glisse = { r: r.id, from: i, to: i }; try { svg.setPointerCapture(e.pointerId); } catch (x) { /* pointeur non capturable */ } majGlisse(glisse);
 });
 centre.addEventListener('pointermove', e => {
@@ -711,7 +760,7 @@ centre.addEventListener('click', e => {
     if (v) { sel = { r: v.rangee, a: v.id }; rafraichir(); } return;
   }
   if (b.dataset.act === 'plus') { appliquerLargeur(a, a.largeur + 0.5, true); rafraichir(); return; }
-  if (b.dataset.act === 'moins') { if (a.largeur > 0.5) a.largeur -= 0.5; rafraichir(); return; }
+  if (b.dataset.act === 'moins') { appliquerLargeur(a, a.largeur - 0.5, false); rafraichir(); return; }
   if (b.dataset.act === 'fusionner') { fusionner(a); rafraichir(); return; }
   if (b.dataset.act === 'supprimer') { doc.appareils = doc.appareils.filter(x => x !== a); sel = null; rafraichir(); }
   if (b.dataset.act === 'dupliquer') {
