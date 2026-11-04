@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MEV – Maquette Électrique Virtuelle</title>
-<link rel="icon" href="favicon.ico" sizes="48x48">
-<link rel="icon" href="favicon-192.png" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" href="logo-mev.webp" type="image/webp">
+<link rel="icon" href="favicon.ico?v=2" sizes="48x48">
+<link rel="icon" href="favicon-192.png?v=2" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="icon" href="logo-mev.webp?v=2" type="image/webp">
 <!--
   Page d'accueil + menu. Les applications restent des fichiers indépendants (dossier applications/),
   affichés sous le menu dans des cadres : on peut mettre à jour l'une sans toucher aux autres.
@@ -28,7 +28,7 @@
 
   /* ---- barre de menu */
   header { position: fixed; inset: 0 0 auto 0; height: var(--h); background: var(--barre); color: #fff; display: flex; align-items: center; gap: 10px; padding: 0 14px; z-index: 10; }
-  .logo { width: 38px; height: 38px; flex: none; cursor: pointer; background: #000 url(logo-mev.webp) center / cover; border-radius: 9px; }
+  .logo { width: 38px; height: 38px; flex: none; cursor: pointer; background: #000 url(logo-mev.webp?v=2) center / cover; border-radius: 9px; }
   .nom { min-width: 120px; cursor: pointer; font: 600 22px "Barlow Semi Condensed", Barlow, sans-serif; letter-spacing: .04em; }
   nav { display: flex; gap: 4px; overflow-x: auto; flex: 1; scrollbar-width: none; }
   nav button { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; color: var(--barre-txt); font: 600 15px "Barlow Semi Condensed", Barlow, sans-serif; padding: 0 14px; height: 40px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
@@ -49,7 +49,7 @@
   #accueil { overflow-y: auto; overflow-x: hidden; }
   .page { max-width: 1120px; margin: 0 auto; padding: 34px 20px 44px; }
   .entete { display: flex; align-items: center; gap: 18px; margin-bottom: 28px; }
-  .entete .logo-grand { width: 96px; height: 96px; flex: none; background: #000 url(logo-mev.webp) center / cover; border-radius: 18px; }
+  .entete .logo-grand { width: 96px; height: 96px; flex: none; background: #000 url(logo-mev.webp?v=2) center / cover; border-radius: 18px; }
   h1 { font: 600 34px/1.1 "Barlow Semi Condensed", Barlow, sans-serif; margin: 0 0 6px; }
   .intro { color: var(--texte-2); font-size: 17px; margin: 0; max-width: 760px; line-height: 1.45; }
   .cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; }
