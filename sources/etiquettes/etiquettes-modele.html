@@ -146,7 +146,8 @@
     .onglets-tel button.on { color: #fff; border-top-color: var(--accent); background: rgba(255,255,255,.08); }
     /* barre du haut : titre, puis boutons sur une ligne qui défile */
     .barre { padding: 8px 10px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; position: sticky; top: 0; z-index: 25; }
-    .barre .titre { font-size: 17px; white-space: nowrap; margin-right: 2px; }
+    .barre .titre { font-size: 16px; white-space: nowrap; margin-right: 2px; }
+    .barre .btn { font-size: 13.5px; }
     .barre .info { display: none; }
     .barre .btn { flex: none; padding: 9px 12px; font-size: 14px; }
     /* champs lisibles et faciles à toucher */
@@ -160,8 +161,16 @@
     .coffret-zone svg { min-width: 760px; }
     #carte-coffret > .note:not(#coffret-titre) { font-size: 12.5px; }
     /* panneau de l'étiquette : tiroir en bas de l'écran, au-dessus des onglets */
-    .travail.avec-panneau .centre { padding-bottom: 62vh; }
-    .droite { position: fixed; left: 0; right: 0; bottom: 52px; width: auto; max-height: 62vh; border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.3); z-index: 28; padding-bottom: 20px; }
+    .travail.avec-panneau .centre { padding-bottom: 48vh; }
+    .barre { position: static; }
+    .note { font-size: 13px; }
+    /* en-tête d'une rangée : titre, couleurs, puis boutons, chacun sur sa ligne */
+    .rang-titre { flex-direction: column; align-items: stretch; gap: 8px; }
+    .rang-titre h2 { font-size: 18px; }
+    .rang-titre > span { flex-wrap: wrap; gap: 8px; }
+    .rang-titre .tons { flex-basis: 100%; gap: 8px; }
+    .rang-titre .btn { flex: 1 1 140px; justify-content: center; }
+    .droite { position: fixed; left: 0; right: 0; bottom: 52px; width: auto; max-height: 46vh; border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.3); z-index: 28; padding-bottom: 20px; }
   }
 </style>
 </head>
