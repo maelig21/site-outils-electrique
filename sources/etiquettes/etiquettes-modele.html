@@ -137,6 +137,8 @@
     </section>
     <section>
       <h3>Coffret</h3>
+      <label class="champ">Affichage
+        <select id="vue"><option value="interieur">Intérieur : rail et appareils</option><option value="plastron">Avec plastron</option><option value="porte">Avec plastron et porte vitrée</option></select></label>
       <label class="champ">Nombre de rangées<input id="nb-rangees" type="number" min="1" max="8"></label>
       <label class="champ">Modules par rangée<input id="nb-modules" type="number" min="1" max="60"></label>
       <div class="rang-ligne" style="flex-wrap:wrap"><small>Tailles courantes :</small>
@@ -148,7 +150,8 @@
   <main class="centre">
     <section class="carte" id="carte-coffret">
       <h2>Mon coffret</h2>
-      <p class="note">Le coffret est dessiné à l'échelle des modules (rail DIN, goulottes, porte-étiquettes). <b>Cliquez un emplacement libre</b> pour poser une étiquette, <b>cliquez un appareil</b> pour le modifier. Le nombre de rangées et de modules se règle à gauche.</p>
+      <p class="note" id="coffret-titre" style="font-weight:700;margin:0 0 4px"></p>
+      <p class="note">Le coffret est dessiné à l'échelle des modules (rail DIN, goulottes, plastron, porte-étiquettes) ; changez l'affichage à gauche. <b>Cliquez un emplacement libre</b> pour poser une étiquette, <b>cliquez un appareil</b> pour le modifier. Le nombre de rangées et de modules se règle à gauche.</p>
       <div class="coffret-zone"><svg id="coffret-svg" role="img" aria-label="Coffret électrique"></svg></div>
     </section>
     <div id="rangees"></div>
@@ -300,7 +303,7 @@ function dessinerGauche() {
   $('#gabarit').innerHTML = g.map((x, i) => `<option value="${i}">${esc(x.nom)}</option>`).join('') + '<option value="-1">Personnalisé</option>';
   $('#gabarit').value = String(cur); $('#gab-suppr').hidden = cur < GABARITS_BASE.length;
   const nMax = Math.max(...doc.rangees.map(r => r.modules));
-  $('#nb-rangees').value = doc.rangees.length; $('#nb-modules').value = nMax;
+  $('#nb-rangees').value = doc.rangees.length; $('#nb-modules').value = nMax; $('#vue').value = vueCoffret();
   $('#coffret-info').innerHTML = `<b>${doc.rangees.length}</b> rangée${doc.rangees.length > 1 ? 's' : ''} de <b>${nMax}</b> modules : largeur du rail <b>${(nMax * doc.pas).toLocaleString('fr-FR')} mm</b> (${nMax} × ${doc.pas.toLocaleString('fr-FR')} mm).`;
 }
 $('#nom').addEventListener('input', e => { doc.nom = e.target.value; sauver(); });
@@ -339,6 +342,7 @@ $('#nb-rangees').addEventListener('change', e => {        // nombre de rangées 
   while (doc.rangees.length < n) doc.rangees.push(rangeeNeuve(doc, doc.rangees[doc.rangees.length - 1].modules, doc.rangees.length));
   tout();
 });
+$('#vue').addEventListener('change', e => { doc.vue = e.target.value; dessinerCoffret(); sauver(); });
 function modulesParRangee(n) {                           // toutes les rangées ont le même nombre de modules (comme un vrai coffret)
   n = Math.max(1, Math.min(60, n));
   const dernier = Math.ceil(Math.max(0, ...doc.appareils.map(a => a.debut + a.largeur)));
@@ -349,33 +353,73 @@ $('#nb-modules').addEventListener('change', e => modulesParRangee(Math.round(+e.
 document.querySelectorAll('[data-mods]').forEach(b => b.addEventListener('click', () => modulesParRangee(+b.dataset.mods)));
 
 // ---------------------------------------------------------------- coffret modélisé (dessiné en millimètres : un module = « largeur du module »)
+// Trois vues : intérieur (rail DIN, goulottes, appareils), avec plastron (cache en plastique percé devant chaque appareil), avec plastron et porte vitrée.
+const DEFS_COFFRET = `<defs>
+  <linearGradient id="gCoffret" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fafbfb"/><stop offset="1" stop-color="#d6dce0"/></linearGradient>
+  <linearGradient id="gFond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dde3e6"/><stop offset="1" stop-color="#c8d0d5"/></linearGradient>
+  <linearGradient id="gRail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef1f2"/><stop offset=".45" stop-color="#aeb8be"/><stop offset="1" stop-color="#8b979d"/></linearGradient>
+  <linearGradient id="gDev" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e3e7e9"/><stop offset=".3" stop-color="#ffffff"/><stop offset="1" stop-color="#dadfe1"/></linearGradient>
+  <linearGradient id="gPlast" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f5f6"/><stop offset="1" stop-color="#dbe0e3"/></linearGradient>
+  <linearGradient id="gVitre" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8795a0" stop-opacity=".20"/><stop offset="1" stop-color="#3f4d56" stop-opacity=".34"/></linearGradient>
+  <filter id="ombre" x="-6%" y="-4%" width="112%" height="112%"><feDropShadow dx="0" dy="2.5" stdDeviation="3" flood-color="#000" flood-opacity=".28"/></filter>
+</defs>`;
+function vueCoffret() { return ['interieur', 'plastron', 'porte'].includes(doc.vue) ? doc.vue : 'plastron'; }
+
+function appareilSvg(x, y0, w, a, grand) {                // disjoncteur / différentiel vu de face (x, w en mm ; y0 = haut de la rangée)
+  const cx = x + w / 2, lw = Math.min(w * 0.46, 8), tint = doc.couleurs && a.couleur ? teinte(a) : null;
+  const vis = y => `<circle cx="${cx}" cy="${y}" r="2.4" fill="#8b949a" stroke="#6c757a" stroke-width=".3"/><line x1="${cx - 1.6}" y1="${y}" x2="${cx + 1.6}" y2="${y}" stroke="#4d565b" stroke-width=".5"/>`;
+  return `<rect x="${x + 0.3}" y="${y0 + 25}" width="${w - 0.6}" height="85" rx="1.6" fill="url(#gDev)" stroke="#87929a" stroke-width=".5"/>
+    <rect x="${x + 0.9}" y="${y0 + 26}" width="${w - 1.8}" height="10" rx="1" fill="#c3c9cc"/><rect x="${x + 0.9}" y="${y0 + 99}" width="${w - 1.8}" height="10" rx="1" fill="#c3c9cc"/>${vis(y0 + 31)}${vis(y0 + 104)}
+    <rect x="${x + 1.3}" y="${y0 + 39}" width="${w - 2.6}" height="58" rx="1.2" fill="#fcfcfb" stroke="#d0d6d8" stroke-width=".35"/>
+    <rect x="${cx - lw / 2}" y="${y0 + 47}" width="${lw}" height="24" rx="1.2" fill="#2d3438"/><rect x="${cx - lw / 2 + 0.8}" y="${y0 + 48.5}" width="${lw - 1.6}" height="11" rx="1" fill="#5d686f"/>
+    ${tint ? `<rect x="${x + 1.9}" y="${y0 + 78}" width="${w - 3.8}" height="6" rx=".8" fill="${tint}" stroke="#0003" stroke-width=".3"/>` : ''}
+    ${grand ? `<rect x="${x + w - 7.5}" y="${y0 + 88}" width="4.5" height="4" rx=".9" fill="#e6b422" stroke="#a98515" stroke-width=".3"/>` : ''}`;
+}
+function goulotteSvg(x, y, l, pas, numeros, nb) {         // goulotte à peignes + numéros de modules
+  let s = `<rect x="${x}" y="${y}" width="${l}" height="22" fill="#d6dcdf" stroke="#a0abb1" stroke-width=".6"/>`;
+  for (let k = x + 2; k < x + l - 1; k += 4) s += `<line x1="${k}" y1="${y + 1.5}" x2="${k}" y2="${y + 20.5}" stroke="#bcc5ca" stroke-width=".7"/>`;
+  if (numeros) for (let k = 0; k < nb; k++) s += `<rect x="${x + (k + 0.5) * pas - 3.2}" y="${y + 6.5}" width="6.4" height="8.4" rx="1.2" fill="#f4f6f7" opacity=".92"/><text x="${x + (k + 0.5) * pas}" y="${y + 13}" text-anchor="middle" font-size="5.6" font-family="Arial" fill="#5a676d" pointer-events="none">${k + 1}</text>`;
+  return s;
+}
 function dessinerCoffret() {
-  const svg = $('#coffret-svg'), pas = doc.pas, nMax = Math.max(...doc.rangees.map(r => r.modules));
-  const mx = 28, haut = 36, bas = 22, hEt = doc.hauteur, pitch = 126 + hEt + 14, L = nMax * pas, W = L + 2 * mx, H = haut + doc.rangees.length * pitch + bas - 14;
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.style.maxWidth = Math.min(1100, Math.max(480, W * 4)) + 'px';
-  const goulotte = (x, y, l, num, nb) => `<rect x="${x}" y="${y}" width="${l}" height="22" fill="#cdd5d9" stroke="#98a4aa" stroke-width=".7"/>` +
-    (num ? Array.from({ length: nb }, (_, k) => `<text x="${x + (k + 0.5) * pas}" y="${y + 14}" text-anchor="middle" font-size="5.5" font-family="Arial" fill="#68757b" pointer-events="none">${k + 1}</text>`).join('') : '');
-  let s = `<rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="9" fill="#dce3e6" stroke="#76848a" stroke-width="3"/>
-    <rect x="10" y="10" width="${W - 20}" height="${H - 20}" rx="5" fill="#f5f7f8" stroke="#b4bec3" stroke-width="1"/>
-    <text x="${W / 2}" y="26" text-anchor="middle" font-size="10" font-family="Arial" font-weight="700" fill="#46545a">${esc(doc.nom)} — ${doc.rangees.length} rangée${doc.rangees.length > 1 ? 's' : ''} × ${nMax} modules (${L.toLocaleString('fr-FR')} mm)</text>`;
+  const svg = $('#coffret-svg'), pas = doc.pas, nMax = Math.max(...doc.rangees.map(r => r.modules)), vue = vueCoffret(), n = doc.rangees.length;
+  const mx = 38, haut = 22, bas = 20, hEt = doc.hauteur, pitch = 138 + hEt + 16, L = nMax * pas, W = L + 2 * mx, H = haut + n * pitch + bas - 16;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.style.maxWidth = Math.min(1100, Math.max(520, W * 4)) + 'px';
+  $('#coffret-titre').textContent = `${doc.nom} — ${n} rangée${n > 1 ? 's' : ''} × ${nMax} modules (${L.toLocaleString('fr-FR')} mm)`;
+  let s = DEFS_COFFRET + `<g filter="url(#ombre)"><rect x="3" y="3" width="${W - 6}" height="${H - 6}" rx="9" fill="url(#gCoffret)" stroke="#7b8991" stroke-width="2.6"/></g>
+    <rect x="12" y="12" width="${W - 24}" height="${H - 24}" rx="4" fill="url(#gFond)" stroke="#aab4ba" stroke-width="1"/>`;
+  for (const [vx, vy] of [[18, 18], [W - 18, 18], [18, H - 18], [W - 18, H - 18]]) s += `<circle cx="${vx}" cy="${vy}" r="2.6" fill="#9aa5ab" stroke="#6f7b81" stroke-width=".4"/><line x1="${vx - 1.6}" y1="${vy - 1.6}" x2="${vx + 1.6}" y2="${vy + 1.6}" stroke="#5b666c" stroke-width=".5"/>`;
   doc.rangees.forEach((r, i) => {
-    const y0 = haut + i * pitch, x0 = mx, Lr = r.modules * pas;
-    s += goulotte(x0, y0, Lr, true, r.modules);
-    s += `<rect x="${x0}" y="${y0 + 36}" width="${Lr}" height="35" fill="#b9c3c9" stroke="#8d999f" stroke-width=".7"/>`;
-    for (let x = x0 + 14; x < x0 + Lr - 8; x += 25) s += `<rect x="${x}" y="${y0 + 51}" width="12" height="5" rx="2.5" fill="#6e7a80"/>`;
-    s += goulotte(x0, y0 + 94, Lr, false, 0);
-    s += `<text transform="translate(${x0 - 12} ${y0 + 60}) rotate(-90)" text-anchor="middle" font-size="7" font-family="Arial" font-weight="700" fill="#46545a">Rangée ${i + 1}</text>`;
-    s += `<rect x="${x0}" y="${y0 + 118}" width="${Lr}" height="${hEt}" fill="#fff" stroke="#98a4aa" stroke-width=".5" stroke-dasharray="2 1.5"/>`;
-    for (let k = 0; k < r.modules; k++) if (libre(r.id, k, 1))
-      s += `<rect class="slot" data-slot="${r.id}:${k}" x="${x0 + k * pas}" y="${y0 + 22}" width="${pas}" height="72" fill="transparent" stroke="#c3ccd1" stroke-width=".4" stroke-dasharray="2 2"><title>Emplacement libre : cliquer pour poser une étiquette</title></rect>`;
-    appareilsDe(r.id).forEach(a => {
-      const x = x0 + a.debut * pas, w = a.largeur * pas, on = sel && sel.a === a.id, lv = Math.min(w * 0.4, 7);
-      s += `<g data-ap="${a.id}" style="cursor:pointer"><rect x="${x + 0.4}" y="${y0 + 22}" width="${w - 0.8}" height="72" rx="2" fill="${doc.couleurs && a.couleur ? teinte(a) : '#f1f3f4'}" stroke="${on ? '#2F7DE1' : '#4b565c'}" stroke-width="${on ? 1.8 : 0.7}"/>
-        <rect x="${x + w / 2 - lv / 2}" y="${y0 + 40}" width="${lv}" height="16" rx="1.5" fill="#2b3236"/>
-        <circle cx="${x + w / 2}" cy="${y0 + 31}" r="2" fill="#8d999f"/><circle cx="${x + w / 2}" cy="${y0 + 85}" r="2" fill="#8d999f"/>
-        <rect x="${x}" y="${y0 + 118}" width="${w}" height="${hEt}" fill="${doc.couleurs ? teinte(a) : '#fff'}" stroke="${on ? '#2F7DE1' : '#333'}" stroke-width="${on ? 1.2 : 0.4}"/>${contenuSvg(a, x, y0 + 118, 1)}</g>`;
+    const y0 = haut + i * pitch, x0 = mx, Lr = r.modules * pas, liste = appareilsDe(r.id), strip = vue === 'interieur' ? y0 + 138 : y0 + 126;
+    s += goulotteSvg(x0, y0, Lr, pas, vue === 'interieur', r.modules);
+    s += `<rect x="${x0}" y="${y0 + 50}" width="${Lr}" height="35" fill="url(#gRail)" stroke="#7f8b91" stroke-width=".6"/><line x1="${x0}" y1="${y0 + 55}" x2="${x0 + Lr}" y2="${y0 + 55}" stroke="#fff" stroke-opacity=".5" stroke-width=".5"/>`;
+    for (let x = x0 + 14; x < x0 + Lr - 8; x += 25) s += `<rect x="${x}" y="${y0 + 65}" width="12" height="5" rx="2.5" fill="#5f6b71"/>`;
+    s += goulotteSvg(x0, y0 + 113, Lr, pas, false, 0);
+    s += `<text transform="translate(${x0 - 17} ${y0 + 68}) rotate(-90)" text-anchor="middle" font-size="7.5" font-family="Arial" font-weight="700" fill="#46545a">Rangée ${i + 1}</text>`;
+    liste.forEach(a => { s += `<g data-ap="${a.id}" style="cursor:pointer">${appareilSvg(x0 + a.debut * pas, y0, a.largeur * pas, a, a.largeur >= 2)}</g>`; });
+    if (vue !== 'interieur') {                            // plastron : cache percé devant chaque appareil, obturateurs sur les emplacements libres
+      const cache = `M${x0 - 11} ${y0 + 4}h${Lr + 22}v118h${-(Lr + 22)}z` + liste.map(a => `M${x0 + a.debut * pas} ${y0 + 39}h${a.largeur * pas}v58h${-a.largeur * pas}z`).join('');
+      s += `<path d="${cache}" fill="url(#gPlast)" fill-rule="evenodd" stroke="#aeb7bc" stroke-width=".7"/>`;
+      for (let k = 1; k < r.modules; k++) if (libre(r.id, k - 1, 1) || libre(r.id, k, 1)) s += `<line x1="${x0 + k * pas}" y1="${y0 + 39}" x2="${x0 + k * pas}" y2="${y0 + 97}" stroke="#c4cbcf" stroke-width=".35"/>`;
+      liste.forEach(a => { s += `<rect x="${x0 + a.debut * pas}" y="${y0 + 39}" width="${a.largeur * pas}" height="58" fill="none" stroke="#9aa5ab" stroke-width=".5" pointer-events="none"/>`; });
+      for (const sx of [x0 - 6, x0 + Lr + 6]) s += `<circle cx="${sx}" cy="${y0 + 11}" r="1.8" fill="#aab3b8" stroke="#7d898f" stroke-width=".3"/><circle cx="${sx}" cy="${y0 + 115}" r="1.8" fill="#aab3b8" stroke="#7d898f" stroke-width=".3"/>`;
+    }
+    s += `<rect x="${x0}" y="${strip}" width="${Lr}" height="${hEt}" rx=".8" fill="#fff" stroke="#8f9aa0" stroke-width=".5"/>`;
+    liste.forEach(a => {
+      const x = x0 + a.debut * pas, w = a.largeur * pas, on = sel && sel.a === a.id;
+      s += `<g data-ap="${a.id}" style="cursor:pointer"><rect x="${x}" y="${strip}" width="${w}" height="${hEt}" fill="${doc.couleurs ? teinte(a) : '#fff'}" stroke="#333" stroke-width=".4"/>${contenuSvg(a, x, strip, 1)}</g>`;
+      if (on) s += `<rect x="${x - 0.4}" y="${y0 + 23}" width="${w + 0.8}" height="88" rx="2" fill="none" stroke="#2F7DE1" stroke-width="1.8" pointer-events="none"/><rect x="${x - 0.4}" y="${strip - 0.4}" width="${w + 0.8}" height="${hEt + 0.8}" fill="none" stroke="#2F7DE1" stroke-width="1.5" pointer-events="none"/>`;
     });
+    for (let k = 0; k < r.modules; k++) if (libre(r.id, k, 1))
+      s += `<rect class="slot" data-slot="${r.id}:${k}" x="${x0 + k * pas}" y="${y0 + 25}" width="${pas}" height="85" fill="transparent" stroke="${vue === 'interieur' ? '#aab4ba' : 'none'}" stroke-width=".35" stroke-dasharray="2 2"><title>Emplacement libre : cliquer pour poser une étiquette</title></rect>`;
   });
+  if (vue === 'porte') {                                  // porte vitrée : vitre fumée, charnières à gauche, poignée à droite
+    s += `<g pointer-events="none"><rect x="9" y="9" width="${W - 18}" height="${H - 18}" rx="5" fill="url(#gVitre)" stroke="#9aa5ab" stroke-width="3.2"/>
+      <rect x="15" y="15" width="${W - 30}" height="${H - 30}" rx="2.5" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>
+      <polygon points="${W * 0.18},12 ${W * 0.34},12 ${W * 0.12},${H - 12} 12,${H - 12} 12,${H * 0.55}" fill="#fff" fill-opacity=".13"/>
+      ${[0.18, 0.5, 0.82].map(f => `<rect x="5" y="${H * f - 7}" width="8" height="14" rx="2" fill="#6f7b81" stroke="#4a555b" stroke-width=".5"/>`).join('')}
+      <rect x="${W - 17}" y="${H / 2 - 14}" width="9" height="28" rx="3.5" fill="#39424a" stroke="#1f262b" stroke-width=".6"/><circle cx="${W - 12.5}" cy="${H / 2}" r="1.6" fill="#8d99a1"/></g>`;
+  }
   svg.innerHTML = s;
 }
 $('#coffret-svg').addEventListener('pointerdown', e => {
