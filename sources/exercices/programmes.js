@@ -99,4 +99,36 @@
       ['004', ['/T1', 'M1', '(TT2)'], 'T2 : Fonction A (Travail), 6 s'], ['005', ['/T1', 'M1', '(TT3)'], 'T3 : Fonction A (Travail), 3 s'], ['006', [[['I6'], ['M2']], '/T1', '(M2)']],
       ['007', [[['T2'], ['T3', 'M2']], '(M3)']], ['008', ['/T1', 'M1', '/M3', '(Q3)']], ['009', ['/T1', 'M1', 'M3', '(Q7)']]]
   };
+  // scénario « magasin » : tapis, éclairage, porte
+  Object.assign(global.PROGRAMMES, {
+    'tapis-caisse': {
+      logo: [['N1', 'NOT', ['I3']], ['N2', 'NOT', ['I9']], ['O1', 'OR', ['N1', 'N2']], ['B1', 'RS', { S: 'I1', R: 'O1' }], ['Q1', 'out', ['B1']], ['Q3', 'out', ['B1']]],
+      zelio: [['001', [[['I1'], ['Q1']], 'I3', 'I9', '(Q1)']], ['002', ['Q1', '(Q3)']]]
+    },
+    'eclairage-magasin': {
+      logo: [['B1', 'Relais à\nimpulsion', { Trg: 'I12' }], ['B2', 'Retard au\ndéclenchement', { Trg: 'I10' }, '120 s'], ['A1', 'AND', ['I11', 'B2']], ['O1', 'OR', ['B1', 'A1']], ['Q8', 'out', ['O1']]],
+      zelio: [['001', ['IC', '(M1)'], 'M1 : bobine de type « Actif sur front (Télérupteur) »'], ['002', ['IA', '(TT1)'], 'T1 : Fonction C (Repos), 120 s'], ['003', [[['M1'], ['T1', 'IB']], '(Q8)']]]
+    },
+    'tapis-urgence': {
+      logo: [['A1', 'AND', ['I3', 'I4', 'I5']], ['N1', 'NOT', ['A1']], ['O1', 'OR', ['N1', 'I2']], ['O2', 'OR', ['N1', 'I1']], ['B1', 'RS', { S: 'I1', R: 'O1' }], ['B2', 'RS', { S: 'I2', R: 'O2' }],
+        ['O3', 'OR', ['B1', 'B2']], ['A2', 'AND', ['I4', 'I5']], ['N3', 'NOT', ['A2']], ['B3', CLIGN, { En: 'N3' }, '1 s / 1 s'],
+        ['Q1', 'out', ['B1']], ['Q2', 'out', ['B2']], ['Q3', 'out', ['O3']], ['Q4', 'out', ['B3']]],
+      zelio: [['001', [[['I1'], ['Q1']], 'I3', 'I4', 'I5', '/Q2', '(Q1)']], ['002', [[['I2'], ['Q2']], 'I3', 'I4', 'I5', '/Q1', '(Q2)']], ['003', [[['Q1'], ['Q2']], '(Q3)']],
+        ['004', [[['/I4'], ['/I5']], '(TT1)'], 'T1 : Fonction L (Clignoteur), tA = 1 s, tB = 1 s'], ['005', ['T1', '(Q4)']]]
+    },
+    'tapis-bourrage': {
+      logo: [['N1', 'NOT', ['I3']], ['N2', 'NOT', ['I9']], ['B2', RETARD, { Trg: 'N2' }, '5 s'], ['O1', 'OR', ['N1', 'B2']], ['B1', 'RS', { S: 'I1', R: 'O1' }], ['B3', 'RS', { S: 'B2', R: 'N1' }],
+        ['B4', 'Relais de\npassage', { Trg: 'B2' }, '2 s'], ['N3', 'NOT', ['B4']], ['N4', 'NOT', ['B1']], ['A1', 'AND', ['B1', 'N3']], ['A2', 'AND', ['B4', 'N4']],
+        ['Q1', 'out', ['A1']], ['Q2', 'out', ['A2']], ['Q3', 'out', ['B1']], ['Q4', 'out', ['B3']]],
+      zelio: [['001', [[['I1'], ['M1']], 'I3', '/T1', '(M1)']], ['002', ['/I9', '(TT1)'], 'T1 : Fonction A (Travail), 5 s'], ['003', ['T1', '(TT2)'], 'T2 : Fonction B (Passage), 2 s'],
+        ['004', [[['T1'], ['M2']], 'I3', '(M2)']], ['005', ['M1', '/T2', '(Q1)']], ['006', ['T2', '/M1', '(Q2)']], ['007', ['M1', '(Q3)']], ['008', ['M2', '(Q4)']]]
+    },
+    'porte-magasin': {
+      logo: [['N1', 'NOT', ['I9']], ['N2', 'NOT', ['I8']], ['A1', 'AND', ['N1', 'N2']], ['O1', 'OR', ['I10', 'A1']], ['B1', 'RS', { S: 'O1', R: 'I7' }],
+        ['B2', 'Retard au\ndéclenchement', { Trg: 'I10' }, '5 s'], ['N3', 'NOT', ['B2']], ['A2', 'AND', ['I7', 'N3']], ['O2', 'OR', ['I8', 'B1']], ['B3', 'RS', { S: 'A2', R: 'O2' }], ['O3', 'OR', ['B1', 'B3']],
+        ['Q5', 'out', ['B1']], ['Q6', 'out', ['B3']], ['Q7', 'out', ['O3']]],
+      zelio: [['001', [[['IA'], ['Q5'], ['M1']], '/I7', '(Q5)']], ['002', ['Q6', '/I9', '(M1)'], 'M1 : réouverture quand un obstacle coupe la cellule pendant la fermeture'],
+        ['003', ['IA', '(TT1)'], 'T1 : Fonction C (Repos), 5 s'], ['004', [[['I7'], ['Q6']], '/T1', '/I8', '/Q5', '(Q6)']], ['005', [[['Q5'], ['Q6']], '(Q7)']]]
+    }
+  });
 })(window);
