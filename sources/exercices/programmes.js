@@ -131,4 +131,16 @@
         ['003', ['IA', '(TT1)'], 'T1 : Fonction C (Repos), 5 s'], ['004', [[['I7'], ['Q6']], '/T1', '/I8', '/Q5', '(Q6)']], ['005', [[['Q5'], ['Q6']], '(Q7)']]]
     }
   });
+  const tu = global.PROGRAMMES['tapis-urgence'];
+  global.PROGRAMMES['magasin-complet'] = {
+    logo: tu.logo.concat([
+      ['N4', 'NOT', ['I9']], ['N5', 'NOT', ['I8']], ['A3', 'AND', ['N4', 'N5']], ['O4', 'OR', ['I10', 'A3']], ['N6', 'NOT', ['I4']], ['O5', 'OR', ['I7', 'N6']], ['B4', 'RS', { S: 'O4', R: 'O5' }],
+      ['B5', 'Retard au\ndéclenchement', { Trg: 'I10' }, '5 s'], ['N7', 'NOT', ['B5']], ['A4', 'AND', ['I7', 'N7']], ['O6', 'OR', ['I8', 'B4', 'N6']], ['B6', 'RS', { S: 'A4', R: 'O6' }], ['O7', 'OR', ['B4', 'B6']],
+      ['Q5', 'out', ['B4']], ['Q6', 'out', ['B6']], ['Q7', 'out', ['O7']],
+      ['B7', 'Relais à\nimpulsion', { Trg: 'I12' }], ['B8', 'Retard au\ndéclenchement', { Trg: 'I10' }, '120 s'], ['A5', 'AND', ['I11', 'B8']], ['O8', 'OR', ['B7', 'A5', 'O3']], ['Q8', 'out', ['O8']]]),
+    zelio: tu.zelio.concat([
+      ['006', [[['IA'], ['Q5'], ['M1']], '/I7', 'I4', '(Q5)']], ['007', ['Q6', '/I9', 'I4', '(M1)'], 'M1 : réouverture sur obstacle pendant la fermeture'],
+      ['008', ['IA', '(TT2)'], 'T2 : Fonction C (Repos), 5 s'], ['009', [[['I7'], ['Q6']], '/T2', '/I8', '/Q5', 'I4', '(Q6)']], ['010', [[['Q5'], ['Q6']], '(Q7)']],
+      ['011', ['IC', '(M2)'], 'M2 : bobine de type « Actif sur front (Télérupteur) »'], ['012', ['IA', '(TT3)'], 'T3 : Fonction C (Repos), 120 s'], ['013', [[['M2'], ['T3', 'IB'], ['Q3']], '(Q8)']]])
+  };
 })(window);

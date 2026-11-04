@@ -211,7 +211,7 @@
   // paire(base, l, z) : crée l'exercice LOGO! et l'exercice Zelio à partir d'un cahier des charges commun.
   // l / z : { consignes?, aide?, corrige?, tableau?, contexte? } propres à chaque logiciel.
   // Zelio : une temporisation demande plus de manipulations (bobine TT, fonction du contact T) : on ajoute quelques minutes
-  const PLUS_ZELIO = { minuterie: 5, clignotant: 5, 'eclairage-presence': 5, 'portail-feu': 5, 'portail-auto': 10, 'volet-roulant': 10, 'feu-tricolore': 10, 'inversion-temps-mort': 10, 'portail-complet': 10, 'corriger-portail': 5, 'atelier-complet': 15, 'feu-pieton': 10, 'corriger-atelier': 10, 'tapis-urgence': 10, 'tapis-bourrage': 15, 'porte-magasin': 10 };
+  const PLUS_ZELIO = { minuterie: 5, clignotant: 5, 'eclairage-presence': 5, 'portail-feu': 5, 'portail-auto': 10, 'volet-roulant': 10, 'feu-tricolore': 10, 'inversion-temps-mort': 10, 'portail-complet': 10, 'corriger-portail': 5, 'atelier-complet': 15, 'feu-pieton': 10, 'corriger-atelier': 10, 'tapis-urgence': 10, 'tapis-bourrage': 15, 'porte-magasin': 10, 'magasin-complet': 20 };
   const dureeDe = (b, zelio) => zelio && PLUS_ZELIO[b.id] ? (parseInt(b.duree, 10) + PLUS_ZELIO[b.id]) + ' min' : b.duree;
   function paire(b, l, z) {
     [['logo', 'LOGO!', 'LOGO!Soft Comfort', 'en logigramme (FBD)', l, false], ['zelio', 'Zelio', 'Zelio Soft', 'en langage à contacts (LD)', z, true]].forEach(([techno, nom, logiciel, langage, spec, zelio]) => {
@@ -524,6 +524,16 @@
   { consignes: ['Avec Zelio Soft, crée un nouveau programme en langage à contacts (LD).', 'Écris le programme qui répond au cahier des charges.', 'Teste-le en **simulation**, puis (facultatif) avec la maquette Zelio en mode **Module seul**.', 'Enregistre ton fichier sous le nom **NOM_Prenom_volet-roulant**.'],
     aide: ['Chaque sens a une bobine **S** (set) qui le met en marche et une bobine **R** (reset) qui l\'arrête : ce sont les colonnes S et R de la liste des sorties.', 'Pour démarrer, l\'autre sens doit être arrêté : contact **normalement fermé** (clic droit › Normalement fermé).', 'Le temporisateur (fonction « Travail ») est commandé quand un sens est actif ; son contact arrête les deux sens.'],
     corrige: ['001 : contact **I1**, contact **Q2 normalement fermé**, bobine **Q1 de type S**.', '002 : contact **I2**, contact **Q1 normalement fermé**, bobine **Q2 de type S**.', '003 : contact **I3**, bobine **Q1 de type R**. 004 : contact **I3**, bobine **Q2 de type R**.', '005 : contact **T1**, bobine **Q1 de type R**. 006 : contact **T1**, bobine **Q2 de type R**.', '007 : contact **Q1** (↓) ; 008 : contact **Q2**, puis bobine **TT1** (double-clic sur T1 : **Fonction A : Travail**, 25 s).', 'Ici I3 est à **fermeture** : un contact normal suffit pour arrêter (à ne pas confondre avec S3 de la box).', 'Solution proposée : à valider dans le logiciel avant de la donner.'] });
+
+  paire({ id: 'magasin-complet', titre: 'Magasin complet : tapis, porte et éclairage', niveau: 5, duree: '120 min',
+    objectifs: ['Assembler trois fonctions indépendantes dans un seul programme.', 'Partager des entrées et une sécurité entre plusieurs automatismes.'],
+    contexte: 'Le **magasin** est géré par un seul automate. **1. Tapis** : **S1** avance (**KM1**), **S2** recule (**KM2**), jamais ensemble ; **S3**, **S0** et **F2** l\'arrêtent ; **H1** indique que le tapis tourne ; **H2 clignote** (1 s / 1 s) tant que S0 est enfoncé ou F2 déclenché. **2. Porte** : le détecteur **B2** ouvre la porte (**KM3**) jusqu\'à **SQ1** ; elle se ferme (**KM4**) jusqu\'à **SQ2** **5 s** après le départ du client ; une présence ou la **cellule B1** coupée pendant la fermeture la rouvre ; **H3** s\'allume pendant tout mouvement. **S0 arrête aussi la porte.** **3. Éclairage** (**E1-E2**) : **S5** l\'allume ou l\'éteint en permanence ; de **nuit** (B3), la détection l\'allume jusqu\'à **2 minutes** après le dernier passage ; il est aussi allumé **tant que le tapis tourne**.',
+    entrees: [E.S1, E.S2, E.S3, E.S0, E.F2, E.SQ1, E.SQ2, E.B1, E.B2, E.B3, E.S5], sorties: [S.KM1, S.KM2, S.H1, S.H2, S.KM3, S.KM4, S.H3, S.E12],
+    criteres: ['Le tapis marche dans les deux sens, verrouillé, avec S3, S0 et F2.', 'H2 clignote en cas de défaut.', 'La porte s\'ouvre, se ferme après 5 s et se rouvre sur obstacle.', 'S0 arrête la porte et le tapis.', 'L\'éclairage respecte les trois conditions (S5, nuit + détection, tapis en marche).', 'Chaque fonction a été testée séparément, puis toutes ensemble.'] },
+  { aide: ['Construis les trois fonctions l\'une après l\'autre en les testant : tapis, puis porte, puis éclairage.', 'Reprends « Tapis deux sens, arrêt d\'urgence et défaut », « Porte automatique de magasin » et « Éclairage du magasin ».', 'Les fonctions ne s\'échangent que : S0 (vers la porte) et la sortie Q3 (vers l\'éclairage).'],
+    corrige: ['**Tapis** : comme « Tapis deux sens, arrêt d\'urgence et défaut » (A1, N1, O1, O2, B1, B2, O3, A2, N3, B3).', '**Porte** : comme « Porte automatique de magasin », avec **NOT(I4)** ajouté à la remise à zéro de l\'ouverture et à celle de la fermeture.', '**Éclairage** : relais à impulsion ← I12 ; retard au déclenchement 120 s ← I10 ; AND avec I11 ; **OR** de ces deux chemins et de **Q3** → **Q8**.', 'Solution proposée : à valider sur la maquette avant de la donner.'] },
+  { aide: ['Regroupe les lignes par fonction. Les temporisateurs : T1 (clignoteur du défaut), T2 (porte, 5 s), T3 (éclairage, 2 min).', 'S0 (I4) se met en série dans les lignes de la porte.'],
+    corrige: ['**Tapis** : lignes 001 à 005 comme dans « Tapis deux sens, arrêt d\'urgence et défaut » (T1 : clignoteur 1 s / 1 s).', '**Porte** : lignes 006 à 010 comme dans « Porte automatique de magasin », avec le contact **I4** en série dans 006, 007 et 009 ; T2 : Repos, 5 s.', '**Éclairage** : 011 : contact **IC**, bobine **M2** (type « Actif sur front (Télérupteur) »). 012 : contact **IA**, bobine **TT3** (**Fonction C : Repos**, 120 s).', '013 : contact **M2**, ou contacts **T3** puis **IB**, ou contact **Q3** (trois branches en parallèle), bobine **Q8**.', 'Solution proposée : à valider sur la maquette avant de la donner.'] });
 
   // ---- KNX
   liste.push(Object.assign({}, kBase, { id: 'knx-va-et-vient', type: 'programmer', niveau: 1, duree: '30 min', titre: 'Un éclairage commandé de deux endroits',
@@ -1116,6 +1126,18 @@
         ['003', ['IA', '(TT1)'], 'T1 : Fonction C (Repos), 5 s'], ['004', [[['I7'], ['Q6']], '/T1', '/I8', '/Q5', '(Q6)']], ['005', [[['Q5'], ['Q6']], '(Q7)']]]
     }
   });
+  const tu = global.PROGRAMMES['tapis-urgence'];
+  global.PROGRAMMES['magasin-complet'] = {
+    logo: tu.logo.concat([
+      ['N4', 'NOT', ['I9']], ['N5', 'NOT', ['I8']], ['A3', 'AND', ['N4', 'N5']], ['O4', 'OR', ['I10', 'A3']], ['N6', 'NOT', ['I4']], ['O5', 'OR', ['I7', 'N6']], ['B4', 'RS', { S: 'O4', R: 'O5' }],
+      ['B5', 'Retard au\ndéclenchement', { Trg: 'I10' }, '5 s'], ['N7', 'NOT', ['B5']], ['A4', 'AND', ['I7', 'N7']], ['O6', 'OR', ['I8', 'B4', 'N6']], ['B6', 'RS', { S: 'A4', R: 'O6' }], ['O7', 'OR', ['B4', 'B6']],
+      ['Q5', 'out', ['B4']], ['Q6', 'out', ['B6']], ['Q7', 'out', ['O7']],
+      ['B7', 'Relais à\nimpulsion', { Trg: 'I12' }], ['B8', 'Retard au\ndéclenchement', { Trg: 'I10' }, '120 s'], ['A5', 'AND', ['I11', 'B8']], ['O8', 'OR', ['B7', 'A5', 'O3']], ['Q8', 'out', ['O8']]]),
+    zelio: tu.zelio.concat([
+      ['006', [[['IA'], ['Q5'], ['M1']], '/I7', 'I4', '(Q5)']], ['007', ['Q6', '/I9', 'I4', '(M1)'], 'M1 : réouverture sur obstacle pendant la fermeture'],
+      ['008', ['IA', '(TT2)'], 'T2 : Fonction C (Repos), 5 s'], ['009', [[['I7'], ['Q6']], '/T2', '/I8', '/Q5', 'I4', '(Q6)']], ['010', [[['Q5'], ['Q6']], '(Q7)']],
+      ['011', ['IC', '(M2)'], 'M2 : bobine de type « Actif sur front (Télérupteur) »'], ['012', ['IA', '(TT3)'], 'T3 : Fonction C (Repos), 120 s'], ['013', [[['M2'], ['T3', 'IB'], ['Q3']], '(Q8)']]])
+  };
 })(window);
 
 </script>
