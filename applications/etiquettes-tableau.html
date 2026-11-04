@@ -705,7 +705,7 @@ $('#appli-fermer').addEventListener('click', () => $('#fen-appli').close());
 function dessinerRangees() {
   $('#rangees').innerHTML = doc.rangees.map((r, i) => `<section class="carte" data-carte="${r.id}">
     <div class="rang-titre"><h2>Rangée ${i + 1} <small style="font-weight:400;color:var(--text-2)">· ${r.modules} modules · ${(r.modules * doc.pas).toLocaleString('fr-FR')} mm</small></h2>
-      <span style="display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text-2)">Couleur de la rangée ${tonsRangee(r)}<button class="btn petit" type="button" data-dup="${r.id}" title="Ajoute, juste après, une rangée identique (mêmes étiquettes, même couleur)">⧉ Dupliquer la rangée</button></span></div>
+      <span style="display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text-2)">Couleur de la rangée ${tonsRangee(r)}<button class="btn petit" type="button" data-dup="${r.id}" title="Ajoute, juste après, une rangée identique (mêmes étiquettes, même couleur)">⧉ Dupliquer la rangée</button><button class="btn petit danger" type="button" data-supprr="${r.id}" ${doc.rangees.length < 2 ? 'disabled' : ''} title="${doc.rangees.length < 2 ? 'Un tableau a au moins une rangée' : 'Supprime cette rangée et ses étiquettes'}">🗑 Supprimer la rangée</button></span></div>
     <div class="bande-scroll"><div class="bande" data-bande="${r.id}">${bandeSvg(r)}</div></div></section>`).join('');
   dessinerPanneau();
 }
@@ -824,6 +824,14 @@ centre.addEventListener('change', e => {
   } else if (f === 'debut') rafraichir();
 });
 centre.addEventListener('click', e => {
+  const sup = e.target.closest('[data-supprr]');
+  if (sup) {                                              // supprimer une rangée (il en reste toujours au moins une)
+    const r = rangee(+sup.dataset.supprr); if (!r || doc.rangees.length < 2) return;
+    const nb = doc.appareils.filter(a => a.rangee === r.id).length, i = doc.rangees.indexOf(r) + 1;
+    if (nb && !confirm('Supprimer la rangée ' + i + ' et ses ' + nb + ' étiquette' + (nb > 1 ? 's' : '') + ' ?')) return;
+    doc.rangees = doc.rangees.filter(x => x !== r); doc.appareils = doc.appareils.filter(a => a.rangee !== r.id);
+    if (sel && sel.r === r.id) sel = null; tout(); return;
+  }
   const dup = e.target.closest('[data-dup]');
   if (dup) {                                              // rangée identique juste après : mêmes modules, même couleur, mêmes étiquettes
     const r = rangee(+dup.dataset.dup); if (!r) return;
