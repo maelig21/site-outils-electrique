@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Étiquettes de tableau</title>
 <!--
-  Étiquettes de tableau électrique : on charge une photo du tableau, on cale les rangées dessus, on pose les appareils
+  Étiquettes de tableau électrique : on règle le nombre de rangées et de modules du coffret (dessiné à l échelle), on pose les appareils
   (position et largeur en modules) et on tape leur désignation. Chaque étiquette est calculée en MILLIMÈTRES
   (N modules x 17,5 mm de large, hauteur choisie) : à l'impression elle garde sa taille réelle, il n'y a pas de réduction possible.
   FICHIER GÉNÉRÉ par sources/etiquettes/assembler.ps1 : modifier etiquettes-modele.html.
@@ -61,9 +61,9 @@
   .rang-ligne b { min-width: 74px; }
   .rang-ligne input { width: 64px; }
 
-  .photo-zone { position: relative; max-width: 900px; user-select: none; touch-action: none; }
-  .photo-zone img { width: 100%; display: block; border-radius: 8px; pointer-events: none; }
-  .photo-zone svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .coffret-zone { overflow-x: auto; }
+  .coffret-zone svg { width: 100%; height: auto; display: block; user-select: none; touch-action: manipulation; }
+  .coffret-zone .slot:hover { fill: rgba(47,125,225,.2); stroke: #2F7DE1; }
   .bande-scroll { overflow-x: auto; padding-bottom: 4px; }
   .bande svg { display: block; touch-action: none; cursor: crosshair; }
   .edit { display: grid; grid-template-columns: minmax(180px, 1fr) 96px 96px; gap: 10px; align-items: end; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
@@ -141,24 +141,20 @@
       <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="vides"> <span>Étiquettes vides pour les modules libres</span></label>
     </section>
     <section>
-      <h3>Rangées</h3>
-      <div class="rang-liste" id="rangees-liste"></div>
-      <button class="btn petit" id="ajout-rangee" style="margin-top:8px">+ Ajouter une rangée</button>
-    </section>
-    <section>
-      <h3>Photo du tableau</h3>
-      <p class="note">Facultatif : la photo sert à caler les rangées et à repérer la place de chaque appareil. Elle n'est pas imprimée.</p>
-      <input type="file" id="photo-choix" accept="image/*" hidden>
-      <button class="btn petit" id="photo-ajout">📷 Choisir une photo</button>
-      <button class="btn petit danger" id="photo-retire" hidden>Retirer</button>
+      <h3>Coffret</h3>
+      <label class="champ">Nombre de rangées<input id="nb-rangees" type="number" min="1" max="8"></label>
+      <label class="champ">Modules par rangée<input id="nb-modules" type="number" min="1" max="60"></label>
+      <div class="rang-ligne" style="flex-wrap:wrap"><small>Tailles courantes :</small>
+        <button class="btn petit" data-mods="13">13</button><button class="btn petit" data-mods="18">18</button><button class="btn petit" data-mods="24">24</button><button class="btn petit" data-mods="36">36</button></div>
+      <div class="fixe" id="coffret-info" style="margin-top:8px"></div>
     </section>
   </aside>
 
   <main class="centre">
-    <section class="carte" id="carte-photo" hidden>
-      <h2>Calage sur la photo</h2>
-      <p class="note">Glissez chaque rectangle sur sa rangée, puis tirez le coin en bas à droite pour l'ajuster : les traits verticaux marquent les modules. Cliquez un appareil pour le modifier.</p>
-      <div class="photo-zone" id="photo-zone"><img id="photo-img" alt="Photo du tableau"><svg id="photo-svg"></svg></div>
+    <section class="carte" id="carte-coffret">
+      <h2>Mon coffret</h2>
+      <p class="note">Le coffret est dessiné à l'échelle des modules (rail DIN, goulottes, porte-étiquettes). <b>Cliquez un emplacement libre</b> pour poser une étiquette, <b>cliquez un appareil</b> pour le modifier. Le nombre de rangées et de modules se règle à gauche.</p>
+      <div class="coffret-zone"><svg id="coffret-svg" role="img" aria-label="Coffret électrique"></svg></div>
     </section>
     <div id="rangees"></div>
     <section class="carte">
@@ -376,10 +372,9 @@ function dessinerGauche() {
   const g = tousGabarits(), cur = g.findIndex(x => x.pas === doc.pas && x.hauteur === doc.hauteur && x.retrait === doc.retrait);
   $('#gabarit').innerHTML = g.map((x, i) => `<option value="${i}">${esc(x.nom)}</option>`).join('') + '<option value="-1">Personnalisé</option>';
   $('#gabarit').value = String(cur); $('#gab-suppr').hidden = cur < GABARITS_BASE.length;
-  $('#rangees-liste').innerHTML = doc.rangees.map((r, i) => `<div class="rang-ligne"><b>Rangée ${i + 1}</b><input type="number" min="1" max="60" value="${r.modules}" data-mod="${r.id}" aria-label="Modules de la rangée ${i + 1}"> modules
-    ${doc.rangees.length > 1 ? `<button class="btn petit danger" data-sup="${r.id}" title="Supprimer cette rangée">✕</button>` : ''}</div>`).join('');
-  $('#photo-retire').hidden = !doc.photo;
-  $('#photo-ajout').textContent = doc.photo ? '📷 Changer la photo' : '📷 Choisir une photo';
+  const nMax = Math.max(...doc.rangees.map(r => r.modules));
+  $('#nb-rangees').value = doc.rangees.length; $('#nb-modules').value = nMax;
+  $('#coffret-info').innerHTML = `<b>${doc.rangees.length}</b> rangée${doc.rangees.length > 1 ? 's' : ''} de <b>${nMax}</b> modules : largeur du rail <b>${(nMax * doc.pas).toLocaleString('fr-FR')} mm</b> (${nMax} × ${doc.pas.toLocaleString('fr-FR')} mm).`;
 }
 $('#nom').addEventListener('input', e => { doc.nom = e.target.value; sauver(); });
 function reglage(champ, min, max) {                       // largeur de module, hauteur, retrait : bornés pour rester réalistes
@@ -406,77 +401,70 @@ $('#gab-suppr').addEventListener('click', () => {
 $('#couleurs').addEventListener('change', e => { doc.couleurs = e.target.checked; sauver(); });
 $('#vides').addEventListener('change', e => { doc.vides = e.target.checked; sauver(); });
 $('#orientation').addEventListener('change', e => { doc.orientation = e.target.value; resume(); sauver(); });
-$('#ajout-rangee').addEventListener('click', () => { doc.rangees.push(rangeeNeuve(doc, doc.rangees[doc.rangees.length - 1].modules, doc.rangees.length)); tout(); });
-$('#rangees-liste').addEventListener('change', e => {
-  const m = e.target.dataset.mod; if (!m) return;
-  const r = rangee(+m); let n = Math.max(1, Math.min(60, Math.round(+e.target.value) || 1));
-  const dernier = Math.max(0, ...appareilsDe(r.id).map(a => a.debut + a.largeur));
-  if (n < dernier) { n = dernier; alert('Des appareils occupent encore ' + dernier + ' modules : déplacez-les ou supprimez-les d\'abord.'); }
-  r.modules = n; tout();
+$('#nb-rangees').addEventListener('change', e => {        // nombre de rangées du coffret (1 à 8) : on ajoute ou on retire en bas
+  const n = Math.max(1, Math.min(8, Math.round(+e.target.value) || 1));
+  if (n < doc.rangees.length) {
+    const retirees = doc.rangees.slice(n), nb = doc.appareils.filter(a => retirees.some(r => r.id === a.rangee)).length;
+    if (nb && !confirm('Retirer ' + retirees.length + ' rangée' + (retirees.length > 1 ? 's' : '') + ' supprime ' + nb + ' étiquette' + (nb > 1 ? 's' : '') + '. Continuer ?')) { e.target.value = doc.rangees.length; return; }
+    doc.rangees = doc.rangees.slice(0, n); doc.appareils = doc.appareils.filter(a => rangee(a.rangee));
+    if (sel && !rangee(sel.r)) sel = null;
+  }
+  while (doc.rangees.length < n) doc.rangees.push(rangeeNeuve(doc, doc.rangees[doc.rangees.length - 1].modules, doc.rangees.length));
+  tout();
 });
-$('#rangees-liste').addEventListener('click', e => {
-  const s = e.target.closest('[data-sup]'); if (!s) return;
-  const id = +s.dataset.sup, n = doc.appareils.filter(a => a.rangee === id).length;
-  if (n && !confirm('Supprimer cette rangée et ses ' + n + ' étiquettes ?')) return;
-  doc.rangees = doc.rangees.filter(r => r.id !== id); doc.appareils = doc.appareils.filter(a => a.rangee !== id);
-  if (sel && sel.r === id) sel = null; tout();
-});
+function modulesParRangee(n) {                           // toutes les rangées ont le même nombre de modules (comme un vrai coffret)
+  n = Math.max(1, Math.min(60, n));
+  const dernier = Math.ceil(Math.max(0, ...doc.appareils.map(a => a.debut + a.largeur)));
+  if (n < dernier) { n = dernier; alert('Des étiquettes occupent encore ' + dernier + ' modules : déplacez-les ou supprimez-les d\'abord.'); }
+  doc.rangees.forEach(r => { r.modules = n; }); tout();
+}
+$('#nb-modules').addEventListener('change', e => modulesParRangee(Math.round(+e.target.value) || 1));
+document.querySelectorAll('[data-mods]').forEach(b => b.addEventListener('click', () => modulesParRangee(+b.dataset.mods)));
 
-// ---------------------------------------------------------------- photo
-$('#photo-ajout').addEventListener('click', () => $('#photo-choix').click());
-$('#photo-retire').addEventListener('click', () => { doc.photo = null; tout(); });
-$('#photo-choix').addEventListener('change', e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const url = URL.createObjectURL(f), img = new Image();
-  img.onload = () => {
-    const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    doc.photo = c.toDataURL('image/jpeg', 0.8); doc.photoRatio = c.height / c.width; URL.revokeObjectURL(url); tout();
-  };
-  img.onerror = () => { URL.revokeObjectURL(url); alert('Cette image ne peut pas être lue.'); };
-  img.src = url;
-});
-
-function dessinerPhoto() {
-  $('#carte-photo').hidden = !doc.photo; if (!doc.photo) return;
-  const img = $('#photo-img'); if (img.getAttribute('src') !== doc.photo) img.src = doc.photo;
-  const H = 1000 * doc.photoRatio, svg = $('#photo-svg');
-  svg.setAttribute('viewBox', '0 0 1000 ' + H);
-  let s = '';
+// ---------------------------------------------------------------- coffret modélisé (dessiné en millimètres : un module = « largeur du module »)
+function dessinerCoffret() {
+  const svg = $('#coffret-svg'), pas = doc.pas, nMax = Math.max(...doc.rangees.map(r => r.modules));
+  const mx = 28, haut = 36, bas = 22, hEt = doc.hauteur, pitch = 126 + hEt + 14, L = nMax * pas, W = L + 2 * mx, H = haut + doc.rangees.length * pitch + bas - 14;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.style.maxWidth = Math.min(1100, Math.max(480, W * 4)) + 'px';
+  const goulotte = (x, y, l, num, nb) => `<rect x="${x}" y="${y}" width="${l}" height="22" fill="#cdd5d9" stroke="#98a4aa" stroke-width=".7"/>` +
+    (num ? Array.from({ length: nb }, (_, k) => `<text x="${x + (k + 0.5) * pas}" y="${y + 14}" text-anchor="middle" font-size="5.5" font-family="Arial" fill="#68757b" pointer-events="none">${k + 1}</text>`).join('') : '');
+  let s = `<rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="9" fill="#dce3e6" stroke="#76848a" stroke-width="3"/>
+    <rect x="10" y="10" width="${W - 20}" height="${H - 20}" rx="5" fill="#f5f7f8" stroke="#b4bec3" stroke-width="1"/>
+    <text x="${W / 2}" y="26" text-anchor="middle" font-size="10" font-family="Arial" font-weight="700" fill="#46545a">${esc(doc.nom)} — ${doc.rangees.length} rangée${doc.rangees.length > 1 ? 's' : ''} × ${nMax} modules (${L.toLocaleString('fr-FR')} mm)</text>`;
   doc.rangees.forEach((r, i) => {
-    const c = r.calage, x = c.x * 1000, y = c.y * H, w = c.w * 1000, h = c.h * H, col = COULEURS[i % COULEURS.length], pas = w / r.modules;
-    s += `<g data-rg="${r.id}"><rect class="cal" x="${x}" y="${y}" width="${w}" height="${h}" fill="${col}" fill-opacity=".10" stroke="${col}" stroke-width="2.5" style="cursor:move"/>`;
-    for (let k = 1; k < r.modules; k++) s += `<line x1="${x + k * pas}" y1="${y}" x2="${x + k * pas}" y2="${y + h}" stroke="${col}" stroke-opacity=".55" stroke-width="1"/>`;
+    const y0 = haut + i * pitch, x0 = mx, Lr = r.modules * pas;
+    s += goulotte(x0, y0, Lr, true, r.modules);
+    s += `<rect x="${x0}" y="${y0 + 36}" width="${Lr}" height="35" fill="#b9c3c9" stroke="#8d999f" stroke-width=".7"/>`;
+    for (let x = x0 + 14; x < x0 + Lr - 8; x += 25) s += `<rect x="${x}" y="${y0 + 51}" width="12" height="5" rx="2.5" fill="#6e7a80"/>`;
+    s += goulotte(x0, y0 + 94, Lr, false, 0);
+    s += `<text transform="translate(${x0 - 12} ${y0 + 60}) rotate(-90)" text-anchor="middle" font-size="7" font-family="Arial" font-weight="700" fill="#46545a">Rangée ${i + 1}</text>`;
+    s += `<rect x="${x0}" y="${y0 + 118}" width="${Lr}" height="${hEt}" fill="#fff" stroke="#98a4aa" stroke-width=".5" stroke-dasharray="2 1.5"/>`;
+    for (let k = 0; k < r.modules; k++) if (libre(r.id, k, 1))
+      s += `<rect class="slot" data-slot="${r.id}:${k}" x="${x0 + k * pas}" y="${y0 + 22}" width="${pas}" height="72" fill="transparent" stroke="#c3ccd1" stroke-width=".4" stroke-dasharray="2 2"><title>Emplacement libre : cliquer pour poser une étiquette</title></rect>`;
     appareilsDe(r.id).forEach(a => {
-      const ax = x + a.debut * pas, aw = a.largeur * pas, on = sel && sel.a === a.id, fs = Math.max(5, Math.min(h * 0.3, aw / (Math.max(...String(a.texte || ' ').split('\n').map(l => l.length)) * 0.6 + 1)));
-      s += `<g data-ap="${a.id}" style="cursor:pointer"><rect x="${ax + 1}" y="${y + 1}" width="${aw - 2}" height="${h - 2}" fill="${col}" fill-opacity="${on ? .55 : .32}" stroke="${on ? '#000' : col}" stroke-width="${on ? 2.5 : 1.2}"/>
-        <text x="${ax + aw / 2}" y="${y + h / 2 + fs * 0.35}" text-anchor="middle" font-size="${fs}" font-family="Arial" fill="#000" pointer-events="none">${esc(String(a.texte || '').split('\n')[0])}</text></g>`;
+      const x = x0 + a.debut * pas, w = a.largeur * pas, on = sel && sel.a === a.id, lv = Math.min(w * 0.4, 7);
+      s += `<g data-ap="${a.id}" style="cursor:pointer"><rect x="${x + 0.4}" y="${y0 + 22}" width="${w - 0.8}" height="72" rx="2" fill="${doc.couleurs && a.couleur ? teinte(a) : '#f1f3f4'}" stroke="${on ? '#2F7DE1' : '#4b565c'}" stroke-width="${on ? 1.8 : 0.7}"/>
+        <rect x="${x + w / 2 - lv / 2}" y="${y0 + 40}" width="${lv}" height="16" rx="1.5" fill="#2b3236"/>
+        <circle cx="${x + w / 2}" cy="${y0 + 31}" r="2" fill="#8d999f"/><circle cx="${x + w / 2}" cy="${y0 + 85}" r="2" fill="#8d999f"/>
+        <rect x="${x}" y="${y0 + 118}" width="${w}" height="${hEt}" fill="${doc.couleurs ? teinte(a) : '#fff'}" stroke="${on ? '#2F7DE1' : '#333'}" stroke-width="${on ? 1.2 : 0.4}"/>${contenuSvg(a, x, y0 + 118, 1)}</g>`;
     });
-    s += `<text x="${x + 3}" y="${y - 5}" font-size="16" font-family="Arial" font-weight="700" fill="${col}">Rangée ${i + 1}</text>
-      <circle class="poi" cx="${x + w}" cy="${y + h}" r="11" fill="${col}" stroke="#fff" stroke-width="2.5" style="cursor:nwse-resize"/></g>`;
   });
   svg.innerHTML = s;
 }
-(function () {                                           // déplacer / redimensionner les rangées sur la photo
-  const svg = $('#photo-svg'); let g = null;
-  const pt = e => { const b = svg.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; };
-  svg.addEventListener('pointerdown', e => {
-    const ap = e.target.closest('[data-ap]'), rg = e.target.closest('[data-rg]'); if (!rg) return;
-    const r = rangee(+rg.dataset.rg), p = pt(e);
-    if (ap) { sel = { r: r.id, a: +ap.dataset.ap }; rafraichir(); return; }
-    g = { r, mode: e.target.classList.contains('poi') ? 'taille' : 'bouge', dx: p.x - r.calage.x, dy: p.y - r.calage.y };
-    try { svg.setPointerCapture(e.pointerId); } catch (x) { /* pointeur non capturable */ }
-  });
-  svg.addEventListener('pointermove', e => {
-    if (!g) return; const p = pt(e), c = g.r.calage;
-    if (g.mode === 'bouge') { c.x = Math.max(0, Math.min(1 - c.w, p.x - g.dx)); c.y = Math.max(0, Math.min(1 - c.h, p.y - g.dy)); }
-    else { c.w = Math.max(0.1, Math.min(1 - c.x, p.x - c.x)); c.h = Math.max(0.02, Math.min(1 - c.y, p.y - c.y)); }
-    dessinerPhoto();
-  });
-  const fin = () => { if (g) { g = null; sauver(); } };
-  svg.addEventListener('pointerup', fin); svg.addEventListener('pointercancel', fin);
-})();
+$('#coffret-svg').addEventListener('pointerdown', e => {
+  const ap = e.target.closest('[data-ap]'), sl = e.target.closest('[data-slot]');
+  if (ap) {                                               // appareil : on le sélectionne, son éditeur s'affiche sous le coffret
+    const a = doc.appareils.find(x => x.id === +ap.dataset.ap); if (!a) return;
+    sel = { r: a.rangee, a: a.id }; rafraichir();
+    const c = document.querySelector('[data-e="' + a.id + '"]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
+  }
+  if (sl) {                                               // emplacement libre : une étiquette d'un module (à agrandir ensuite)
+    const [rid, k] = sl.dataset.slot.split(':').map(Number); if (!libre(rid, k, 1)) return;
+    const a = { id: doc.suivant++, rangee: rid, debut: k, largeur: 1, texte: '' };
+    doc.appareils.push(a); sel = { r: rid, a: a.id }; rafraichir();
+    const t = document.querySelector('[data-e="' + a.id + '"] textarea'); if (t) { t.focus(); t.scrollIntoView({ block: 'center' }); }
+  }
+});
 
 // ---------------------------------------------------------------- rangées et appareils
 const PX = 54;                                            // affichage : un module = 54 px
@@ -604,12 +592,12 @@ centre.addEventListener('input', e => {                   // saisie dans le pann
     const d = f === 'debut' ? v - 1 : a.debut, l = f === 'largeur' ? v : a.largeur;
     if (!libre(r.id, d, l, a.id)) { e.target.style.outline = '2px solid var(--err)'; return; } e.target.style.outline = ''; a.debut = d; a.largeur = l;
   }
-  majBande(r.id); dessinerPhoto(); resume(); sauver();
+  majBande(r.id); dessinerCoffret(); resume(); sauver();
 });
 centre.addEventListener('change', e => {
   const f = e.target.dataset.f, bloc = e.target.closest('[data-e]'); if (!f || !bloc) return;
   const a = doc.appareils.find(x => x.id === +bloc.dataset.e); if (!a) return;
-  if (f === 'couleur') { a.couleur = e.target.value; majBande(a.rangee); dessinerPhoto(); sauver(); }
+  if (f === 'couleur') { a.couleur = e.target.value; majBande(a.rangee); dessinerCoffret(); sauver(); }
   else if (f === 'largeur') {                             // trop large : la valeur absorbe les voisines de droite (avec confirmation)
     const v = Math.round(+e.target.value * 2) / 2; if (v >= 0.5) appliquerLargeur(a, v, true); rafraichir();
   } else if (f === 'debut') rafraichir();
@@ -641,7 +629,7 @@ function resume() {
   const n = doc.appareils.length, mm = doc.appareils.reduce((s, a) => s + largeurMm(a), 0);
   $('#resume').innerHTML = n ? `<b>${n}</b> étiquette${n > 1 ? 's' : ''} de <b>${doc.hauteur} mm</b> de haut, ${mm.toLocaleString('fr-FR')} mm de largeur cumulée · feuille A4 ${doc.orientation}.` : 'Aucune étiquette pour l\'instant : créez-les en faisant glisser la souris sur les modules d\'une rangée.';
 }
-function rafraichir() { dessinerPhoto(); dessinerRangees(); resume(); sauver(); }
+function rafraichir() { dessinerCoffret(); dessinerRangees(); resume(); sauver(); }
 function tout() { dessinerGauche(); rafraichir(); }
 
 // ---------------------------------------------------------------- impression à la taille réelle
