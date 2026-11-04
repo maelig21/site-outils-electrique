@@ -118,6 +118,7 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-b
 .pv-zoom{font-family:var(--mono);font-size:12px;color:var(--muted);min-width:44px;text-align:center}
 .pv-body{flex:1;overflow:auto;padding:20px;display:flex}
 .pv-body svg{display:block;margin:auto;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.35);flex:none}
+.pv-body svg.a4page{overflow:visible}
 .preview:fullscreen .pv-bar{opacity:.15;transition:opacity .2s}
 .preview:fullscreen .pv-bar:hover{opacity:1}
 
@@ -207,7 +208,7 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-b
     <div class="seg" role="group" aria-label="Disposition rapide"><button id="pvPresetCote" title="Schéma à gauche, tableaux en colonne à droite">À côté</button><button id="pvPresetDessous" title="Schéma en haut, tableaux en dessous">En dessous</button><button id="pvPresetSur" title="Schéma sur toute la page, tableaux posés dessus">Sur le schéma</button><button id="pvPresetRv" title="Page 1 : le schéma en grand. Page 2 : les tableaux">Recto / verso</button></div>
     <button class="btn" id="pvPages" title="Ajouter ou retirer une 2e page à imprimer">+ Page 2 (verso)</button>
     <details class="pv-menu"><summary class="btn">Tableaux affichés ▾</summary><div class="pv-pop" id="pvBlockList"></div></details>
-    <span class="pv-msg" id="pvHint">Tout se déplace à la souris. Schéma : glisser pour déplacer, coin jaune = taille, poignées orange = rogner. Tableaux : glisser, poignées bleues tout autour = largeur / hauteur / taille (double-clic sur un coin : ajuster à la page).</span>
+    <span class="pv-msg" id="pvHint">Tout se déplace à la souris. Schéma : glisser pour déplacer, coin jaune = taille, poignées orange = rogner. Tableaux : glisser, poignées bleues tout autour = largeur / hauteur / taille (double-clic sur un coin : ajuster à la page). Rond au-dessus d'un tableau : tourner (Maj = par 15°, double-clic = remettre droit).</span>
     <span class="pv-spacer"></span>
     <div class="grp"><button class="btn" id="pvOut" title="Dézoomer (−)">−</button><span class="pv-zoom" id="pvZoom">Ajusté</span><button class="btn" id="pvIn" title="Zoomer (+)">+</button><button class="btn" id="pvFit" title="Toute la page à l'écran (0)">Ajuster</button><button class="btn" id="pv100" title="Page A4 à taille réelle">100 %</button></div>
     <div class="grp"><select class="btn" id="pvPage" title="Orientation de la page A4"><option value="paysage">A4 paysage</option><option value="portrait">A4 portrait</option></select><button class="btn" id="pvFull" title="Pour le vidéoprojecteur (F)">Plein écran</button><button class="btn" id="pvDl">Télécharger PNG</button><button class="btn primary" id="pvPrint">Imprimer / PDF</button><button class="btn" id="pvClose" title="Échap">Fermer</button></div>
@@ -1666,6 +1667,14 @@ const shownBlocks = D => Object.keys(BLOCKS).filter(k => !(D.eleve && BLOCKS[k].
 const BLK = 0.26;            // millimètres par unité de tableau (à l'échelle 1 : texte d'environ 7,5 pt)
 const PAGE_M = 8, GAP = 4;   // marge d'impression et espace entre les éléments (mm)
 const blockSize = k => ({w:doc.layout?.size?.[k]?.w || BLOCKS[k].w, s:doc.layout?.size?.[k]?.s || 1});
+// Rotation d'un tableau (degrés, sens horaire, autour de son centre) et encombrement réel du tableau tourné (boîte englobante, mm)
+const blockRot = k => doc.layout?.rot?.[k] || 0;
+function rotBox(w, h, deg){ const a = deg * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return {w:w * c + h * s, h:w * s + h * c}; }
+// Position (coin haut-gauche du cadre non tourné) qui garde le tableau tourné dans la page : son centre reste à l'intérieur
+function keepIn(p, dm, deg, P){
+  const rb = rotBox(dm.w, dm.h, deg), ox = (rb.w - dm.w) / 2, oy = (rb.h - dm.h) / 2;
+  return {x:r2(clamp(p.x, ox, Math.max(ox, P.pw - dm.w - ox))), y:r2(clamp(p.y, oy, Math.max(oy, P.ph - dm.h - oy)))};
+}
 function pageDims(){
   const portrait = doc.layout?.orient === 'portrait';
   return {portrait, pw:portrait ? 210 : 297, ph:portrait ? 297 : 210, m:PAGE_M};
@@ -1682,6 +1691,10 @@ function blockInner(k, D, w, hu){
       + bar('t', mx - 11 * u, y0 - 4 * u, 22 * u, 8 * u, 'ns-resize', 'Plus haut / moins haut') + bar('b', mx - 11 * u, y1 - 4 * u, 22 * u, 8 * u, 'ns-resize', 'Plus haut / moins haut');
     for (const [h, x, y, cur] of [['tl', x0, y0, 'nwse-resize'], ['tr', x1, y0, 'nesw-resize'], ['bl', x0, y1, 'nesw-resize'], ['br', x1, y1, 'nwse-resize']])
       out += bar(h, x - 6 * u, y - 6 * u, 12 * u, 12 * u, cur, 'Agrandir / réduire (double-clic : ajuster à la page)');
+    // Poignée de rotation, comme pour une image dans Word : rond au-dessus du tableau, relié par un trait
+    out += `<line x1="${r2(mx)}" y1="${r2(y0 - 4 * u)}" x2="${r2(mx)}" y2="${r2(y0 - 17 * u)}" stroke="#1f4fd1" stroke-width="${r2(1.4 * u)}" pointer-events="none"/>
+      <g data-h="rot" style="cursor:grab"><title>Tourner le tableau (Maj : par 15°, double-clic : le remettre droit)</title><circle cx="${r2(mx)}" cy="${r2(y0 - 23 * u)}" r="${r2(7.5 * u)}" fill="#fff" stroke="#1f4fd1" stroke-width="${r2(1.8 * u)}"/>
+      <path d="M ${r2(mx - 3.6 * u)} ${r2(y0 - 24 * u)} A ${r2(3.6 * u)} ${r2(3.6 * u)} 0 1 1 ${r2(mx)} ${r2(y0 - 19.4 * u)}" fill="none" stroke="#1f4fd1" stroke-width="${r2(1.5 * u)}"/><path d="M ${r2(mx - 6.2 * u)} ${r2(y0 - 23 * u)} l ${r2(2.6 * u)} ${r2(2.4 * u)} l ${r2(2.6 * u)} ${r2(-2.4 * u)} z" fill="#1f4fd1"/></g>`;
   }
   return {s:out, h:b.h};
 }
@@ -1820,14 +1833,15 @@ function pageSvg(opts = {}){
   }
   for (const k of shownBlocks(D)){
     // Sécurité : un tableau plus grand que la page est ramené à la taille de la page, et gardé dans la page
-    { const sz = blockSize(k), dm = blockMM(k, D, sz.w, sz.s), uw = P.pw - 2 * P.m, uh = P.ph - 2 * P.m;
-      if (dm.w > uw + 0.5 || dm.h > uh + 0.5){ (L.size ||= {})[k] = {...L.size[k], w:sz.w, s:r2(sz.s * Math.min(uw / dm.w, uh / dm.h) - 0.005)}; }
+    { const sz = blockSize(k), dm = blockMM(k, D, sz.w, sz.s), rb = rotBox(dm.w, dm.h, blockRot(k)), uw = P.pw - 2 * P.m, uh = P.ph - 2 * P.m;
+      if (rb.w > uw + 0.5 || rb.h > uh + 0.5){ (L.size ||= {})[k] = {...L.size[k], w:sz.w, s:r2(sz.s * Math.min(uw / rb.w, uh / rb.h) - 0.005)}; }
       const p = L.pos[k], dm2 = blockMM(k, D, blockSize(k).w, blockSize(k).s);
-      if (p){ p.x = r2(clamp(p.x, 0, Math.max(0, P.pw - dm2.w))); p.y = r2(clamp(p.y, 0, Math.max(0, P.ph - dm2.h))); } }
+      if (p) Object.assign(p, keepIn(p, dm2, blockRot(k), P)); }
     const {w, s:bs} = blockSize(k), p = L.pos[k] || {x:P.m, y:P.m}, k2 = bs * BLK, bp = Math.min(p.p || 0, n - 1);
     if (!onPage(bp)) continue;
-    const b = blockInner(k, D, w, opts.px ? opts.px / k2 : 0);
-    s += `<g data-block="${k}" transform="translate(${r2(p.x + 5 * k2)},${r2(p.y + off(bp) + 5 * k2)}) scale(${r2(k2 * 1000) / 1000})" style="cursor:move">${b.s}</g>`;
+    const b = blockInner(k, D, w, opts.px ? opts.px / k2 : 0), ang = blockRot(k), dmk = blockMM(k, D, w, bs);
+    const tourne = ang ? `rotate(${r2(ang)} ${r2(p.x + dmk.w / 2)} ${r2(p.y + off(bp) + dmk.h / 2)}) ` : '';
+    s += `<g data-block="${k}" transform="${tourne}translate(${r2(p.x + 5 * k2)},${r2(p.y + off(bp) + 5 * k2)}) scale(${r2(k2 * 1000) / 1000})" style="cursor:move">${b.s}</g>`;
   }
   if (opts.px && onPage(sp)){
     const u = opts.px, x = L.sch.x, y = L.sch.y + off(sp), w = L.sch.w, h = schH;
@@ -2594,12 +2608,15 @@ function toPage(p0, y, h){
 pvBody.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   const t = e.target, g = t.closest('[data-block]');
-  const mode = t.dataset.crop ? 'crop' : t.dataset.sch ? 'scale' : t.dataset.schmove ? 'schmove' : g ? (t.dataset.h || 'move') : null;
+  const mode = t.dataset.crop ? 'crop' : t.dataset.sch ? 'scale' : t.dataset.schmove ? 'schmove' : g ? (t.closest('[data-h]')?.dataset.h || 'move') : null;
   if (!mode) return;
   e.preventDefault();
   const now = Date.now(), key = mode + (t.dataset.crop || '') + (g?.dataset.block || '');
   const dbl = now - pvLast.t < 380 && pvLast.key === key; pvLast = {t:now, key};
   const L = doc.layout;
+  if (dbl && mode === 'rot'){                              // double-clic sur la poignée de rotation : le tableau se remet droit
+    pushHist(); const k = g.dataset.block; if (L.rot) delete L.rot[k]; save(); showSheet(); return;
+  }
   if (dbl && mode === 'crop'){
     // Double-clic sur une poignée orange : on annule le rognage de ce côté sans changer la taille du dessin
     pushHist(); const side = t.dataset.crop, cr = cropOf(), f = pvPage.f;
@@ -2610,8 +2627,10 @@ pvBody.addEventListener('pointerdown', e => {
   if (dbl && ['tl', 'tr', 'bl', 'br'].includes(mode)){
     // Double-clic sur un coin : le tableau prend la plus grande taille qui tient dans la page, calé dans la marge
     pushHist(); const k = g.dataset.block, P = pageDims(), D = infoData(), {w} = blockSize(k), d0 = blockMM(k, D, w, 1);
-    const s = r2(Math.min((P.pw - 2 * P.m) / d0.w, (P.ph - 2 * P.m) / d0.h, 1.6));
-    (L.size ||= {})[k] = {...L.size[k], w, s}; L.pos[k] = {x:P.m, y:P.m, p:L.pos[k]?.p || 0}; save(); showSheet(); return;
+    const ang = blockRot(k), rb0 = rotBox(d0.w, d0.h, ang);
+    const s = r2(Math.min((P.pw - 2 * P.m) / rb0.w, (P.ph - 2 * P.m) / rb0.h, 1.6));
+    const dm = blockMM(k, D, w, s), rb = rotBox(dm.w, dm.h, ang);
+    (L.size ||= {})[k] = {...L.size[k], w, s}; L.pos[k] = {x:r2(P.m + (rb.w - dm.w) / 2), y:r2(P.m + (rb.h - dm.h) / 2), p:L.pos[k]?.p || 0}; save(); showSheet(); return;
   }
   pvDrag = {mode, side:t.dataset.crop, key:g?.dataset.block, sx:e.clientX, sy:e.clientY, mm:1 / (PX_MM * zoomNow()), keepZoom:pvZoom,
     before:JSON.stringify(doc), L0:JSON.parse(JSON.stringify(L)), f:pvPage.f, cache:{SI:schemaInner(), D:infoData()}, moved:false};
@@ -2642,14 +2661,27 @@ pvBody.addEventListener('pointermove', e => {
   } else {
     const k = d.key, sz0 = L0.size?.[k] || {w:BLOCKS[k].w, s:1}, p0 = L0.pos?.[k] || {x:P.m, y:P.m};
     const sz = {...sz0}, k2 = sz0.s * BLK;
+    if (d.mode === 'rot'){
+      // Poignée de rotation : l'angle est celui de la souris autour du centre du tableau (0° = poignée en haut). Aimantation sur les angles droits ; Maj = par 15°.
+      const dim = blockMM(k, d.cache.D, sz.w, sz.s), el = pvBody.querySelector('svg'), rc = el.getBoundingClientRect();
+      const mx = (e.clientX - rc.left) * d.mm, my = (e.clientY - rc.top) * d.mm;
+      const cx = p0.x + dim.w / 2, cy = p0.y + (p0.p || 0) * pageStep() + dim.h / 2;
+      let ang = Math.atan2(mx - cx, -(my - cy)) * 180 / Math.PI;
+      if (e.shiftKey) ang = Math.round(ang / 15) * 15; else { const q = Math.round(ang / 90) * 90; if (Math.abs(ang - q) < 4) ang = q; }
+      ang = Math.round(ang * 10) / 10; if (ang <= -180) ang += 360;
+      (L.rot ||= {})[k] = Math.abs(ang) < 0.05 ? 0 : ang; if (!L.rot[k]) delete L.rot[k];
+      showSheet(d.cache); return;
+    }
     if (d.mode === 'move'){
       const dim = blockMM(k, d.cache.D, sz.w, sz.s), pl = toPage(p0.p || 0, p0.y + dy, dim.h);
-      L.pos[k] = {x:r2(clamp(p0.x + dx, 0, P.pw - dim.w)), y:r2(clamp(pl.y, 0, P.ph - dim.h)), p:pl.p};
+      L.pos[k] = {...keepIn({x:p0.x + dx, y:pl.y}, dim, blockRot(k), P), p:pl.p};
     } else {
       // Poignées : côtés gauche/droit = largeur, haut/bas = hauteur, coins = taille. Côté gauche ou haut : le bord opposé reste fixe.
       // On ne dépasse jamais la page (marges comprises).
       const m = d.mode, left = m.includes('l'), top = m.startsWith('t') || m === 't';
-      const ex = left ? -dx : dx, ey = top ? -dy : dy, uw = P.pw - 2 * P.m, uh = P.ph - 2 * P.m;
+      // Tableau tourné : le glissé de la souris est ramené dans le repère du tableau
+      const ang = blockRot(k), th = -ang * Math.PI / 180, ldx = dx * Math.cos(th) - dy * Math.sin(th), ldy = dx * Math.sin(th) + dy * Math.cos(th);
+      const ex = left ? -ldx : ldx, ey = top ? -ldy : ldy, uw = P.pw - 2 * P.m, uh = P.ph - 2 * P.m;
       if (m === 'l' || m === 'r'){
         sz.w = Math.round(clamp(sz0.w + ex / k2, 140, Math.max(140, uw / k2 - 10)));
       } else if (k === 'multi' && (m === 't' || m === 'b')){
@@ -2663,12 +2695,15 @@ pvBody.addEventListener('pointermove', e => {
         while (hi - lo > 4){ const mid = (lo + hi) / 2; if (blockSvg(k, d.cache.D, mid).h <= target) hi = mid; else lo = mid; }
         sz.w = Math.round(hi);
       } else {
-        const d0 = blockMM(k, d.cache.D, sz0.w, 1), sMax = Math.min(uw / d0.w, uh / d0.h);
+        const d0 = blockMM(k, d.cache.D, sz0.w, 1), rb0 = rotBox(d0.w, d0.h, ang), sMax = Math.min(uw / rb0.w, uh / rb0.h);
         sz.s = r2(clamp(sz0.s * (1 + Math.max(ex, ey) / ((sz0.w + 10) * k2)), 0.3, Math.max(0.3, sMax)));
       }
       const a = blockMM(k, d.cache.D, sz0.w, sz0.s), b = blockMM(k, d.cache.D, sz.w, sz.s);
-      const nx = left ? p0.x + a.w - b.w : p0.x, ny = top ? p0.y + a.h - b.h : p0.y;
-      L.pos[k] = {x:r2(clamp(nx, 0, P.pw - b.w)), y:r2(clamp(ny, 0, P.ph - b.h)), p:p0.p || 0};
+      // Le bord (ou coin) opposé à la poignée reste fixe sur la page, même quand le tableau est tourné
+      const sx = left ? 1 : -1, sy = top ? 1 : -1, cs = Math.cos(-th), sn = Math.sin(-th);
+      const fixeX = p0.x + a.w / 2 + cs * sx * a.w / 2 - sn * sy * a.h / 2, fixeY = p0.y + a.h / 2 + sn * sx * a.w / 2 + cs * sy * a.h / 2;
+      const nx = fixeX - (cs * sx * b.w / 2 - sn * sy * b.h / 2) - b.w / 2, ny = fixeY - (sn * sx * b.w / 2 + cs * sy * b.h / 2) - b.h / 2;
+      L.pos[k] = {...keepIn({x:nx, y:ny}, b, ang, P), p:p0.p || 0};
     }
     (L.size ||= {})[k] = sz;
   }
