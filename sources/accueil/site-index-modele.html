@@ -266,7 +266,7 @@
     document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.aller === id ? 'page' : 'false'));
     const v = document.getElementById(id);
     if (v.dataset.src && !v.querySelector('iframe')) {           // chargé à la première visite, puis gardé
-      const f = document.createElement('iframe'); f.src = v.dataset.src; f.title = v.dataset.titre; v.appendChild(f);
+      const f = document.createElement('iframe'); f.src = v.dataset.src; f.title = v.dataset.titre; f.allow = 'camera; fullscreen'; v.appendChild(f);
     }
     seul.hidden = !v.dataset.src;
     document.title = (v.dataset.titre ? v.dataset.titre + ' – ' : '') + 'MEV';
