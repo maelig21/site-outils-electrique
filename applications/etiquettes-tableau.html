@@ -153,6 +153,7 @@
   <button class="btn" id="ligne-enreg" title="Enregistrer le tableau dans Mon espace (en ligne)" hidden>☁ Enregistrer en ligne</button>
   <button class="btn" id="ligne-ouvrir" title="Ouvrir un tableau enregistré dans Mon espace" hidden>☁ Ouvrir en ligne</button>
   <button class="btn principal" id="imprimer" title="Imprimer les étiquettes à leur taille réelle">🖨 Imprimer les étiquettes</button>
+  <button class="btn" id="pdf" title="Créer un fichier PDF A4, étiquettes à leur taille réelle">📄 Exporter en PDF</button>
   <span class="info" id="info">Brouillon enregistré automatiquement dans ce navigateur</span>
 </div>
 
@@ -890,13 +891,17 @@ function rafraichir() { dessinerCoffret(); dessinerRangees(); resume(); sauver()
 function tout() { dessinerGauche(); rafraichir(); }
 
 // ---------------------------------------------------------------- impression à la taille réelle
+// Étiquettes d'une rangée, prêtes à être dessinées : celles du tableau et, sauf demande contraire, un cadre par module libre (repères de découpe et futurs appareils).
+function listeRangee(r) {
+  const liste = appareilsDe(r.id).map(a => ({ debut: a.debut, largeur: a.largeur, texte: a.texte, icone: a.icone, ton: r.ton, emplacement: a.emplacement, fond: '#fff' }));
+  if (!doc.sansVides) libresDe(r, 0.01).forEach(([d, f]) => liste.push({ debut: d, largeur: f - d, texte: '', ton: r.ton, fond: '#fff' }));
+  return liste.sort((x, y) => x.debut - y.debut);
+}
 function imprimer(testSeulement) {
   const utile = doc.orientation === 'paysage' ? 277 : 190;
   let h = `<div class="p-regle">${esc(doc.nom)} — contrôle : cette barre doit mesurer exactement <b>100 mm</b> (sinon, imprimez en « Taille réelle / 100 % », pas « Ajuster »).<div class="barre-100"></div></div>`;
   if (!testSeulement) doc.rangees.forEach((r, i) => {
-    const liste = appareilsDe(r.id).map(a => ({ debut: a.debut, largeur: a.largeur, texte: a.texte, icone: a.icone, ton: r.ton, emplacement: a.emplacement, fond: '#fff' }));
-    if (!doc.sansVides) libresDe(r, 0.01).forEach(([d, f]) => liste.push({ debut: d, largeur: f - d, texte: '', ton: r.ton, fond: '#fff' }));   // cadres des modules libres, un par module : repères de découpe et futurs appareils
-    liste.sort((x, y) => x.debut - y.debut); if (!liste.length) return;
+    const liste = listeRangee(r); if (!liste.length) return;
     h += `<div class="p-rangee"><div class="p-titre">Rangée ${i + 1} — ${r.modules} modules</div><div class="p-ligne">` + liste.map(a => {
       const L = agencement(a), aj = texteAjuste(a.texte, L.texte.w, L.texte.h), fs = policeMm(aj, L.texte.w, L.texte.h);
       const ico = L.icone ? `<svg class="p-ico" style="left:${L.icone.x}mm;top:${L.icone.y}mm;width:${L.icone.s}mm;height:${L.icone.s}mm" viewBox="0 0 24 24" ${ATTR_ICONE.replace('#000', couleurIcone(a))}>${ICONES[a.icone][1]}</svg>` : '';
@@ -912,6 +917,75 @@ function imprimer(testSeulement) {
   st.textContent = '@page { size: A4 ' + (doc.orientation === 'paysage' ? 'landscape' : 'portrait') + '; margin: 10mm; }';
   setTimeout(() => window.print(), 60);
 }
+// ---------------------------------------------------------------- export en PDF (taille réelle, A4)
+// Les pages sont dessinées en SVG (en millimètres, comme à l'impression), transformées en images à 300 points par pouce, puis rangées dans un PDF écrit ici : aucun module extérieur.
+const PDF_DPI = 300;
+function pagesPlanche() {
+  const paysage = doc.orientation === 'paysage', PW = paysage ? 297 : 210, PH = paysage ? 210 : 297, M = 10, util = PW - 2 * M, pages = [];
+  let cur, y;
+  const nouvelle = () => { cur = []; pages.push(cur); y = M; };
+  nouvelle();
+  cur.push(`<text x="${M}" y="${y + 3}" font-family="Arial" font-size="3.2" fill="#000">${esc(doc.nom)} — contrôle : cette barre doit mesurer exactement 100 mm.</text>`
+    + `<path d="M${M} ${y + 5}h100M${M} ${y + 5}v4M${M + 100} ${y + 5}v4M${M} ${y + 9}h100" stroke="#000" stroke-width=".3" fill="none"/>`
+    + Array.from({ length: 9 }, (_, k) => `<path d="M${M + 10 * (k + 1)} ${y + 5}v2" stroke="#000" stroke-width=".25"/>`).join(''));
+  y += 15;
+  doc.rangees.forEach((r, i) => {
+    const liste = listeRangee(r); if (!liste.length) return;
+    const lignes = []; let ligne = [], x = 0;                // retour à la ligne quand la rangée dépasse la largeur utile (comme à l'impression)
+    for (const a of liste) { const w = agencement(a).W; if (x + w > util + 0.01 && ligne.length) { lignes.push(ligne); ligne = []; x = 0; } ligne.push({ a, x }); x += w; }
+    lignes.push(ligne);
+    const haut = 4.5 + lignes.length * doc.hauteur + 6;
+    if (y + haut - 6 > PH - M && y > M + 0.1) nouvelle();
+    cur.push(`<text x="${M}" y="${y + 2.8}" font-family="Arial" font-size="2.8" fill="#555">Rangée ${i + 1} — ${r.modules} modules</text>`);
+    lignes.forEach((l, k) => l.forEach(({ a, x }) => {
+      const xx = M + x, yy = y + 4.5 + k * doc.hauteur, L = agencement(a);
+      cur.push(`<rect x="${xx}" y="${yy}" width="${L.W}" height="${L.H}" fill="#fff" stroke="#777" stroke-width=".25"/>${contenuSvg(a, xx, yy, 1)}`);
+    }));
+    y += haut;
+  });
+  return { PW, PH, pages: pages.map(p => p.join('')) };
+}
+const svgVersJpeg = (svg, PW, PH) => new Promise((ok, ko) => {
+  const px = mm => Math.round(mm * PDF_DPI / 25.4), w = px(PW), h = px(PH), img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+    c.toBlob(b => b ? b.arrayBuffer().then(buf => ok({ octets: new Uint8Array(buf), w, h })) : ko(new Error('image vide')), 'image/jpeg', 0.95);
+  };
+  img.onerror = () => ko(new Error('dessin impossible'));
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${PW} ${PH}">${svg}</svg>`);
+});
+function pdfDepuisImages(images, PW, PH) {                // PDF minimal : une page A4 par image JPEG
+  const enc = new TextEncoder(), morceaux = [], decal = []; let taille = 0;
+  const ajoute = b => { const u = typeof b === 'string' ? enc.encode(b) : b; morceaux.push(u); taille += u.length; };
+  const objet = (n, corps, flux) => { decal[n] = taille; ajoute(n + ' 0 obj\n' + corps); if (flux) { ajoute('\nstream\n'); ajoute(flux); ajoute('\nendstream'); } ajoute('\nendobj\n'); };
+  const pt = mm => (mm * 72 / 25.4).toFixed(2), n = images.length;
+  ajoute('%PDF-1.4\n'); ajoute(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+  objet(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  objet(2, `<< /Type /Pages /Count ${n} /Kids [${images.map((_, i) => (3 + 3 * i) + ' 0 R').join(' ')}] >>`);
+  images.forEach((im, i) => {
+    const p = 3 + 3 * i, contenu = `q ${pt(PW)} 0 0 ${pt(PH)} 0 0 cm /Im0 Do Q`;
+    objet(p, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pt(PW)} ${pt(PH)}] /Resources << /XObject << /Im0 ${p + 2} 0 R >> >> /Contents ${p + 1} 0 R >>`);
+    objet(p + 1, `<< /Length ${contenu.length} >>`, contenu);
+    objet(p + 2, `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.octets.length} >>`, im.octets);
+  });
+  const total = 3 + 3 * n, debutXref = taille;
+  ajoute(`xref\n0 ${total}\n0000000000 65535 f \n` + decal.slice(1, total).map(d => String(d).padStart(10, '0') + ' 00000 n \n').join(''));
+  ajoute(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${debutXref}\n%%EOF\n`);
+  return new Blob(morceaux, { type: 'application/pdf' });
+}
+$('#pdf').addEventListener('click', async () => {
+  if (!doc.appareils.length) { alert('Créez d\'abord au moins une étiquette.'); return; }
+  const utile = doc.orientation === 'paysage' ? 277 : 190, larges = doc.appareils.filter(a => largeurMm(a) > utile).length;
+  if (larges && !confirm(larges + ' étiquette(s) dépassent la largeur utile de la feuille (' + utile + ' mm) et seront coupées. Passer en paysage ou réduire leur largeur ? Exporter quand même ?')) return;
+  const bouton = $('#pdf'); bouton.disabled = true; dire('Création du PDF…');
+  try {
+    const { PW, PH, pages } = pagesPlanche(), images = [];
+    for (const p of pages) images.push(await svgVersJpeg(p, PW, PH));
+    await enregistrerFichier(pdfDepuisImages(images, PW, PH), (doc.nom || 'tableau').replace(/[^\w.-]+/g, '-') + '.pdf', 'mev-etiquettes');
+    dire('PDF créé : ' + pages.length + ' page' + (pages.length > 1 ? 's' : '') + ' A4 à la taille réelle (imprimez-le à 100 %).');
+  } catch (err) { dire('Le PDF n\'a pas pu être créé : ' + err.message, true); } finally { bouton.disabled = false; }
+});
 $('#imprimer').addEventListener('click', () => {
   if (!doc.appareils.length) { alert('Créez d\'abord au moins une étiquette.'); return; }
   imprimer(false);
