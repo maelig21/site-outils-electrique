@@ -177,7 +177,7 @@
     <section>
       <h3>Impression</h3>
       <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:6px"><input type="checkbox" id="couleurs"> <span>Imprimer en couleur (pictogramme et bande d'emplacement) ; sinon tout en gris foncé</span></label>
-      <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="vides"> <span>Étiquettes vides pour les modules libres</span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="vides"> <span>Ne pas imprimer les cadres des modules libres</span></label>
     </section>
     <section>
       <h3>Coffret</h3>
@@ -390,15 +390,15 @@ const rangee = id => doc.rangees.find(r => r.id === id);
 const largeurMm = a => a.largeur * doc.pas - doc.retrait;      // largeur réelle imprimée d'une étiquette
 const appareilsDe = id => doc.appareils.filter(a => a.rangee === id).sort((x, y) => x.debut - y.debut);
 // Morceaux libres d'une rangée, découpés module par module (demi-modules compris) : [début, fin] d'au moins un demi-module, cliquables pour poser une étiquette.
-function libresDe(r) {
+function libresDe(r, min = 0.5) {
   const occ = appareilsDe(r.id), EPS = 1e-9, morceaux = [];
   for (let k = 0; k < r.modules; k++) {
     let cur = k;
     for (const o of occ) {
       const d = Math.max(o.debut, k), f = Math.min(o.debut + o.largeur, k + 1); if (f <= d + EPS) continue;
-      if (d > cur + 0.5 - EPS) morceaux.push([cur, d]); cur = Math.max(cur, f);
+      if (d > cur + min - EPS) morceaux.push([cur, d]); cur = Math.max(cur, f);
     }
-    if (k + 1 > cur + 0.5 - EPS) morceaux.push([cur, k + 1]);
+    if (k + 1 > cur + min - EPS) morceaux.push([cur, k + 1]);
   }
   return morceaux;
 }
@@ -417,7 +417,7 @@ function policeMm(texte, largeurMm, hauteurMm) {
 // en bas une bande de couleur où s'écrit l'emplacement (cuisine, garage…).
 function agencement(a) {
   const W = largeurMm(a), H = doc.hauteur, ic = a.icone && ICONES[a.icone] ? a.icone : null, nom = String(a.texte || '').trim(), emp = String(a.emplacement || '').trim();
-  if (!ic && !nom && !emp) return { W, H, texte: { x: 0, y: 0, w: W, h: H } };
+  if (!ic && !nom && !emp) { const hv = Math.max(2.4, Math.min(3.8, H * 0.26)); return { W, H, bande: { x: 0, y: H - hv, w: W, h: hv, texte: '' }, texte: { x: 0, y: 0, w: W, h: H - hv } }; }   // case vide : la bande de couleur est quand même imprimée
   const hb = Math.max(2.4, Math.min(3.8, H * 0.26)), Hh = H - hb, bande = { x: 0, y: Hh, w: W, h: hb, texte: emp };
   if (!ic) return { W, H, bande, texte: { x: 0, y: 0, w: W, h: Hh } };
   if (!nom) { const s = Math.max(2, Math.min(Hh - 1.6, W - 2, 10)); return { W, H, bande, icone: { x: (W - s) / 2, y: (Hh - s) / 2, s }, texte: { x: 0, y: 0, w: W, h: Hh } }; }
@@ -455,7 +455,7 @@ function sauver() {
 function dessinerGauche() {
   $('#nom').value = doc.nom; $('#orientation').value = doc.orientation;
   $('#pas').value = doc.pas; $('#hauteur').value = doc.hauteur; $('#retrait').value = doc.retrait;
-  $('#couleurs').checked = !!doc.couleurs; $('#vides').checked = !!doc.vides;
+  $('#couleurs').checked = !!doc.couleurs; $('#vides').checked = !!doc.sansVides;
   const g = tousGabarits(), cur = g.findIndex(x => x.pas === doc.pas && x.hauteur === doc.hauteur && x.retrait === doc.retrait);
   $('#gabarit').innerHTML = g.map((x, i) => `<option value="${i}">${esc(x.nom)}</option>`).join('') + '<option value="-1">Personnalisé</option>';
   $('#gabarit').value = String(cur); $('#gab-suppr').hidden = cur < GABARITS_BASE.length;
@@ -487,7 +487,7 @@ $('#gab-suppr').addEventListener('click', () => {
   mem.ecrire('gabarits', gabaritsPerso().filter(x => x.nom !== g.nom)); dessinerGauche();
 });
 $('#couleurs').addEventListener('change', e => { doc.couleurs = e.target.checked; sauver(); });
-$('#vides').addEventListener('change', e => { doc.vides = e.target.checked; sauver(); });
+$('#vides').addEventListener('change', e => { doc.sansVides = e.target.checked; sauver(); });
 $('#orientation').addEventListener('change', e => { doc.orientation = e.target.value; resume(); sauver(); });
 $('#nb-rangees').addEventListener('change', e => {        // nombre de rangées du coffret (1 à 8) : on ajoute ou on retire en bas
   const n = Math.max(1, Math.min(8, Math.round(+e.target.value) || 1));
@@ -859,13 +859,7 @@ function imprimer(testSeulement) {
   let h = `<div class="p-regle">${esc(doc.nom)} — contrôle : cette barre doit mesurer exactement <b>100 mm</b> (sinon, imprimez en « Taille réelle / 100 % », pas « Ajuster »).<div class="barre-100"></div></div>`;
   if (!testSeulement) doc.rangees.forEach((r, i) => {
     const liste = appareilsDe(r.id).map(a => ({ debut: a.debut, largeur: a.largeur, texte: a.texte, icone: a.icone, ton: a.ton, emplacement: a.emplacement, fond: '#fff' }));
-    if (doc.vides) {                                        // un emplacement libre = une étiquette vide, de la largeur du trou
-      let k = 0; while (k < r.modules) {
-        if (liste.some(x => x.debut <= k && k < x.debut + x.largeur)) { k++; continue; }
-        let n = 0; while (k + n < r.modules && !liste.some(x => x.debut <= k + n && k + n < x.debut + x.largeur)) n++;
-        liste.push({ debut: k, largeur: n, texte: '', fond: '#fff' }); k += n;
-      }
-    }
+    if (!doc.sansVides) libresDe(r, 0.01).forEach(([d, f]) => liste.push({ debut: d, largeur: f - d, texte: '', ton: 'vert', fond: '#fff' }));   // cadres des modules libres, un par module : repères de découpe et futurs appareils
     liste.sort((x, y) => x.debut - y.debut); if (!liste.length) return;
     h += `<div class="p-rangee"><div class="p-titre">Rangée ${i + 1} — ${r.modules} modules</div><div class="p-ligne">` + liste.map(a => {
       const L = agencement(a), fs = policeMm(a.texte, L.texte.w, L.texte.h);
