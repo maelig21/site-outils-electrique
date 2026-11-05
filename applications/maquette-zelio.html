@@ -4526,7 +4526,7 @@ window.MAGASIN_GLB = 'Z2xURgIAAAAcYAkApGACAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
         } else { bat.bloc = 0; etat.alertes.delete('batfermeture'); etat.alertes.delete('batouverture'); }
         const butee1 = (s1 > 0 && bat.a1 >= 1) || (s1 < 0 && bat.a1 <= 0), butee2 = (s2 > 0 && bat.a2 >= 1) || (s2 < 0 && bat.a2 <= 0);
         bat.force1 = butee1 ? bat.force1 + dt : 0; bat.force2 = butee2 ? bat.force2 + dt : 0;
-        if (bat.force1 > 2000 || bat.force2 > 2000) alerter('batbut', 'Un moteur de vantail force en butée : coupez-le (temporisation un peu plus courte que la course de 10 s).');
+        if (bat.force1 > 2000 || bat.force2 > 2000) alerter('batbut', 'Un moteur de vantail reste alimenté alors que le vantail est déjà en bout de course (ordre de fermeture sur un vantail déjà fermé, ou ouverture sur un vantail déjà ouvert, ou temporisation trop longue). Coupez le moteur : la course complète dure 10 s.');
         else etat.alertes.delete('batbut');
       }
       // volet
