@@ -262,22 +262,31 @@
     } else {
       // décor de l'atelier : sol clair avec marquage jaune, mur bleu CFA et gris clair, enseigne, deux plantes (sobre, pour ne pas distraire)
       const toile = (l, h, f) => { const c = document.createElement('canvas'); c.width = l; c.height = h; f(c.getContext('2d'), l, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; };
-      const dalles = toile(256, 256, (g, l) => {
-        g.fillStyle = '#e4e7e2'; g.fillRect(0, 0, l, l); g.fillStyle = '#d6dad3'; g.fillRect(0, 0, 128, 128); g.fillRect(128, 128, 128, 128);
-        g.strokeStyle = 'rgba(90,100,95,.35)'; g.lineWidth = 2; g.strokeRect(0, 0, l, l);
-        g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.moveTo(0, 128); g.lineTo(256, 128); g.stroke();
+      const dalles = toile(256, 256, (g, l) => {                              // sol d'atelier : dalle de béton lissé, joints de retrait
+        g.fillStyle = '#bcbcb6'; g.fillRect(0, 0, l, l);
+        for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '60,60,55' : '230,230,220'},${0.03 + Math.random() * .05})`; g.beginPath(); g.arc(Math.random() * l, Math.random() * l, 8 + Math.random() * 30, 0, 7); g.fill(); }
+        for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * .07})`; g.fillRect(Math.random() * l, Math.random() * l, 2, 2); }
+        g.strokeStyle = 'rgba(60,60,55,.55)'; g.lineWidth = 3; g.strokeRect(0, 0, l, l);
       });
       dalles.wrapS = dalles.wrapT = T.RepeatWrapping; dalles.repeat.set(12, 12);
-      sol.scale.set(1.6, 1.6, 1); sol.material.map = dalles; sol.material.roughness = 0.5; sol.material.needsUpdate = true;
-      const mur = toile(64, 256, (g, l, h) => {
-        g.fillStyle = '#eef2f6'; g.fillRect(0, 0, l, h); g.fillStyle = '#003566'; g.fillRect(0, h * 0.62, l, h * 0.38);
-        g.fillStyle = '#ffd707'; g.fillRect(0, h * 0.62 - 5, l, 6);
+      sol.scale.set(1.6, 1.6, 1); sol.material.map = dalles; sol.material.roughness = 0.55; sol.material.needsUpdate = true;
+      const mur = toile(256, 512, (g, l, h) => {                              // mur en panneaux de contreplaqué (1,22 × 2,44 m) vissés
+        g.fillStyle = '#d4aa70'; g.fillRect(0, 0, l, h);
+        for (let i = 0; i < 70; i++) {                                         // veinage du bois
+          const x = Math.random() * l, y0 = Math.random() * h;
+          g.strokeStyle = `rgba(${Math.random() < .5 ? '120,80,40' : '240,205,150'},${0.12 + Math.random() * .18})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); g.moveTo(x, y0);
+          for (let k = 1; k <= 6; k++) g.lineTo(x + Math.sin(k + i) * 6, y0 + k * 40);
+          g.stroke();
+        }
+        g.strokeStyle = 'rgba(70,45,20,.8)'; g.lineWidth = 4; g.strokeRect(0, 0, l, h);   // joint entre panneaux
+        g.fillStyle = '#6b6e70'; for (const x of [14, l - 14]) for (let y = 16; y < h; y += 96) { g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill(); }
       });
-      const fond = new T.Mesh(new T.PlaneGeometry(16, 3.4), new T.MeshStandardMaterial({ map: mur, roughness: 0.9 })); fond.position.set(0, 1.7, -1.05); scene.add(fond);
+      mur.wrapS = mur.wrapT = T.RepeatWrapping; mur.repeat.set(13.1, 1.4);
+      const fond = new T.Mesh(new T.PlaneGeometry(16, 3.4), new T.MeshStandardMaterial({ map: mur, roughness: 0.85 })); fond.position.set(0, 1.7, -1.05); scene.add(fond);
       const enseigne = new T.Mesh(new T.PlaneGeometry(3.6, 0.5), new T.MeshStandardMaterial({
-        roughness: 0.6, map: toile(1024, 142, (g, l, h) => {
-          g.fillStyle = '#003566'; g.fillRect(0, 0, l, h); g.strokeStyle = '#ffd707'; g.lineWidth = 7; g.strokeRect(8, 8, l - 16, h - 16);
-          g.fillStyle = '#ffffff'; g.font = '700 74px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ATELIER D\u2019ÉLECTRICITÉ', l / 2, h / 2 + 3);
+        roughness: 0.5, metalness: 0.2, map: toile(1024, 142, (g, l, h) => {
+          g.fillStyle = '#2c3135'; g.fillRect(0, 0, l, h); g.strokeStyle = '#8f969c'; g.lineWidth = 6; g.strokeRect(8, 8, l - 16, h - 16);
+          g.fillStyle = '#f2c230'; g.font = '700 74px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ATELIER D\u2019ÉLECTRICITÉ', l / 2, h / 2 + 3);
         })
       }));
       enseigne.position.set(0, 2.72, -1.03); scene.add(enseigne);
@@ -889,7 +898,7 @@
       ledDet.emissiveIntensity = performance.now() < etat.presenceFin ? 2.5 : 0;
       if (zonePres) zonePres.material.opacity = performance.now() < etat.presenceFin ? 0.5 : 0.12;
       ambiance.intensity = etat.nuit ? 0.22 : 0.85; soleil.intensity = etat.nuit ? 0.12 : 0.75; contre.intensity = etat.nuit ? 0.05 : 0.25;
-      scene.background = new T.Color(etat.nuit ? 0x1a2230 : magasin ? 0xf1ead9 : 0xe8eff5);
+      scene.background = new T.Color(etat.nuit ? 0x1a2230 : magasin ? 0xf1ead9 : 0xe9e7e1);
       mDomeCrep.color.set(etat.nuit ? 0x3a4a66 : 0xcfe6f5);
     }
 
