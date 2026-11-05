@@ -2188,30 +2188,22 @@
     'battant-trois-boutons': {
       logo: [['O1', 'OR', ['I1', 'I2', 'I3']], ['B1', RFRONT, { Trg: 'O1' }, '11 s'],
         ['O2', 'OR', ['I2', 'I3']], ['B2', RMEM, { Trg: 'O2', R: 'B3' }, '3 s'], ['B3', RFRONT, { Trg: 'B2' }, '11 s'],
-        ['B4', RMEM, { Trg: 'I3', R: 'B6' }, '44 s'], ['O3', 'OR', ['B4', 'I4']], ['B6', RFRONT, { Trg: 'O3' }, '11 s'],
-        ['B7', RMEM, { Trg: 'I1', R: 'B10' }, '26 s'], ['B8', RMEM, { Trg: 'I3', R: 'B10' }, '47 s'], ['B9', RMEM, { Trg: 'I4', R: 'B10' }, '3 s'],
+        ['B11', RMEM, { Trg: 'O2', R: 'B6' }, '14 s'], ['A1', 'AND', ['I4', 'B11']],
+        ['B4', RMEM, { Trg: 'I3', R: 'B6' }, '44 s'], ['O3', 'OR', ['B4', 'A1']], ['B6', RFRONT, { Trg: 'O3' }, '11 s'],
+        ['B7', RMEM, { Trg: 'I1', R: 'B10' }, '26 s'], ['B8', RMEM, { Trg: 'I3', R: 'B10' }, '47 s'], ['B9', RMEM, { Trg: 'A1', R: 'B10' }, '3 s'],
         ['O4', 'OR', ['B7', 'B8', 'B9']], ['B10', RFRONT, { Trg: 'O4' }, '11 s'],
         ['O5', 'OR', ['B1', 'B3', 'B6', 'B10']],
         ['Q1', 'out', ['B1']], ['Q3', 'out', ['B3']], ['Q4', 'out', ['B6']], ['Q2', 'out', ['B10']], ['Q7', 'out', ['O5']]],
       zelio: [['001', [[['I1'], ['I2'], ['I3']], '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q1)']],
         ['003', [[['I2'], ['I3']], '(S:M1)']], ['004', ['M1', '(TT2)'], 'T2 : Fonction A (Travail), 3 s'], ['005', ['T2', '(TT3)'], 'T3 : Fonction B (Passage), 11 s'], ['006', ['T3', '(Q3)']], ['007', ['T3', '(R:M1)']],
-        ['008', ['I3', '(S:M2)']], ['009', ['M2', '(TT4)'], 'T4 : Fonction A (Travail), 44 s'], ['010', [[['T4'], ['I4']], '(TT5)'], 'T5 : Fonction B (Passage), 11 s'], ['011', ['T5', '(Q4)']], ['012', ['T5', '(R:M2)']],
-        ['013', ['I1', '(S:M3)']], ['014', ['M3', '(TT6)'], 'T6 : Fonction A (Travail), 26 s'],
-        ['015', ['I3', '(S:M4)']], ['016', ['M4', '(TT7)'], 'T7 : Fonction A (Travail), 47 s'],
-        ['017', ['I4', '(S:M5)']], ['018', ['M5', '(TT8)'], 'T8 : Fonction A (Travail), 3 s'],
-        ['019', [[['T6'], ['T7'], ['T8']], '(TT9)'], 'T9 : Fonction B (Passage), 11 s'], ['020', ['T9', '(Q2)']], ['021', ['T9', '(R:M3)']], ['022', ['T9', '(R:M4)']], ['023', ['T9', '(R:M5)']],
-        ['024', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
-    },
-    'battant-corriger-defaut': {                                // programme fourni à corriger : les sorties des deux vantaux sont inversées
-      logo: [['B1', RFRONT, { Trg: 'I1' }, '11 s'], ['B2', RETARD, { Trg: 'B1' }, '3 s'], ['B3', RFRONT, { Trg: 'B2' }, '11 s'],
-        ['B4', RFRONT, { Trg: 'I2' }, '11 s'], ['B5', RETARD, { Trg: 'B4' }, '3 s'], ['B6', RFRONT, { Trg: 'B5' }, '11 s'],
-        ['O1', 'OR', ['B1', 'B3', 'B4', 'B6']],
-        ['Q3', 'out', ['B1']], ['Q1', 'out', ['B3']], ['Q2', 'out', ['B4']], ['Q4', 'out', ['B6']], ['Q7', 'out', ['O1']]],
-      zelio: [['001', ['I1', '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q3)']],
-        ['003', ['T1', '(TT2)'], 'T2 : Fonction A (Travail), 3 s'], ['004', ['T2', '(TT3)'], 'T3 : Fonction B (Passage), 11 s'], ['005', ['T3', '(Q1)']],
-        ['006', ['I2', '(TT4)'], 'T4 : Fonction B (Passage), 11 s'], ['007', ['T4', '(Q2)']],
-        ['008', ['T4', '(TT5)'], 'T5 : Fonction A (Travail), 3 s'], ['009', ['T5', '(TT6)'], 'T6 : Fonction B (Passage), 11 s'], ['010', ['T6', '(Q4)']],
-        ['011', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
+        ['008', [[['I2'], ['I3']], '(S:M7)']], ['009', ['M7', '(TT4)'], 'T4 : Fonction A (Travail), 14 s'], ['010', ['T4', '(S:M6)']], ['011', ['T4', '(R:M7)']],
+        ['012', ['I4', 'M6', '(M8)']],
+        ['013', ['I3', '(S:M2)']], ['014', ['M2', '(TT5)'], 'T5 : Fonction A (Travail), 44 s'], ['015', [[['T5'], ['M8']], '(TT6)'], 'T6 : Fonction B (Passage), 11 s'], ['016', ['T6', '(Q4)']], ['017', ['T6', '(R:M2)']], ['018', ['T6', '(R:M6)']],
+        ['019', ['I1', '(S:M3)']], ['020', ['M3', '(TT7)'], 'T7 : Fonction A (Travail), 26 s'],
+        ['021', ['I3', '(S:M4)']], ['022', ['M4', '(TT8)'], 'T8 : Fonction A (Travail), 47 s'],
+        ['023', ['M8', '(S:M5)']], ['024', ['M5', '(TT9)'], 'T9 : Fonction A (Travail), 3 s'],
+        ['025', [[['T7'], ['T8'], ['T9']], '(TT10)'], 'T10 : Fonction B (Passage), 11 s'], ['026', ['T10', '(Q2)']], ['027', ['T10', '(R:M3)']], ['028', ['T10', '(R:M4)']], ['029', ['T10', '(R:M5)']],
+        ['030', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
     }
   });
   global.PROGRAMMES['corriger-portail'] = global.PROGRAMMES['portail-auto'];
@@ -2341,7 +2333,7 @@
     { id: 'battant-auto', nom: 'Portail battant : refermeture automatique', projet: true,
       aide: 'Un appui ouvre le portail (V1 puis V2), qui se referme seul 25 s plus tard (V2 puis V1).' },
     { id: 'battant-trois-boutons', nom: 'Portail battant : piéton, ouverture complète, automatique', projet: true,
-      aide: 'S1 piéton (se referme seul), S2 ouverture complète, S3 ouverture complète avec refermeture automatique, S4 fermeture.' },  ];
+      aide: 'S1 piéton (se referme seul), S2 ouverture complète, S3 ouverture complète avec refermeture automatique, S4 fermeture (valide seulement si le portail est ouvert).' },  ];
 
   const secondes = note => { const r = []; String(note || '').replace(/([\d.,]+)\s*s/g, (_, n) => r.push(Math.round(parseFloat(n.replace(',', '.')) * 1000))); return r; };
   const num = r => parseInt(String(r).replace(/\D/g, ''), 10) || 0;

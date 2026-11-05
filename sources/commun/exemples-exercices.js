@@ -51,7 +51,7 @@
     { id: 'battant-auto', nom: 'Portail battant : refermeture automatique', projet: true,
       aide: 'Un appui ouvre le portail (V1 puis V2), qui se referme seul 25 s plus tard (V2 puis V1).' },
     { id: 'battant-trois-boutons', nom: 'Portail battant : piéton, ouverture complète, automatique', projet: true,
-      aide: 'S1 piéton (se referme seul), S2 ouverture complète, S3 ouverture complète avec refermeture automatique, S4 fermeture.' },  ];
+      aide: 'S1 piéton (se referme seul), S2 ouverture complète, S3 ouverture complète avec refermeture automatique, S4 fermeture (valide seulement si le portail est ouvert).' },  ];
 
   const secondes = note => { const r = []; String(note || '').replace(/([\d.,]+)\s*s/g, (_, n) => r.push(Math.round(parseFloat(n.replace(',', '.')) * 1000))); return r; };
   const num = r => parseInt(String(r).replace(/\D/g, ''), 10) || 0;
