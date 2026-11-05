@@ -62,6 +62,15 @@
   .menu-liste button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
   .menu-liste button:hover { background: var(--surface-2); }
   .menu-liste small { display: block; color: var(--text-2); }
+  .menu-liste { max-height: calc(100vh - 100px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  /* programme affichÃ© sous la maquette (colonne de gauche), entrÃ©es cliquables */
+  .box > .prog-zone { grid-column: 1; grid-row: 2; padding: 0; margin: 0; max-width: none; min-width: 0; }
+  .box > .panneau-box { grid-row: 1 / span 2; }
+  @media (max-width: 1050px) { .box > .prog-zone { grid-row: auto; order: 2; } .box > .panneau-box { grid-row: auto; order: 3; } }
+  .vue-box-active .bloc .in { cursor: pointer; }
+  .vue-box-active .bloc .in:hover { outline: 2px solid var(--accent); }
+  .vue-box-active #ladder .case.ec { cursor: pointer; }
+  .vue-box-active #ladder .case.ec:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
 
   /* ---- mise en page */
   .page { max-width: 1400px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(250px, 1fr) minmax(330px, 420px) minmax(250px, 1fr); gap: 16px; align-items: start; }
@@ -405,6 +414,8 @@
 </script>
 <script>
 /*LECTEURGLB*/
+/*PROGRAMMESEX*/
+/*EXEMPLESEX*/
 </script>
 <script>
 /*MODULEGLB*/
@@ -966,6 +977,9 @@ function changerMode(m) {
   if (m === 'projet' && !boxPj && !construireBoxProjet()) m = '2d';
   mode = m; memoire.ecrire('mode', m);
   $('#vue-box').hidden = m !== 'box'; $('#vue-projet').hidden = m !== 'projet'; $('#vue-2d').hidden = m !== '2d';
+  { const pz = document.querySelector('.prog-zone'), hote = m === 'box' ? $('#vue-box') : m === 'projet' ? $('#vue-projet') : null;
+    if (pz) { if (hote) hote.appendChild(pz); else $('#vue-2d').after(pz); } }
+  document.body.classList.toggle('vue-box-active', m !== '2d');
   for (const [id, v] of [['#mode-box', 'box'], ['#mode-projet', 'projet'], ['#mode-2d', '2d']]) $(id).setAttribute('aria-pressed', m === v);
   $('#btn-dossier').hidden = m === '2d';
   $('#btn-fiche').hidden = m !== 'projet';
@@ -1253,6 +1267,48 @@ for (const [titre, filtre] of [['Pour la box 3D', ex => ex.box], ['Pour le modul
     listeEx.appendChild(b);
   });
 }
+// ---- agir sur la maquette en cliquant sur une entrÃ©e du programme (mÃªme effet que le bouton de la table des entrÃ©es)
+function declencherEntree(rep) {
+  if (mode === '2d') return;
+  const tab = mode === 'box' ? '#tab-entrees' : '#tab-entrees-projet';
+  const led = document.querySelector(`${tab} [data-ledbox="${rep}"], ${tab} [data-ledpj="${rep}"]`);
+  const b = led && led.closest('tr') && led.closest('tr').querySelector('button');
+  if (!b) return;
+  if (b.dataset.basc || b.dataset.pj) b.click();                       // interrupteurs, obstacle, dÃ©tecteurâ€¦ : une bascule
+  else {                                                               // bouton poussoir : appui bref
+    b.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    setTimeout(() => b.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true })), 300);
+  }
+}
+// ---- exemples tirÃ©s des exercices du site (corrigÃ©s), avec leur scÃ¨ne
+function ouvrirExempleExercice(ex) {
+  $('#menu-ex').classList.remove('ouvert');
+  if (ex.fiche) {
+    try { localStorage.setItem(ProjetUI.TRANSFERT, JSON.stringify({ fiche: ex.fiche, t: Date.now(), pour: ex.fiche.automate })); } catch (e) { /* stockage indisponible */ }
+    charger(programmeExemple(ex)); reprendreTransfert(); return;
+  }
+  if (mode !== 'box') changerMode('box');
+  const sc = $('#scene-box');
+  if (sc && ex.scene) { sc.value = ex.scene; sc.dispatchEvent(new Event('change')); }
+  charger(programmeExemple(ex));
+}
+if (global_exemples_ok()) {
+  const ex2 = ExemplesExercices.logo();
+  if (ex2.length) {
+    listeEx.appendChild(el('div', '', '<small style="display:block;padding:8px 10px 2px;font-weight:700;color:var(--text-2);text-transform:uppercase;font-size:12px">Exercices du site (corrigÃ©s)</small>'));
+    for (const ex of ex2) {
+      const b = el('button', '', `${echap(ex.nom)}<small>${echap(ex.aide)}</small>`);
+      b.addEventListener('click', () => ouvrirExempleExercice(ex));
+      listeEx.appendChild(b);
+    }
+  }
+}
+function global_exemples_ok() { return typeof ExemplesExercices !== 'undefined' && typeof PROGRAMMES !== 'undefined'; }
+$('#blocs').addEventListener('click', e => {
+  const c = e.target.closest('.in'); if (!c || !programme) return;
+  const s = programme.blocs.find(b => b.id === c.dataset.src.split(',')[0]);
+  if (s && s.type === 'entree' && s.repere) declencherEntree(s.repere);
+});
 $('#btn-ex').addEventListener('click', e => { e.stopPropagation(); $('#menu-ex').classList.toggle('ouvert'); });
 try { const a = JSON.parse(localStorage.getItem('mev:acces')); if (a && a.role === 'apprenant' && !a.exemples) $('#menu-ex').style.display = 'none'; } catch (e) { /* pas de compte : tout est visible */ }  // exemples masqués pour les groupes d'apprenants sans « exemples et corrigés »
 document.addEventListener('click', e => { if (!e.target.closest('#menu-ex')) $('#menu-ex').classList.remove('ouvert'); });

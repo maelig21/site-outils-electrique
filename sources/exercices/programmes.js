@@ -118,7 +118,7 @@
     },
     'tapis-bourrage': {
       logo: [['N1', 'NOT', ['I3']], ['N2', 'NOT', ['I9']], ['B2', RETARD, { Trg: 'N2' }, '5 s'], ['O1', 'OR', ['N1', 'B2']], ['B1', 'RS', { S: 'I1', R: 'O1' }], ['B3', 'RS', { S: 'B2', R: 'N1' }],
-        ['B4', 'Relais de\npassage', { Trg: 'B2' }, '2 s'], ['N3', 'NOT', ['B4']], ['N4', 'NOT', ['B1']], ['A1', 'AND', ['B1', 'N3']], ['A2', 'AND', ['B4', 'N4']],
+        ['B4', 'Relais de passage\ndéclenché par front', { Trg: 'B2' }, '2 s'], ['N3', 'NOT', ['B4']], ['N4', 'NOT', ['B1']], ['A1', 'AND', ['B1', 'N3']], ['A2', 'AND', ['B4', 'N4']],
         ['Q1', 'out', ['A1']], ['Q2', 'out', ['A2']], ['Q3', 'out', ['B1']], ['Q4', 'out', ['B3']]],
       zelio: [['001', [[['I1'], ['M1']], 'I3', '/T1', '(M1)']], ['002', ['/I9', '(TT1)'], 'T1 : Fonction A (Travail), 5 s'], ['003', ['T1', '(TT2)'], 'T2 : Fonction B (Passage), 2 s'],
         ['004', [[['T1'], ['M2']], 'I3', '(M2)']], ['005', ['M1', '/T2', '(Q1)']], ['006', ['T2', '/M1', '(Q2)']], ['007', ['M1', '(Q3)']], ['008', ['M2', '(Q4)']]]
@@ -131,8 +131,8 @@
         ['003', ['IA', '(TT1)'], 'T1 : Fonction C (Repos), 5 s'], ['004', [[['I7'], ['Q6']], '/T1', '/I8', '/Q5', 'I9', '(Q6)']], ['005', [[['Q5'], ['Q6']], '(Q7)']]]
     },
     'portail-battant': {
-      logo: [['B1', 'Relais de\npassage', { Trg: 'I1' }, '11 s'], ['B2', RETARD, { Trg: 'B1' }, '3 s'], ['B3', 'Relais de\npassage', { Trg: 'B2' }, '11 s'],
-        ['B4', 'Relais de\npassage', { Trg: 'I2' }, '11 s'], ['B5', RETARD, { Trg: 'B4' }, '3 s'], ['B6', 'Relais de\npassage', { Trg: 'B5' }, '11 s'],
+      logo: [['B1', 'Relais de passage\ndéclenché par front', { Trg: 'I1' }, '11 s'], ['B2', RETARD, { Trg: 'B1' }, '3 s'], ['B3', 'Relais de passage\ndéclenché par front', { Trg: 'B2' }, '11 s'],
+        ['B4', 'Relais de passage\ndéclenché par front', { Trg: 'I2' }, '11 s'], ['B5', RETARD, { Trg: 'B4' }, '3 s'], ['B6', 'Relais de passage\ndéclenché par front', { Trg: 'B5' }, '11 s'],
         ['O1', 'OR', ['B1', 'B3', 'B4', 'B6']],
         ['Q1', 'out', ['B1']], ['Q2', 'out', ['B6']], ['Q3', 'out', ['B3']], ['Q4', 'out', ['B4']], ['Q7', 'out', ['O1']]],
       zelio: [['001', ['I1', '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q1)']],
