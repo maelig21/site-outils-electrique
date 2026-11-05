@@ -590,8 +590,9 @@
     const COUL_MOTEURS = [0x3d6f9c, 0x6a5a9c, 0x3d8c6f, 0x9c6a3d];
     numsMoteurs.forEach((n, i) => {
       const tpG = !!glb && i === 0;                                  // moteur du tapis modélisé dans Blender : on ne voit que le tapis (le moteur reste invisible)
-      const xT = magasin && i === 0 ? (glb ? 0.62 : -0.05) : 0.5 + (i - (numsMoteurs.length - 1) / 2) * 0.52;   // en scène magasin, le moteur du tapis est à gauche, le tapis à sa droite
-      const table = groupe(xT, 0, 0.32);
+      const SC = numsMoteurs.length === 1 ? 1.5 : 1.3;                              // moteurs et tables agrandis
+      const xT = magasin && i === 0 ? (glb ? 0.62 : -0.05) : 0.5 + (i - (numsMoteurs.length - 1) / 2) * (numsMoteurs.length > 1 ? 0.7 : 0.52);   // en scène magasin, le moteur du tapis est à gauche, le tapis à sa droite
+      const table = groupe(xT, 0, 0.32); if (!magasin) table.scale.setScalar(SC);
       boite(0.46, 0.03, 0.3, acier, 0, 0.38, 0, table);
       for (const [x, z] of [[-0.2, -0.12], [0.2, -0.12], [-0.2, 0.12], [0.2, 0.12]]) boite(0.03, 0.38, 0.03, acier, x, 0.19, z, table);
       const mo = groupe(-0.02, 0.5, 0, table);
@@ -631,7 +632,7 @@
       et.userData.texte = 'arrêt';
       moteurs[n] = { vitesse: 0, angle: 0, disque, flecheRot, plan, et, mo, nom: nomM, f2: false, chauffe: 0, x: xT, lM, tapisGlb: tpG };
       if (tpG) irl([[-0.66, 0.96, 0.12], [-0.66, 0.3, 0.12], [0.1, 0.3, 0.12], [0.1, 0.3, 0.14]]);
-      else irl([[-0.66 + i * 0.04, 0.96, 0.12], [-0.66 + i * 0.04, 0.3 - i * 0.03, 0.12], [xT - 0.14, 0.3 - i * 0.03, 0.12], [xT - 0.14, 0.45, 0.3]]);
+      else irl([[-0.66 + i * 0.04, 0.96, 0.12], [-0.66 + i * 0.04, 0.3 - i * 0.03, 0.12], [xT - 0.2 * SC, 0.3 - i * 0.03, 0.12], [xT - 0.2 * SC, 0.3 - i * 0.03, 0.32 - 0.12 * SC]]);
     });
 
     // ---------------------------------------------------------------- tapis roulant (scène magasin) : bande, articles, cellule en bout de tapis
@@ -707,7 +708,7 @@
     const portail = { pos: 0, butee: 0, obstacle: false };
     let battants = null, vantail = null, levierFerme = null, levierOuvert = null, faisceau = null, obstacle = null, mFeuP = null, lumFeuP = null;
     if (aPortail || de(['portailOuvert', 'portailFerme', 'cellule']).length) {
-      const pg = groupe(glb ? PORTE.X : 0, 0, glb ? PORTE.Z : 0.78);
+      const pg = groupe(glb ? PORTE.X : 0, 0, glb ? PORTE.Z : 0.78); if (!magasin) pg.scale.setScalar(1.5);       // portail agrandi
       if (glb) {                                                       // porte automatique à deux battants coulissants (modèle Blender)
         pg.add(pieceM.porte_magasin);
         battants = [pieceM.battant_g, pieceM.battant_d]; vantail = battants[1];
@@ -780,7 +781,7 @@
         pieces[lFeu.rep] = { mFeu: mFeuP, lum: lumFeuP };
       }
       if (glb) irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [PORTE.X, 0.012, 0.66], [PORTE.X, 0.012, PORTE.Z + 0.12]]);
-      else irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [1.0, 0.012, 0.66], [1.0, 0.012, 0.68]]);
+      else irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [magasin ? 1.0 : 1.5, 0.012, 0.66], [magasin ? 1.0 : 1.5, 0.012, 0.68]]);
     }
 
     // ---------------------------------------------------------------- volet roulant (fenêtre sur le panneau, en bas à droite)
@@ -1054,8 +1055,8 @@
       pupitre: [[pupitre.position.x + 0.04, pupitre.position.y + 0.04, 0.55 + PW * 0.6], [pupitre.position.x, pupitre.position.y, 0.08]],
     };
     if (!surPupitre.length) delete VUES.pupitre;
-    if (numsMoteurs.length) VUES.moteur = [[0.5 + numsMoteurs.length * 0.4, 0.78, 0.9 + numsMoteurs.length * 0.15], [0.5, 0.52, 0.32]];
-    if (vantail) VUES.portail = [[0.75, 0.75, 1.95], [0.75, 0.12, 0.78]];
+    if (numsMoteurs.length) VUES.moteur = magasin ? [[0.5 + numsMoteurs.length * 0.4, 0.78, 0.9 + numsMoteurs.length * 0.15], [0.5, 0.52, 0.32]] : [[0.5 + numsMoteurs.length * 0.6, 1.1, 1.45 + numsMoteurs.length * 0.1], [0.5, 0.75, 0.32]];
+    if (vantail) VUES.portail = magasin ? [[0.75, 0.75, 1.95], [0.75, 0.12, 0.78]] : [[1.15, 1.05, 3.5], [1.1, 0.3, 0.78]];
     if (tapis) VUES.tapis = [[0.62, 0.95, 1.25], [0.62, 0.45, 0.32]];
     if (tapis && VUES.moteur) VUES.moteur = [[0.55, 0.78, 0.95], [-0.05, 0.52, 0.32]];
     if (glb) {

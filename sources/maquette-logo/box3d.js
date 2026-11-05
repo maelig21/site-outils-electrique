@@ -562,6 +562,7 @@
 
     // ---------------------------------------------------------------- moteur M1 deux sens
     const table = groupe(magasin ? 0.62 : 0.5, 0, 0.32);                                   // scène magasin : pas de moteur visible, seul le tapis (repère de l'étiquette de sens)
+    if (!magasin) table.scale.setScalar(1.5);                                              // moteur et table agrandis (plus lisibles à côté du panneau)
     const moteur = groupe(magasin ? 0 : -0.02, magasin ? 0.82 : 0.5, 0, table);
     let disque;
     if (atelier) {
@@ -611,6 +612,7 @@
 
     // ---------------------------------------------------------------- portail coulissant
     const portail = groupe(magasin ? PORTE.X : 0, 0, magasin ? PORTE.Z : 0.78);
+    if (!magasin) portail.scale.setScalar(1.5);                                            // portail agrandi
     let vantail, levierFerme, levierOuvert, teteS4, battants = null;
     if (magasin) {
       // porte automatique de magasin à deux battants coulissants (modèle Blender « porte_magasin ») : cellules sur potelets, bouton S4 sur le montant, fins de course dans le bandeau
@@ -756,9 +758,9 @@
       irl([[-0.66, 0.96, 0.12], [-0.66, 0.3, 0.12], [0.1, 0.3, 0.12], [0.1, 0.3, 0.14]]);
       irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [PORTE.X, 0.012, 0.66], [PORTE.X, 0.012, PORTE.Z + 0.12]]);
     } else {
-      irl([[-0.66, 0.96, 0.12], [-0.66, 0.3, 0.12], [0.36, 0.3, 0.12], [0.36, 0.45, 0.3]]);
-      irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [1.0, 0.012, 0.66], [1.0, 0.012, 0.68]]);
-      chemin([[0.36, 0.45, 0.3], [0.48, 0.62, 0.32]], 0.006, gaine);                                // câble moteur
+      irl([[-0.66, 0.96, 0.12], [-0.66, 0.3, 0.12], [0.2, 0.3, 0.12], [0.2, 0.3, 0.16]]);
+      irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [1.5, 0.012, 0.66], [1.5, 0.012, 0.68]]);
+      chemin([[0.2, 0.3, 0.16], [0.2, 0.75, 0.2], [0.38, 0.75, 0.3]], 0.006, gaine);                             // câble moteur
     }
     etiquette('Tube IRL', -0.66, 0.62, 0.15, scene, 0.03);
 
@@ -943,8 +945,8 @@
       ensemble: [[0.45, 1.5, 4.5], [0.1, 0.98, 0.4]],
       coffret: [[-0.74, 1.42, 1.15], [-0.82, 1.37, 0.05]],
       pupitre: [[-0.08, 1.26, 0.72], [-0.12, 1.2, 0.08]],
-      moteur: [[1.3, 0.78, 0.9], [0.56, 0.52, 0.32]],          // de trois quarts, côté disque : on voit le sens de rotation
-      portail: [[0.75, 0.75, 1.95], [0.75, 0.12, 0.78]],
+      moteur: [[1.5, 1.1, 1.45], [0.47, 0.75, 0.32]],          // de trois quarts, côté disque : on voit le sens de rotation
+      portail: [[1.15, 1.05, 3.5], [1.1, 0.3, 0.78]],
     };
     if (tapis) {
       VUES.ensemble = [[1.5, 1.6, 5.6], [1.45, 1.05, 0.3]];
