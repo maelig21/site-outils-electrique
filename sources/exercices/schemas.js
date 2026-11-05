@@ -210,7 +210,10 @@
       es.push({ rep: rn(rep), type, app, nom: court(desc), nf: false, moteur: 1 });
     }
     if (a('KM3') && !a('KM4')) es.push({ rep: 'Q6', type: 'portailFermer', app: 'KM4', nom: 'Contacteur portail, fermeture (non utilisé)', nf: false, moteur: 1 });
-    return { format: 'fiche-cablage', version: 1, titre: ex.titre, automate: ex.techno, es };
+    const MAG = { 'tapis-caisse': 'tapis', 'tapis-bourrage': 'tapis', 'tapis-urgence': '', 'porte-magasin': 'porte', 'magasin-complet': 'porte', 'eclairage-magasin': '' };
+    const magasin = ex.base in MAG;
+    if (magasin && MAG[ex.base] === 'tapis') for (const l of es) if (l.app === 'B1') l.type = 'celluleTapis';
+    return { format: 'fiche-cablage', version: 1, titre: ex.titre, automate: ex.techno, scene: magasin ? 'magasin' : '', es };
   }
 
   // ======================================================================== schéma de câblage complet (format de l'éditeur « Schémas d'automatisme »)

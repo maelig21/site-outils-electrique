@@ -937,7 +937,7 @@ function construireBoxProjet() {
     $('#vide-projet').innerHTML = 'La vue 3D ne peut pas s\'afficher sur ce poste (WebGL indisponible). Utilisez la vue « Module seul ».';
     return false;
   }
-  const noms = { ensemble: 'Vue d\'ensemble', coffret: 'Coffret', pupitre: 'Pupitre', moteur: 'Moteurs', portail: 'Portail', volet: 'Volet' };
+  const noms = { ensemble: 'Vue d\'ensemble', coffret: 'Coffret', pupitre: 'Pupitre', moteur: 'Moteurs', portail: boxPj.fiche.scene === 'magasin' ? 'Porte' : 'Portail', volet: 'Volet', tapis: 'Tapis' };
   for (const v of boxPj.vues) {
     const b = el('button', 'btn', noms[v] || v); b.setAttribute('aria-pressed', v === 'ensemble');
     b.addEventListener('click', () => { boxPj.vue(v); for (const x of $('#vues-projet').children) if (x.dataset.v) x.setAttribute('aria-pressed', x === b); });

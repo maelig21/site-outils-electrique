@@ -2940,6 +2940,7 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
     portailOuvert: { nom: 'Fin de course portail ouvert (1 = ouvert)', lieu: 'portail', commande: 'auto' },
     portailFerme: { nom: 'Fin de course portail fermé (1 = fermé)', lieu: 'portail', commande: 'auto' },
     cellule: { nom: 'Cellule photoélectrique du portail (1 = passage libre)', lieu: 'portail', commande: 'bascule', etats: ['Poser obstacle', 'Retirer obstacle'] },
+    celluleTapis: { nom: 'Cellule photoélectrique en bout de tapis (1 = libre, 0 = un article la coupe)', lieu: 'tapis', commande: 'article', etats: ['Poser un article', 'Retirer les articles'] },
     voletHaut: { nom: 'Fin de course volet en haut (1 = en haut)', lieu: 'volet', commande: 'auto' },
     voletBas: { nom: 'Fin de course volet en bas (1 = en bas)', lieu: 'volet', commande: 'auto' },
   };
@@ -2977,7 +2978,7 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
   const estEntree = rep => /^I/.test(rep);
   // fiche propre : champs connus seulement, types vérifiés
   function normaliser(f) {
-    const fiche = { format: 'fiche-cablage', version: 1, titre: String((f && f.titre) || ''), automate: f && f.automate === 'zelio' ? 'zelio' : 'logo', es: [] };
+    const fiche = { format: 'fiche-cablage', version: 1, titre: String((f && f.titre) || ''), automate: f && f.automate === 'zelio' ? 'zelio' : 'logo', scene: f && f.scene === 'magasin' ? 'magasin' : '', es: [] };
     for (const l of (f && Array.isArray(f.es) ? f.es : [])) {
       const rep = String(l.rep || '').toUpperCase().trim();
       if (!/^[IQ][0-9A-Z]+$/.test(rep)) continue;
@@ -3012,7 +3013,8 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
     const fiche = normaliser(ficheBrute);
     const surAlerte = (options && options.alerte) || (() => {});
     const modele = fiche.automate;
-    const lignes = fiche.es.filter((l, i, t) => t.findIndex(x => x.rep === l.rep) === i);
+    const magasin = fiche.scene === 'magasin';                 // scène « magasin » : le moteur 1 entraîne un tapis roulant, le portail devient une porte vitrée
+    const lignes =fiche.es.filter((l, i, t) => t.findIndex(x => x.rep === l.rep) === i);
     const entreesF = lignes.filter(l => estEntree(l.rep));
     const sortiesF = lignes.filter(l => !estEntree(l.rep));
     const de = (types) => lignes.filter(l => types.includes(l.type));
@@ -3439,7 +3441,7 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
     const moteurs = {};              // n -> { vitesse, angle, disque, roue, flecheRot, plan, etiquette }
     const COUL_MOTEURS = [0x3d6f9c, 0x6a5a9c, 0x3d8c6f, 0x9c6a3d];
     numsMoteurs.forEach((n, i) => {
-      const xT = 0.5 + (i - (numsMoteurs.length - 1) / 2) * 0.52;
+      const xT = magasin && i === 0 ? -0.05 : 0.5 + (i - (numsMoteurs.length - 1) / 2) * 0.52;   // en scène magasin, le moteur du tapis est à gauche, le tapis à sa droite
       const table = groupe(xT, 0, 0.32);
       boite(0.46, 0.03, 0.3, acier, 0, 0.38, 0, table);
       for (const [x, z] of [[-0.2, -0.12], [0.2, -0.12], [-0.2, 0.12], [0.2, 0.12]]) boite(0.03, 0.38, 0.03, acier, x, 0.19, z, table);
@@ -3481,6 +3483,53 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       irl([[-0.66 + i * 0.04, 0.96, 0.12], [-0.66 + i * 0.04, 0.3 - i * 0.03, 0.12], [xT - 0.14, 0.3 - i * 0.03, 0.12], [xT - 0.14, 0.45, 0.3]]);
     });
 
+    // ---------------------------------------------------------------- tapis roulant (scène magasin) : bande, articles, cellule en bout de tapis
+    // « avant » = vers la droite, du côté de la cellule et de la butée. Un article se pose en amont du sens de marche : à l'arrière si le tapis est à l'arrêt ou avance,
+    // à l'avant s'il recule : on le voit alors avancer jusqu'à la cellule (ou s'en éloigner).
+    let tapis = null;
+    if (magasin && numsMoteurs.length) {
+      const L = 0.8, W = 0.24, HB = 0.45, VT = 0.18, XC = L / 2 - 0.08, DEMI = 0.05;
+      const g = groupe(0.62, 0, 0.32);
+      const cadre = mat(0x6f7a82, { metalness: 0.5, roughness: 0.45 }), caout = mat(0x2a2d30, { roughness: 0.9 });
+      for (const [x, z] of [[-L / 2 + 0.05, -W / 2], [L / 2 - 0.05, -W / 2], [-L / 2 + 0.05, W / 2], [L / 2 - 0.05, W / 2]]) boite(0.03, HB - 0.03, 0.03, acier, x, (HB - 0.03) / 2, z, g);
+      for (const z of [-1, 1]) boite(L + 0.04, 0.05, 0.02, cadre, 0, HB - 0.045, z * (W / 2 + 0.01), g);
+      const bande = boite(L, 0.012, W, caout, 0, HB - 0.006, 0, g);
+      for (const x of [-L / 2, L / 2]) cylindre(0.03, W, mat(0x9aa3a8, { metalness: 0.6, roughness: 0.4 }), x, HB - 0.03, 0, g, 'z');
+      const rayures = [], NS = 10;
+      for (let k = 0; k < NS; k++) rayures.push(boite(0.012, 0.0015, W - 0.012, mat(0xd8d8d4), 0, HB + 0.0008, 0, g));
+      boite(0.02, 0.09, W + 0.04, mat(0xf2b705), L / 2 + 0.03, HB + 0.02, 0, g);                    // butée de bout de tapis
+      boite(0.02, 0.05, W, cadre, -L / 2 - 0.02, HB + 0.005, 0, g);
+      const lCelT = de(['celluleTapis'])[0];
+      let faisceauT = null;
+      for (const z of [-1, 1]) { const c = boite(0.03, 0.05, 0.03, mat(0x2a3034), XC, HB + 0.04, z * (W / 2 + 0.03), g); if (lCelT) cliquable(c, lCelT.rep); }
+      if (lCelT) {
+        faisceauT = cylindre(0.002, W + 0.06, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.6 }), XC, HB + 0.04, 0, g, 'z', 6);
+        etiquette(repere(lCelT), XC, HB + 0.16, 0, g, 0.033);
+      }
+      cliquable(bande, 'TAPIS');                                                                   // un clic sur la bande pose un article
+      etiquette('Tapis roulant', -0.2, HB + 0.14, 0, g, 0.035);
+      tapis = { g, L, W, HB, VT, XC, DEMI, rayures, NS, faisceau: faisceauT, pos: 0, articles: [], butee: 0, n: numsMoteurs[0] };
+      irl([[xT_tapis(), 0.45, 0.3], [0.2, 0.45, 0.32]]);
+    }
+    function xT_tapis() { return -0.19; }
+    function poserArticle() {
+      if (!tapis || tapis.articles.length >= 4) return;
+      const sens = moteurs[tapis.n].vitesse;
+      const a = sens < -0.05 ? tapis.L / 2 - 0.12 : -tapis.L / 2 + 0.07;          // en amont du sens de marche
+      if (tapis.articles.some(x => Math.abs(x.a - a) < 0.11)) return;
+      const m = groupe(a, tapis.HB + 0.035, 0, tapis.g);
+      const carton = boite(0.1, 0.07, 0.1, mat(0xb98a55, { roughness: 0.9 }), 0, 0, 0, m);
+      boite(0.102, 0.071, 0.02, mat(0xd7c39a), 0, 0, 0, m);
+      cliquable(carton, 'ART');
+      tapis.articles.push({ a, m });
+    }
+    function retirerArticles() {
+      if (!tapis) return;
+      for (const x of tapis.articles) { tapis.g.remove(x.m); const i = cliquables.findIndex(c => x.m.children.includes(c)); if (i >= 0) cliquables.splice(i, 1); }
+      tapis.articles = [];
+    }
+    const articleSurCellule = () => !!tapis && tapis.articles.some(x => Math.abs(x.a - tapis.XC) < tapis.DEMI + 0.002);
+
     // ---------------------------------------------------------------- portail coulissant
     const portail = { pos: 0, butee: 0, obstacle: false };
     let vantail = null, levierFerme = null, levierOuvert = null, faisceau = null, obstacle = null, mFeuP = null, lumFeuP = null;
@@ -3489,14 +3538,18 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       boite(1.3, 0.012, 0.03, mat(0x6f767c, { metalness: 0.5 }), 0.9, 0.006, 0, pg);
       for (const x of [0.32, 0.94]) boite(0.05, 0.42, 0.05, mat(0x3a4146, { metalness: 0.4 }), x, 0.21, 0.07, pg);
       vantail = groupe(0.355, 0.03, 0, pg);
-      const fer = mat(0x2e6b4f, { metalness: 0.35, roughness: 0.5 });
+      const fer = mat(magasin ? 0xb8c0c6 : 0x2e6b4f, { metalness: 0.35, roughness: 0.5 });
       boite(0.55, 0.025, 0.02, fer, 0.275, 0.0125, 0, vantail); boite(0.55, 0.025, 0.02, fer, 0.275, 0.33, 0, vantail);
-      for (let k = 0; k <= 11; k++) boite(0.012, 0.32, 0.012, fer, 0.006 + k * 0.0489, 0.17, 0, vantail);
+      if (magasin) {                                                  // porte automatique de magasin : cadre aluminium et vitre
+        boite(0.025, 0.32, 0.02, fer, 0.0125, 0.17, 0, vantail); boite(0.025, 0.32, 0.02, fer, 0.5375, 0.17, 0, vantail);
+        boite(0.5, 0.31, 0.006, new T.MeshStandardMaterial({ color: 0x9cc9f0, transparent: true, opacity: 0.4, roughness: 0.1, metalness: 0.1 }), 0.275, 0.17, 0, vantail);
+        boite(0.5, 0.03, 0.007, mat(0xffffff), 0.275, 0.17, 0.0005, vantail);                 // bande de signalisation sur la vitre
+      } else for (let k = 0; k <= 11; k++) boite(0.012, 0.32, 0.012, fer, 0.006 + k * 0.0489, 0.17, 0, vantail);
       for (const x of [0.04, 0.5]) cylindre(0.018, 0.012, mat(0x222222), x, -0.012, 0, vantail, 'z');
       boite(0.03, 0.015, 0.02, mat(0xf2b705), 0.012, 0.0, -0.025, vantail);
       const motP = groupe(1.0, 0, -0.1, pg);
       boite(0.14, 0.2, 0.12, mat(0xe9ebea), 0, 0.1, 0, motP); boite(0.14, 0.03, 0.12, mat(0x8f969c), 0, 0.215, 0, motP);
-      etiquette('M portail', 0, 0.28, 0, motP, 0.035);
+      etiquette(magasin ? 'M porte' : 'M portail', 0, 0.28, 0, motP, 0.035);
       const fdcPortail = (x, l) => {
         const g = groupe(x, 0, -0.045, pg);
         boite(0.035, 0.05, 0.03, mat(0xd8a24a), 0, 0.025, 0, g);
@@ -3578,6 +3631,7 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
         case 'portailOuvert': return portail.pos >= 0.995;
         case 'portailFerme': return portail.pos <= 0.005;
         case 'cellule': return !portail.obstacle;
+        case 'celluleTapis': return !articleSurCellule();
         case 'voletHaut': return volet.pos <= 0.005;
         case 'voletBas': return volet.pos >= 0.995;
         default: return !!etat.bascules[l.rep];
@@ -3613,6 +3667,15 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
         const f2 = entreesF.some(l => l.type === 'thermique' && l.moteur === n && etat.bascules[l.rep]);
         if (f2 && cible !== 0) { m.chauffe += dt; if (m.chauffe > 3000) alerter('th' + n, 'Défaut thermique sur ' + m.nom + ' : le moteur est toujours alimenté. Le programme doit le couper quand le relais thermique déclenche.'); }
         else { m.chauffe = 0; etat.alertes.delete('th' + n); }
+      }
+      // tapis roulant : la bande entraîne les articles (vitesse du moteur × 0,18 m/s) jusqu'aux butées
+      if (tapis) {
+        const v = moteurs[tapis.n].vitesse, dx = v * tapis.VT * dt / 1000, m1 = tapis.L / 2 - 0.05, m0 = -tapis.L / 2 + 0.05;
+        tapis.pos += dx;
+        let coince = false;
+        for (const x of tapis.articles) { const n = x.a + dx; x.a = Math.max(m0, Math.min(m1, n)); if (x.a !== n) coince = true; }
+        if (coince && Math.abs(v) > 0.5) { tapis.butee += dt; if (tapis.butee > 2500) alerter('tpb', 'Un article est bloqué en bout de tapis alors que le moteur tourne toujours. Utilisez la cellule pour arrêter le tapis.'); }
+        else { tapis.butee = 0; etat.alertes.delete('tpb'); }
       }
       // portail
       if (vantail) {
@@ -3694,6 +3757,11 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
           m.et = neuf;
         }
       }
+      if (tapis) {
+        tapis.rayures.forEach((r, k) => { r.position.x = -tapis.L / 2 + ((((k * tapis.L / tapis.NS + tapis.pos) % tapis.L) + tapis.L) % tapis.L); });
+        for (const x of tapis.articles) x.m.position.x = x.a;
+        if (tapis.faisceau) tapis.faisceau.visible = !articleSurCellule();
+      }
       if (vantail) {
         vantail.position.x = 0.355 + 0.55 * portail.pos;
         levierFerme.rotation.z = portail.pos <= 0.005 ? -0.6 : 0;
@@ -3751,7 +3819,10 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
     function appui(rep, v) { etat.appuis[rep] = v; if (v) finAppui[rep] = performance.now() + 150; }
     function clic(cmd) {
       if (cmd.startsWith('DISJ:')) { const d = disj.find(x => 'DISJ:' + x.id === cmd); if (d) d.ok = true; return; }
+      if (cmd === 'TAPIS') { poserArticle(); return; }
+      if (cmd === 'ART') { retirerArticles(); return; }
       const l = parRep[cmd]; if (!l) return;
+      if (l.type === 'celluleTapis') { if (tapis && tapis.articles.length) retirerArticles(); else poserArticle(); return; }
       const c = ENTREES[l.type].commande;
       if (c === 'appui') { appui(cmd, true); setTimeout(() => appui(cmd, false), 200); }
       else if (c === 'impulsion') etat.impulsions[cmd] = performance.now() + DUREE_PRESENCE;
@@ -3770,6 +3841,8 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
     if (!surPupitre.length) delete VUES.pupitre;
     if (numsMoteurs.length) VUES.moteur = [[0.5 + numsMoteurs.length * 0.4, 0.78, 0.9 + numsMoteurs.length * 0.15], [0.5, 0.52, 0.32]];
     if (vantail) VUES.portail = [[0.75, 0.75, 1.95], [0.75, 0.12, 0.78]];
+    if (tapis) VUES.tapis = [[0.62, 0.95, 1.25], [0.62, 0.45, 0.32]];
+    if (tapis && VUES.moteur) VUES.moteur = [[0.55, 0.78, 0.95], [-0.05, 0.52, 0.32]];
     if (tablier) VUES.volet = [[0.95, 1.0, 1.3], [0.95, 0.95, 0.0]];
     let anim = null;
     function vue(nom) {
@@ -3801,6 +3874,7 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       for (const d of disj) d.ok = true;
       for (const n of numsMoteurs) Object.assign(moteurs[n], { vitesse: 0, chauffe: 0 });
       Object.assign(portail, { pos: 0, butee: 0, obstacle: false }); Object.assign(volet, { pos: 0, butee: 0 });
+      retirerArticles(); if (tapis) { tapis.pos = 0; tapis.butee = 0; }
       etat.alertes.clear();
     }
     function reperes(visibles) { for (const s of etiquettes) s.visible = visibles; }
@@ -3810,6 +3884,7 @@ window.ATELIER_GLB = 'Z2xURgIAAADkCgkARJwBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       const def = ENTREES[l.type];
       let actifC = !!etat.bascules[rep];
       if (l.type === 'cellule') actifC = portail.obstacle;
+      if (l.type === 'celluleTapis') actifC = !!tapis && tapis.articles.length > 0;
       if (def.commande === 'impulsion') actifC = performance.now() < (etat.impulsions[rep] || 0);
       if (def.commande === 'appui') actifC = appuye(rep);
       const lib = def.etats ? def.etats[actifC && def.etats[1] ? 1 : 0] : '';
@@ -5392,7 +5467,7 @@ function construireBoxProjet() {
     $('#vide-projet').innerHTML = 'La vue 3D ne peut pas s\'afficher sur ce poste (WebGL indisponible). Utilisez la vue « Module seul ».';
     return false;
   }
-  const noms = { ensemble: 'Vue d\'ensemble', coffret: 'Coffret', pupitre: 'Pupitre', moteur: 'Moteurs', portail: 'Portail', volet: 'Volet' };
+  const noms = { ensemble: 'Vue d\'ensemble', coffret: 'Coffret', pupitre: 'Pupitre', moteur: 'Moteurs', portail: boxPj.fiche.scene === 'magasin' ? 'Porte' : 'Portail', volet: 'Volet', tapis: 'Tapis' };
   for (const v of boxPj.vues) {
     const b = el('button', 'btn', noms[v] || v); b.setAttribute('aria-pressed', v === 'ensemble');
     b.addEventListener('click', () => { boxPj.vue(v); for (const x of $('#vues-projet').children) if (x.dataset.v) x.setAttribute('aria-pressed', x === b); });
