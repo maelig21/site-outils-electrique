@@ -2215,11 +2215,11 @@
     },
     'battant-auto': {
       logo: [['B1', RFRONT, { Trg: 'I1' }, '11 s'],
-        ['B2', RMEM, { Trg: 'I1', R: 'B3' }, '3 s'], ['B3', RFRONT, { Trg: 'B2' }, '11 s'],
-        ['B4', RMEM, { Trg: 'I1', R: 'B5' }, '25 s'], ['B5', RFRONT, { Trg: 'B4' }, '11 s'],
-        ['B6', RMEM, { Trg: 'I1', R: 'B7' }, '28 s'], ['B7', RFRONT, { Trg: 'B6' }, '11 s'],
+        ['B2', RMEM, { Trg: 'I1', R: 'M1' }, '3 s'], ['B3', RFRONT, { Trg: 'B2' }, '11 s'],
+        ['B4', RMEM, { Trg: 'I1', R: 'M2' }, '25 s'], ['B5', RFRONT, { Trg: 'B4' }, '11 s'],
+        ['B6', RMEM, { Trg: 'I1', R: 'M3' }, '28 s'], ['B7', RFRONT, { Trg: 'B6' }, '11 s'],
         ['O1', 'OR', ['B1', 'B3', 'B5', 'B7']],
-        ['Q1', 'out', ['B1']], ['Q3', 'out', ['B3']], ['Q4', 'out', ['B5']], ['Q2', 'out', ['B7']], ['Q7', 'out', ['O1']]],
+        ['M1', 'out', ['B3']], ['M2', 'out', ['B5']], ['M3', 'out', ['B7']], ['Q1', 'out', ['B1']], ['Q3', 'out', ['B3']], ['Q4', 'out', ['B5']], ['Q2', 'out', ['B7']], ['Q7', 'out', ['O1']]],
       zelio: [['001', ['I1', '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q1)']],
         ['003', ['I1', '(S:M1)']], ['004', ['M1', '(TT2)'], 'T2 : Fonction A (Travail), 3 s'], ['005', ['T2', '(TT3)'], 'T3 : Fonction B (Passage), 11 s'], ['006', ['T3', '(Q3)']], ['007', ['T3', '(R:M1)']],
         ['008', ['I1', '(S:M2)']], ['009', ['M2', '(TT4)'], 'T4 : Fonction A (Travail), 25 s'], ['010', ['T4', '(TT5)'], 'T5 : Fonction B (Passage), 11 s'], ['011', ['T5', '(Q4)']], ['012', ['T5', '(R:M2)']],
@@ -2228,13 +2228,13 @@
     },
     'battant-trois-boutons': {
       logo: [['O1', 'OR', ['I1', 'I2', 'I3']], ['B1', RFRONT, { Trg: 'O1' }, '11 s'],
-        ['O2', 'OR', ['I2', 'I3']], ['B2', RMEM, { Trg: 'O2', R: 'B3' }, '3 s'], ['B3', RFRONT, { Trg: 'B2' }, '11 s'],
-        ['B11', RMEM, { Trg: 'O2', R: 'B6' }, '14 s'], ['A1', 'AND', ['I4', 'B11']],
-        ['B4', RMEM, { Trg: 'I3', R: 'B6' }, '44 s'], ['O3', 'OR', ['B4', 'A1']], ['B6', RFRONT, { Trg: 'O3' }, '11 s'],
-        ['B7', RMEM, { Trg: 'I1', R: 'B10' }, '26 s'], ['B8', RMEM, { Trg: 'I3', R: 'B10' }, '47 s'], ['B9', RMEM, { Trg: 'A1', R: 'B10' }, '3 s'],
+        ['O2', 'OR', ['I2', 'I3']], ['B2', RMEM, { Trg: 'O2', R: 'M1' }, '3 s'], ['B3', RFRONT, { Trg: 'B2' }, '11 s'],
+        ['B11', RMEM, { Trg: 'O2', R: 'M2' }, '14 s'], ['A1', 'AND', ['I4', 'B11']],
+        ['B4', RMEM, { Trg: 'I3', R: 'M2' }, '44 s'], ['O3', 'OR', ['B4', 'A1']], ['B6', RFRONT, { Trg: 'O3' }, '11 s'],
+        ['B7', RMEM, { Trg: 'I1', R: 'M3' }, '26 s'], ['B8', RMEM, { Trg: 'I3', R: 'M3' }, '47 s'], ['B9', RMEM, { Trg: 'A1', R: 'M3' }, '3 s'],
         ['O4', 'OR', ['B7', 'B8', 'B9']], ['B10', RFRONT, { Trg: 'O4' }, '11 s'],
         ['O5', 'OR', ['B1', 'B3', 'B6', 'B10']],
-        ['Q1', 'out', ['B1']], ['Q3', 'out', ['B3']], ['Q4', 'out', ['B6']], ['Q2', 'out', ['B10']], ['Q7', 'out', ['O5']]],
+        ['M1', 'out', ['B3']], ['M2', 'out', ['B6']], ['M3', 'out', ['B10']], ['Q1', 'out', ['B1']], ['Q3', 'out', ['B3']], ['Q4', 'out', ['B6']], ['Q2', 'out', ['B10']], ['Q7', 'out', ['O5']]],
       zelio: [['001', [[['I1'], ['I2'], ['I3']], '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q1)']],
         ['003', [[['I2'], ['I3']], '(S:M1)']], ['004', ['M1', '(TT2)'], 'T2 : Fonction A (Travail), 3 s'], ['005', ['T2', '(TT3)'], 'T3 : Fonction B (Passage), 11 s'], ['006', ['T3', '(Q3)']], ['007', ['T3', '(R:M1)']],
         ['008', [[['I2'], ['I3']], '(S:M7)']], ['009', ['M7', '(TT4)'], 'T4 : Fonction A (Travail), 14 s'], ['010', ['T4', '(S:M6)']], ['011', ['T4', '(R:M7)']],
@@ -2387,7 +2387,7 @@
     for (const [nom, t, e, note] of spec) {
       const T = t.replace(/\s+/g, ' ');
       const ms = secondes(note);
-      if (T === 'out') blocs.push([nom, 'sortie', ins(e)]);
+      if (T === 'out') blocs.push([nom, /^M\d+$/.test(nom) ? 'memoire' : 'sortie', ins(e)]);
       else if (T === 'NOT') blocs.push([nom, 'non', ins(e)]);
       else if (T === 'AND') blocs.push([nom, 'et', ins(e)]);
       else if (T === 'OR') blocs.push([nom, 'ou', ins(e)]);

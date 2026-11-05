@@ -64,7 +64,7 @@
     for (const [nom, t, e, note] of spec) {
       const T = t.replace(/\s+/g, ' ');
       const ms = secondes(note);
-      if (T === 'out') blocs.push([nom, 'sortie', ins(e)]);
+      if (T === 'out') blocs.push([nom, /^M\d+$/.test(nom) ? 'memoire' : 'sortie', ins(e)]);
       else if (T === 'NOT') blocs.push([nom, 'non', ins(e)]);
       else if (T === 'AND') blocs.push([nom, 'et', ins(e)]);
       else if (T === 'OR') blocs.push([nom, 'ou', ins(e)]);
