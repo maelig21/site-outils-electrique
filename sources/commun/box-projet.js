@@ -285,12 +285,33 @@
       enseigne.position.set(0, 2.72, -1.03); scene.add(enseigne);
       const jaune = new T.MeshStandardMaterial({ color: 0xffd707, roughness: 0.6 });
       for (const [w, d, x, z] of [[3.9, 0.06, 0, -0.55], [3.9, 0.06, 0, 1.35], [0.06, 1.9, -1.95, 0.4], [0.06, 1.9, 1.95, 0.4]]) { const m = new T.Mesh(new T.BoxGeometry(w, 0.004, d), jaune); m.position.set(x, 0.003, z); scene.add(m); }   // marquage au sol de la zone de travail
-      for (const x of [-2.5, 6.4]) {                                          // plantes vertes
+      for (const x of [-4.6, 6.4]) {                                          // plantes vertes
         const pot = new T.Mesh(new T.CylinderGeometry(0.14, 0.1, 0.3, 20), new T.MeshStandardMaterial({ color: 0xc1693a, roughness: 0.8 })); pot.position.set(x, 0.15, 0.2); scene.add(pot);
         for (const [dx, dy, dz, r] of [[0, 0.5, 0, 0.2], [-0.1, 0.36, 0.06, 0.13], [0.1, 0.42, -0.05, 0.15], [0.02, 0.66, 0.03, 0.12]]) {
           const f = new T.Mesh(new T.SphereGeometry(r, 14, 10), new T.MeshStandardMaterial({ color: 0x3f9a53, roughness: 0.8 })); f.position.set(x + dx, dy + 0.15, 0.2 + dz); scene.add(f);
         }
       }
+      // coin outillage à gauche : établi en bois avec étau et caisse à outils, panneau perforé avec les outils accrochés
+      const bois = new T.MeshStandardMaterial({ color: 0xc9975a, roughness: 0.8 }), pied = new T.MeshStandardMaterial({ color: 0x6f767c, roughness: 0.4, metalness: 0.6 });
+      const bx = (w, h, d, m, x, y, z) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); scene.add(o); return o; };
+      bx(1.5, 0.06, 0.65, bois, -3.0, 0.92, -0.55);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(0.06, 0.9, 0.06, pied, -3.0 + sx * 0.68, 0.45, -0.55 + sz * 0.26);
+      bx(1.4, 0.04, 0.55, bois, -3.0, 0.25, -0.55);
+      bx(0.14, 0.12, 0.14, new T.MeshStandardMaterial({ color: 0x2f5d8a, roughness: 0.5 }), -3.55, 1.01, -0.45);
+      bx(0.4, 0.16, 0.2, new T.MeshStandardMaterial({ color: 0xc23a2e, roughness: 0.5 }), -2.8, 1.03, -0.5);
+      bx(0.3, 0.025, 0.03, pied, -2.8, 1.125, -0.5);
+      const panneauOutils = new T.Mesh(new T.PlaneGeometry(1.7, 1.0), new T.MeshStandardMaterial({ roughness: 0.8, map: toile(512, 300, (g, l, h) => {
+        g.fillStyle = '#c9cdcf'; g.fillRect(0, 0, l, h);
+        g.fillStyle = 'rgba(70,75,78,.55)'; for (let x = 8; x < l; x += 16) for (let y = 8; y < h; y += 16) { g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill(); }
+        const ombre = (f) => { g.save(); g.translate(5, 5); g.fillStyle = 'rgba(0,0,0,.18)'; f(); g.restore(); };
+        const marteau = () => { g.fillStyle = '#8a5a2b'; g.fillRect(70, 70, 14, 150); g.fillStyle = '#4a4f54'; g.fillRect(44, 56, 66, 26); };
+        const tournevis = (x, c) => () => { g.fillStyle = c; g.fillRect(x, 150, 18, 70); g.fillStyle = '#9aa1a6'; g.fillRect(x + 7, 80, 4, 72); };
+        const pince = () => { g.strokeStyle = '#2f5d8a'; g.lineWidth = 12; g.beginPath(); g.moveTo(300, 210); g.lineTo(318, 130); g.moveTo(340, 210); g.lineTo(322, 130); g.stroke(); g.fillStyle = '#6f767c'; g.fillRect(306, 80, 28, 56); };
+        const cle = () => { g.fillStyle = '#9aa1a6'; g.fillRect(410, 90, 16, 140); g.beginPath(); g.arc(418, 80, 24, 0, 7); g.fill(); g.fillStyle = '#c9cdcf'; g.fillRect(410, 56, 16, 28); };
+        const metre = () => { g.fillStyle = '#f2c230'; g.beginPath(); g.arc(210, 150, 40, 0, 7); g.fill(); g.fillStyle = '#2c3135'; g.beginPath(); g.arc(210, 150, 14, 0, 7); g.fill(); };
+        for (const f of [marteau, tournevis(150, '#c23a2e'), tournevis(180, '#2f5d8a'), metre, pince, cle]) { ombre(f); f(); }
+      }) }));
+      panneauOutils.position.set(-3.0, 1.75, -1.03); scene.add(panneauOutils);
       ambiance.color.set(0xfffaf0);
     }
     const acier = mat(0x4a5258, { metalness: 0.5, roughness: 0.45 });

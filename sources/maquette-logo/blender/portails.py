@@ -21,12 +21,10 @@ def pilier(nom, x, parent):
 
 # ---- portail coulissant de maison : pilier gauche en x = 0, pilier droit en x = 1.75 ; vantail de 1,55 m qui coulisse vers la droite sur 1,7 m
 G = vide('portail_maison', (0, 0, 0))
-boite('allee', 2.4, 0.01, 1.8, (1.2, 0.005, 1.0), M['gravier'], G, bev=0.002)
 pilier('pilier_g', 0.0, G)
 pilier('pilier_d', 1.75, G)
 boite('muret', 0.8, 0.7, 0.17, (-0.5, 0.35, 0), M['pierre'], G, bev=0.004)
 boite('muret_chaperon', 0.86, 0.05, 0.22, (-0.5, 0.725, 0), M['pierre_f'], G, bev=0.004)
-boite('boite_lettres', 0.22, 0.16, 0.09, (-0.5, 1.0, 0.09), M['boite_lettres'], G, bev=0.004)
 for k in range(4):
     boite('poteau_cloture', 0.05, 1.05, 0.05, (1.95 + k * 0.55, 0.525, -0.06), M['fer_noir'], G, bev=0.002)
 for y in (0.3, 0.9):
@@ -85,7 +83,6 @@ cyl('calotte_feu', 0.055, 0.012, (0, 1.886, 0), M['noir'], 'y', 24, tf, r2=0.045
 # ---- portail battant à deux vantaux (ils s'ouvrent vers l'observateur) : piliers en x = ± 1,55 ;
 # le vantail 1 (à gauche) porte la butée qui recouvre le bord du vantail 2
 B = vide('portail_battant', (0, 0, 0))
-boite('allee', 3.6, 0.01, 2.2, (0, 0.005, 1.1), M['gravier'], B, bev=0.002)
 pilier('pilier_g', -1.55, B)
 pilier('pilier_d', 1.55, B)
 for sx in (-1, 1):
