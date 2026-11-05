@@ -129,6 +129,17 @@
         ['Q5', 'out', ['B1']], ['Q6', 'out', ['B3']], ['Q7', 'out', ['O3']]],
       zelio: [['001', [[['IA'], ['Q5'], ['M1']], '/I7', '(Q5)']], ['002', ['Q6', '/I9', '(M1)'], 'M1 : réouverture quand un obstacle coupe la cellule pendant la fermeture'],
         ['003', ['IA', '(TT1)'], 'T1 : Fonction C (Repos), 5 s'], ['004', [[['I7'], ['Q6']], '/T1', '/I8', '/Q5', 'I9', '(Q6)']], ['005', [[['Q5'], ['Q6']], '(Q7)']]]
+    },
+    'portail-battant': {
+      logo: [['B1', 'Relais de\npassage', { Trg: 'I1' }, '11 s'], ['B2', RETARD, { Trg: 'B1' }, '3 s'], ['B3', 'Relais de\npassage', { Trg: 'B2' }, '11 s'],
+        ['B4', 'Relais de\npassage', { Trg: 'I2' }, '11 s'], ['B5', RETARD, { Trg: 'B4' }, '3 s'], ['B6', 'Relais de\npassage', { Trg: 'B5' }, '11 s'],
+        ['O1', 'OR', ['B1', 'B3', 'B4', 'B6']],
+        ['Q1', 'out', ['B1']], ['Q2', 'out', ['B6']], ['Q3', 'out', ['B3']], ['Q4', 'out', ['B4']], ['Q7', 'out', ['O1']]],
+      zelio: [['001', ['I1', '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q1)']],
+        ['003', ['T1', '(TT2)'], 'T2 : Fonction A (Travail), 3 s'], ['004', ['T2', '(TT3)'], 'T3 : Fonction B (Passage), 11 s'], ['005', ['T3', '(Q3)']],
+        ['006', ['I2', '(TT4)'], 'T4 : Fonction B (Passage), 11 s'], ['007', ['T4', '(Q4)']],
+        ['008', ['T4', '(TT5)'], 'T5 : Fonction A (Travail), 3 s'], ['009', ['T5', '(TT6)'], 'T6 : Fonction B (Passage), 11 s'], ['010', ['T6', '(Q2)']],
+        ['011', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
     }
   });
   const tu = global.PROGRAMMES['tapis-urgence'];

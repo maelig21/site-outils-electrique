@@ -16,11 +16,10 @@ Nœuds exportés (la page les retrouve par leur nom) :
     porte_levier_ferme / porte_levier_ouvert   leviers des fins de course (rotation z), dans le bandeau
     porte_feu            matériau « feu_orange » remplacé par la page (clignotement)
     vitre (matériau « vitre_magasin » remplacé par la page)
-  gondole              rayonnage de 1,20 m avec produits (origine = centre au sol, fond vers -z)
 
 Usage : blender -b -P magasin.py -- <dossier de sortie>
 """
-import os, sys, random
+import os, sys
 
 _dir = os.path.dirname(os.path.abspath(__file__))
 _src = open(os.path.join(_dir, 'atelier.py'), encoding='utf-8').read().split("t_table = vide('table'")[0]
@@ -175,32 +174,7 @@ cyl('calotte_feu', 0.032, 0.008, (1.0, 2.479, 0.0), M['noir'], 'y', 24, tf, r2=0
 boite('paillasson', 1.7, 0.014, 0.7, (0, 0.007, 0.62), M['paillasson'], D, bev=0.004, seg=2)
 boite('paillasson_bord', 1.74, 0.01, 0.74, (0, 0.005, 0.62), M['alu_noir'], D, bev=0.002)
 
-# ================================================================== GONDOLE (rayonnage de magasin)
-G = vide('gondole', (0, 0, 0))
-GW, GH, GD = 1.2, 1.75, 0.5
-for sx in (-1, 1): boite('flanc_gondole', 0.03, GH, GD, (sx * (GW / 2 - 0.015), GH / 2, 0), M['gond'], G, bev=0.003)
-boite('fond_gondole', GW - 0.06, GH - 0.1, 0.02, (0, GH / 2 + 0.05, -GD / 2 + 0.01), M['gond_fond'], G, bev=0.0)
-boite('socle_gondole', GW, 0.1, GD, (0, 0.05, 0), M['gond'], G, bev=0.004)
-boite('tete_gondole', GW + 0.02, 0.22, 0.07, (0, GH + 0.11, 0), M['bandeau'], G, bev=0.004)
-texte('texte_gondole', 'PROMO', 0.09, (0, GH + 0.11, 0.037), M['texte'], G)
-rnd = random.Random(7)
-coul = ['p_rouge', 'p_bleu', 'p_jaune', 'p_vert', 'p_blanc', 'p_orange']
-lots = {c: [] for c in coul}
-for y in (0.2, 0.58, 0.96, 1.34):
-    boite('etagere', GW - 0.06, 0.02, GD - 0.02, (0, y, 0.0), M['etagere'], G, bev=0.002)
-    boite('liseré_prix', GW - 0.06, 0.03, 0.004, (0, y + 0.002, GD / 2 - 0.008), M['p_jaune'], G, bev=0.0)
-    for rang, zc in ((0, 0.1), (1, -0.1)):
-        x = -GW / 2 + 0.05
-        while x < GW / 2 - 0.1:
-            w = rnd.uniform(0.06, 0.12); h = rnd.uniform(0.12, 0.30 if rang else 0.26); d = rnd.uniform(0.09, 0.15)
-            c = coul[rnd.randrange(len(coul))]
-            n = rnd.choice((1, 1, 2, 3))                                     # une pile de n boîtes identiques
-            for k in range(n):
-                if x + w > GW / 2 - 0.04: break
-                lots[c].append((w, h, d, (x + w / 2, y + 0.01 + h / 2, zc), 0)); x += w + 0.004
-            x += rnd.uniform(0.0, 0.02)
-for c, items in lots.items():
-    if items: jointes('produits_' + c, items, M[c], G)
+exec(compile(open(os.path.join(_dir, 'portails.py'), encoding='utf-8').read(), 'portails.py', 'exec'))   # portails de maison (coulissant et battant)
 
 for o in bpy.data.objects: o.select_set(False)
 for o in coll.objects: o.select_set(True)

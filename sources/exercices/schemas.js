@@ -202,6 +202,10 @@
       else if (app === 'KM2') type = 'moteurArriere';
       else if (app === 'KM3') type = 'portailOuvrir';
       else if (app === 'KM4') type = 'portailFermer';
+      else if (app === 'KM5') type = 'battant1Ouvrir';
+      else if (app === 'KM6') type = 'battant1Fermer';
+      else if (app === 'KM7') type = 'battant2Ouvrir';
+      else if (app === 'KM8') type = 'battant2Fermer';
       else if (app === 'KM▲') type = 'voletMonter';
       else if (app === 'KM▼') type = 'voletDescendre';
       else if (app === 'H1') type = 'voyantV';
@@ -265,7 +269,7 @@
     const km = sor.filter(s => /^KM/.test(s[1])).map(s => s[1]);
     if (km.length) {
       const X = 305, qx = X + 30, therm = ex.es.entrees.some(e => e[1] === 'F2');
-      const famille = /KM3|KM4/.test(km[0]) ? 'Portail' : /KM[▲▼]/.test(km[0]) ? 'Volet roulant' : 'Moteur';
+      const famille = /KM3|KM4/.test(km[0]) ? 'Portail' : /KM5|KM6/.test(km[0]) ? 'Vantail 1 (idem vantail 2)' : /KM[▲▼]/.test(km[0]) ? 'Volet roulant' : 'Moteur';
       S('texte', X, 30, '', { texte: 'Circuit de puissance' });
       const rails = ['L1', 'L2', 'L3'].map((p, k) => S('rail', X, 40 + 5 * k, '', { potentiel: p, longueur: 110 }));
       const q1 = S('disj3', qx, 80, 'Q1', {}, 'Disjoncteur moteur');

@@ -211,7 +211,7 @@
   // paire(base, l, z) : crée l'exercice LOGO! et l'exercice Zelio à partir d'un cahier des charges commun.
   // l / z : { consignes?, aide?, corrige?, tableau?, contexte? } propres à chaque logiciel.
   // Zelio : une temporisation demande plus de manipulations (bobine TT, fonction du contact T) : on ajoute quelques minutes
-  const PLUS_ZELIO = { minuterie: 5, clignotant: 5, 'eclairage-presence': 5, 'portail-feu': 5, 'portail-auto': 10, 'volet-roulant': 10, 'feu-tricolore': 10, 'inversion-temps-mort': 10, 'portail-complet': 10, 'corriger-portail': 5, 'atelier-complet': 15, 'feu-pieton': 10, 'corriger-atelier': 10, 'tapis-urgence': 10, 'tapis-bourrage': 15, 'porte-magasin': 10, 'magasin-complet': 20 };
+  const PLUS_ZELIO = { minuterie: 5, clignotant: 5, 'eclairage-presence': 5, 'portail-feu': 5, 'portail-auto': 10, 'volet-roulant': 10, 'feu-tricolore': 10, 'inversion-temps-mort': 10, 'portail-complet': 10, 'corriger-portail': 5, 'atelier-complet': 15, 'feu-pieton': 10, 'corriger-atelier': 10, 'tapis-urgence': 10, 'tapis-bourrage': 15, 'porte-magasin': 10, 'portail-battant': 15, 'magasin-complet': 20 };
   const dureeDe = (b, zelio) => zelio && PLUS_ZELIO[b.id] ? (parseInt(b.duree, 10) + PLUS_ZELIO[b.id]) + ' min' : b.duree;
   function paire(b, l, z) {
     [['logo', 'LOGO!', 'LOGO!Soft Comfort', 'en logigramme (FBD)', l, false], ['zelio', 'Zelio', 'Zelio Soft', 'en langage à contacts (LD)', z, true]].forEach(([techno, nom, logiciel, langage, spec, zelio]) => {
@@ -643,6 +643,19 @@
   { aide: ['Utilise un relais M1 pour mémoriser « obstacle pendant la fermeture ».', 'Un temporisateur en fonction « Repos » de 5 s commandé par le détecteur donne le délai avant la fermeture.'],
     corrige: ['001 : **IA** (↓), **Q5** (↓), **M1**, puis contact **I7 normalement fermé**, bobine **Q5**.', '002 : contacts **Q6**, **I9 normalement fermé**, bobine **M1**.', '003 : contact **IA**, bobine **TT1** (**Fonction C : Repos**, 5 s).', '004 : **I7** (↓), **Q6** (↓), puis contacts **T1 normalement fermé**, **I8 normalement fermé**, **Q5 normalement fermé**, **I9** (cellule libre), bobine **Q6**.', '005 : contacts **Q5** (↓) et **Q6**, bobine **Q7**.', 'Solution proposée : à valider sur la maquette avant de la donner.'] });
 
+  paire({ id: 'portail-battant', titre: 'Portail battant à deux vantaux', niveau: 5, duree: '120 min',
+    objectifs: ['Séquencer deux moteurs avec des temporisations.', 'Comprendre pourquoi l\'ordre d\'ouverture et de fermeture compte (butée).', 'Choisir des durées de marche adaptées à la course.'],
+    contexte: 'Un **portail battant** à **deux vantaux** ferme l\'entrée d\'une maison. Les vantaux s\'ouvrent **vers l\'extérieur** (vers vous) et chacun met **10 secondes** pour faire sa course. Chaque vantail a son moteur : **KM5** (ouverture) et **KM6** (fermeture) pour le **vantail 1**, **KM7** (ouverture) et **KM8** (fermeture) pour le **vantail 2**.\n'
+      + 'Le vantail 1 porte une **butée** qui recouvre le bord du vantail 2. Il faut donc : **à l\'ouverture**, ouvrir le vantail 1 **en premier**, puis le vantail 2 **3 secondes plus tard** ; **à la fermeture**, fermer le vantail 2 **en premier**, puis le vantail 1 **3 secondes plus tard**. Sinon la butée bloque un vantail et le portail reste entrouvert.\n'
+      + '**S1** lance l\'ouverture, **S2** lance la fermeture (un simple appui suffit). Chaque moteur est alimenté **11 secondes** (course de 10 s + 1 s de marge), puis s\'arrête. Le feu orange **H3** est allumé pendant tout mouvement.',
+    entrees: [['I1', 'S1', 'Bouton d\'ouverture du portail (contact à fermeture)'], ['I2', 'S2', 'Bouton de fermeture du portail (contact à fermeture)']],
+    sorties: [['Q1', 'KM5', 'Contacteur vantail 1 (avec butée), ouverture'], ['Q2', 'KM6', 'Contacteur vantail 1 (avec butée), fermeture'], ['Q3', 'KM7', 'Contacteur vantail 2, ouverture'], ['Q4', 'KM8', 'Contacteur vantail 2, fermeture'], S.H3],
+    criteres: ['Un appui sur S1 ouvre d\'abord le vantail 1, puis le vantail 2 trois secondes après.', 'Un appui sur S2 ferme d\'abord le vantail 2, puis le vantail 1 trois secondes après.', 'Aucune alerte de butée ou de collision n\'apparaît sur la maquette.', 'Chaque moteur s\'arrête après 11 s de marche.', 'H3 est allumé pendant tous les mouvements.', 'Bonus : ouverture et fermeture d\'un même vantail ne sont jamais commandées ensemble.'] },
+  { aide: ['Un **relais de passage** de 11 s donne la durée de marche d\'un moteur à chaque appui.', 'Un **retard à l\'enclenchement** de 3 s, branché sur ce relais, lance le deuxième vantail 3 s plus tard.', 'La séquence de fermeture est celle d\'ouverture **inversée** : le vantail 2 part en premier.', 'Teste avec la maquette : si tu te trompes d\'ordre, une alerte t\'explique quelle butée gêne.'],
+    corrige: ['**Ouverture** : **relais de passage (B1)**, 11 s : Trg ← I1 → **Q1** (vantail 1). **Retard à l\'enclenchement (B2)**, 3 s : Trg ← B1. **Relais de passage (B3)**, 11 s : Trg ← B2 → **Q3** (vantail 2).', '**Fermeture** : **relais de passage (B4)**, 11 s : Trg ← I2 → **Q4** (vantail 2, en premier). **Retard à l\'enclenchement (B5)**, 3 s : Trg ← B4. **Relais de passage (B6)**, 11 s : Trg ← B5 → **Q2** (vantail 1).', '**Feu** : **OR (O1)** de B1, B3, B4 et B6 → **Q7**.', 'Solution proposée : à valider sur la maquette avant de la donner.'] },
+  { aide: ['Une temporisation en fonction **Passage** donne une durée de marche fixe après une impulsion.', 'Une temporisation en fonction **Travail** de 3 s, commandée par le contact du premier vantail, décale le départ du second.', 'La séquence de fermeture est celle d\'ouverture inversée : le vantail 2 part en premier.'],
+    corrige: ['001 : contact **I1**, bobine **TT1** (**Fonction B : Passage**, 11 s). 002 : contact **T1**, bobine **Q1** (vantail 1 s\'ouvre).', '003 : contact **T1**, bobine **TT2** (**Fonction A : Travail**, 3 s). 004 : contact **T2**, bobine **TT3** (**Fonction B : Passage**, 11 s). 005 : contact **T3**, bobine **Q3** (vantail 2 s\'ouvre).', '006 : contact **I2**, bobine **TT4** (**Fonction B : Passage**, 11 s). 007 : contact **T4**, bobine **Q4** (vantail 2 se ferme en premier).', '008 : contact **T4**, bobine **TT5** (**Fonction A : Travail**, 3 s). 009 : contact **T5**, bobine **TT6** (**Fonction B : Passage**, 11 s). 010 : contact **T6**, bobine **Q2** (vantail 1 se ferme).', '011 : contacts **Q1**, **Q2**, **Q3**, **Q4** en parallèle, bobine **Q7**.', 'Solution proposée : à valider sur la maquette avant de la donner.'] });
+
   // ---- KNX : du plus simple au plus difficile (scénario « magasin »)
   liste.push(Object.assign({}, kBase, { id: 'knx-adressage-magasin', type: 'programmer', niveau: 2, duree: '40 min', titre: 'Structurer les adresses de groupe d\'un magasin',
     objectifs: ['Organiser les adresses de groupe en trois niveaux.', 'Choisir un type de donnée par adresse.'],
@@ -907,6 +920,10 @@
       else if (app === 'KM2') type = 'moteurArriere';
       else if (app === 'KM3') type = 'portailOuvrir';
       else if (app === 'KM4') type = 'portailFermer';
+      else if (app === 'KM5') type = 'battant1Ouvrir';
+      else if (app === 'KM6') type = 'battant1Fermer';
+      else if (app === 'KM7') type = 'battant2Ouvrir';
+      else if (app === 'KM8') type = 'battant2Fermer';
       else if (app === 'KM▲') type = 'voletMonter';
       else if (app === 'KM▼') type = 'voletDescendre';
       else if (app === 'H1') type = 'voyantV';
@@ -970,7 +987,7 @@
     const km = sor.filter(s => /^KM/.test(s[1])).map(s => s[1]);
     if (km.length) {
       const X = 305, qx = X + 30, therm = ex.es.entrees.some(e => e[1] === 'F2');
-      const famille = /KM3|KM4/.test(km[0]) ? 'Portail' : /KM[▲▼]/.test(km[0]) ? 'Volet roulant' : 'Moteur';
+      const famille = /KM3|KM4/.test(km[0]) ? 'Portail' : /KM5|KM6/.test(km[0]) ? 'Vantail 1 (idem vantail 2)' : /KM[▲▼]/.test(km[0]) ? 'Volet roulant' : 'Moteur';
       S('texte', X, 30, '', { texte: 'Circuit de puissance' });
       const rails = ['L1', 'L2', 'L3'].map((p, k) => S('rail', X, 40 + 5 * k, '', { potentiel: p, longueur: 110 }));
       const q1 = S('disj3', qx, 80, 'Q1', {}, 'Disjoncteur moteur');
@@ -1127,6 +1144,17 @@
         ['Q5', 'out', ['B1']], ['Q6', 'out', ['B3']], ['Q7', 'out', ['O3']]],
       zelio: [['001', [[['IA'], ['Q5'], ['M1']], '/I7', '(Q5)']], ['002', ['Q6', '/I9', '(M1)'], 'M1 : réouverture quand un obstacle coupe la cellule pendant la fermeture'],
         ['003', ['IA', '(TT1)'], 'T1 : Fonction C (Repos), 5 s'], ['004', [[['I7'], ['Q6']], '/T1', '/I8', '/Q5', 'I9', '(Q6)']], ['005', [[['Q5'], ['Q6']], '(Q7)']]]
+    },
+    'portail-battant': {
+      logo: [['B1', 'Relais de\npassage', { Trg: 'I1' }, '11 s'], ['B2', RETARD, { Trg: 'B1' }, '3 s'], ['B3', 'Relais de\npassage', { Trg: 'B2' }, '11 s'],
+        ['B4', 'Relais de\npassage', { Trg: 'I2' }, '11 s'], ['B5', RETARD, { Trg: 'B4' }, '3 s'], ['B6', 'Relais de\npassage', { Trg: 'B5' }, '11 s'],
+        ['O1', 'OR', ['B1', 'B3', 'B4', 'B6']],
+        ['Q1', 'out', ['B1']], ['Q2', 'out', ['B6']], ['Q3', 'out', ['B3']], ['Q4', 'out', ['B4']], ['Q7', 'out', ['O1']]],
+      zelio: [['001', ['I1', '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q1)']],
+        ['003', ['T1', '(TT2)'], 'T2 : Fonction A (Travail), 3 s'], ['004', ['T2', '(TT3)'], 'T3 : Fonction B (Passage), 11 s'], ['005', ['T3', '(Q3)']],
+        ['006', ['I2', '(TT4)'], 'T4 : Fonction B (Passage), 11 s'], ['007', ['T4', '(Q4)']],
+        ['008', ['T4', '(TT5)'], 'T5 : Fonction A (Travail), 3 s'], ['009', ['T5', '(TT6)'], 'T6 : Fonction B (Passage), 11 s'], ['010', ['T6', '(Q2)']],
+        ['011', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
     }
   });
   const tu = global.PROGRAMMES['tapis-urgence'];

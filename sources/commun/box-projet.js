@@ -46,6 +46,10 @@
     moteurArriere: { nom: 'Contacteur + moteur deux sens : marche arrière', lieu: 'moteur', km: true, moteur: true },
     portailOuvrir: { nom: 'Contacteur portail : ouverture', lieu: 'portail', km: true },
     portailFermer: { nom: 'Contacteur portail : fermeture', lieu: 'portail', km: true },
+    battant1Ouvrir: { nom: 'Portail battant, vantail 1 (avec butée) : ouverture', lieu: 'portail', km: true },
+    battant1Fermer: { nom: 'Portail battant, vantail 1 (avec butée) : fermeture', lieu: 'portail', km: true },
+    battant2Ouvrir: { nom: 'Portail battant, vantail 2 : ouverture', lieu: 'portail', km: true },
+    battant2Fermer: { nom: 'Portail battant, vantail 2 : fermeture', lieu: 'portail', km: true },
     voletMonter: { nom: 'Volet roulant : montée', lieu: 'volet', km: true },
     voletDescendre: { nom: 'Volet roulant : descente', lieu: 'volet', km: true },
     feu: { nom: 'Feu orange clignotant', lieu: 'mur' },
@@ -95,6 +99,7 @@
     for (const l of fiche.es) if (l.type === 'thermique' && !moteurs.has(l.moteur)) m.push('Relais thermique ' + l.rep + ' : aucun moteur ' + l.moteur + ' dans la fiche.');
     if ((a('portailOuvert') || a('portailFerme') || a('cellule')) && !(a('portailOuvrir') && a('portailFermer'))) m.push('Portail : il manque la sortie d\'ouverture ou de fermeture.');
     if (a('portailOuvrir') !== a('portailFermer')) m.push('Portail : il faut une sortie d\'ouverture et une sortie de fermeture.');
+    if (['battant1Ouvrir', 'battant1Fermer', 'battant2Ouvrir', 'battant2Fermer'].some(a) && !['battant1Ouvrir', 'battant1Fermer', 'battant2Ouvrir', 'battant2Fermer'].every(a)) m.push('Portail battant : il faut les quatre sorties (ouverture et fermeture de chaque vantail).');
     if ((a('voletHaut') || a('voletBas')) && !(a('voletMonter') || a('voletDescendre'))) m.push('Volet : il manque les sorties montée / descente.');
     return m;
   }
@@ -209,10 +214,15 @@
     // scène magasin : tapis, carton et porte automatique modélisés dans Blender (maquette-logo/blender/magasin.glb), mêmes modèles que la box 3D de l'atelier
     const mFeuGlb = new T.MeshStandardMaterial({ color: 0xf5a623, emissive: 0xff8c00, emissiveIntensity: 0, transparent: true, opacity: 0.9, roughness: 0.3 });
     const mVitreGlb = new T.MeshStandardMaterial({ color: 0x9cc9f0, transparent: true, opacity: 0.4, roughness: 0.1, metalness: 0.1 });
-    const glb = magasin && global.LecteurGLB && global.MAGASIN_GLB
+    const gl = global.LecteurGLB && global.MAGASIN_GLB
       ? global.LecteurGLB.lire(global.MAGASIN_GLB, T, { surMatiere: nom => nom === 'feu_orange' ? mFeuGlb : nom === 'vitre_magasin' ? mVitreGlb : undefined }) : null;
-    const pieceM = {}; if (glb) glb.traverse(o => { if (o.name && !(o.name in pieceM)) pieceM[o.name] = o; });
+    const glb = magasin ? gl : null;                                              // scène magasin : tapis et porte vitrée
+    const maison = !magasin && !!gl;                                              // autres scènes : portails de maison (coulissant ou battant) à côté de la maquette
+    const pieceM = {}; if (gl) gl.traverse(o => { if (o.name && !(o.name in pieceM)) pieceM[o.name] = o; });
     const PORTE = { X: 2.85, Z: 0.5 };                                            // porte automatique à côté de la maquette
+    const GATE = { X: 2.4, Z: 0.5, TRAV: 1.7 };                                   // portail coulissant de maison
+    const BATT = { X: 3.2, Z: 0.5 };                                              // portail battant : centre entre les piliers
+    const COURSE_BATTANT = 10000, LIM_BATTANT = 0.09;                             // 10 s pour 90° ; en dessous de 8° la butée du vantail 1 recouvre le vantail 2
     let zonePres = null, zoneV = null;                                            // zone de détection devant la porte (la souris y simule un passage)
 
     // ---------------------------------------------------------------- sol, ossature, panneau
@@ -266,7 +276,7 @@
       enseigne.position.set(0, 2.72, -1.03); scene.add(enseigne);
       const jaune = new T.MeshStandardMaterial({ color: 0xffd707, roughness: 0.6 });
       for (const [w, d, x, z] of [[3.9, 0.06, 0, -0.55], [3.9, 0.06, 0, 1.35], [0.06, 1.9, -1.95, 0.4], [0.06, 1.9, 1.95, 0.4]]) { const m = new T.Mesh(new T.BoxGeometry(w, 0.004, d), jaune); m.position.set(x, 0.003, z); scene.add(m); }   // marquage au sol de la zone de travail
-      for (const x of [-2.5, 2.5]) {                                          // plantes vertes
+      for (const x of [-2.5, 6.4]) {                                          // plantes vertes
         const pot = new T.Mesh(new T.CylinderGeometry(0.14, 0.1, 0.3, 20), new T.MeshStandardMaterial({ color: 0xc1693a, roughness: 0.8 })); pot.position.set(x, 0.15, 0.2); scene.add(pot);
         for (const [dx, dy, dz, r] of [[0, 0.5, 0, 0.2], [-0.1, 0.36, 0.06, 0.13], [0.1, 0.42, -0.05, 0.15], [0.02, 0.66, 0.03, 0.12]]) {
           const f = new T.Mesh(new T.SphereGeometry(r, 14, 10), new T.MeshStandardMaterial({ color: 0x3f9a53, roughness: 0.8 })); f.position.set(x + dx, dy + 0.15, 0.2 + dz); scene.add(f);
@@ -338,6 +348,7 @@
     const numsMoteurs = [...new Set(lignes.filter(l => SORTIES[l.type] && SORTIES[l.type].moteur).map(l => l.moteur))].sort();
     const aPortail = de(['portailOuvrir', 'portailFermer']).length > 0;
     const aVolet = de(['voletMonter', 'voletDescendre']).length > 0;
+    const aBattant = de(['battant1Ouvrir', 'battant1Fermer', 'battant2Ouvrir', 'battant2Fermer']).length > 0;
     const disj = [];                 // { id, nom, ok, bouton, drapeau }
     function disjMoteur(id, nom) {
       const x = placer1(0.045);
@@ -354,7 +365,9 @@
     const disjMot = {};
     numsMoteurs.forEach((n, i) => { disjMot[n] = disjMoteur('M' + n, 'Q' + (i + 1) + 'M'); });
     const disjPortail = aPortail ? disjMoteur('portail', 'Q' + (numsMoteurs.length + 1) + 'M') : null;
-    const disjVolet = aVolet ? disjMoteur('volet', 'Q' + (numsMoteurs.length + (aPortail ? 2 : 1)) + 'M') : null;
+    const disjB1 = aBattant ? disjMoteur('bat1', 'Q' + (numsMoteurs.length + (aPortail ? 2 : 1)) + 'M') : null;
+    const disjB2 = aBattant ? disjMoteur('bat2', 'Q' + (numsMoteurs.length + (aPortail ? 3 : 2)) + 'M') : null;
+    const disjVolet = aVolet ? disjMoteur('volet', 'Q' + (numsMoteurs.length + (aPortail ? 2 : 1) + (aBattant ? 2 : 0)) + 'M') : null;
     const F1 = appareilModulaire(placer1(0.018), r1, 0.018, 0.085, 'F1');
     boite(0.008, 0.018, 0.012, 0x2a3034, 0, 0.012, 0.074, F1);
     filsVersGoulotte(F1, 0.018, 0.085, 0.34, 0.125, ['rouge']);
@@ -548,7 +561,7 @@
     });
     // récepteurs muraux du bas : sirène, ventilateur, chauffage, électrovanne ; feu clignotant
     for (const l of sortiesF.filter(l => ['sirene', 'ventil', 'chauffage', 'vanne', 'feu'].includes(l.type))) {
-      if (l.type === 'feu' && aPortail) continue;                         // le feu du portail est posé sur son poteau
+      if (l.type === 'feu' && (aPortail || aBattant)) continue;                         // le feu du portail est posé sur son poteau
       const s = l.type === 'feu' ? prendre(slotsMur, slotsBas) : prendre(slotsBas, slotsMur); if (!s) continue;
       const g = groupe(s[0], s[1], 0);
       if (l.type === 'sirene') {
@@ -706,10 +719,18 @@
 
     // ---------------------------------------------------------------- portail coulissant
     const portail = { pos: 0, butee: 0, obstacle: false };
-    let battants = null, vantail = null, levierFerme = null, levierOuvert = null, faisceau = null, obstacle = null, mFeuP = null, lumFeuP = null;
+    let glissant = false, battants = null, vantail = null, levierFerme = null, levierOuvert = null, faisceau = null, obstacle = null, mFeuP = null, lumFeuP = null;
     if (aPortail || de(['portailOuvert', 'portailFerme', 'cellule']).length) {
-      const pg = groupe(glb ? PORTE.X : 0, 0, glb ? PORTE.Z : 0.78); if (!magasin) pg.scale.setScalar(1.8);       // portail agrandi
-      if (glb) {                                                       // porte automatique à deux battants coulissants (modèle Blender)
+      const pg = groupe(glb ? PORTE.X : maison ? GATE.X : 0, 0, glb ? PORTE.Z : maison ? GATE.Z : 0.78); if (!magasin && !maison) pg.scale.setScalar(1.8);       // portail agrandi
+      if (maison) {                                                    // portail coulissant de maison (modèle Blender), à côté de la maquette
+        pg.add(pieceM.portail_maison);
+        vantail = pieceM.maison_vantail; glissant = true;
+        levierFerme = pieceM.maison_levier_ferme; levierOuvert = pieceM.maison_levier_ouvert;
+        const lf = de(['portailFerme'])[0], lo = de(['portailOuvert'])[0];
+        if (lf) etiquette(repere(lf), 0.3, 0.3, -0.035, pg, 0.033);
+        if (lo) etiquette(repere(lo), 3.3, 0.3, -0.035, pg, 0.033);
+        etiquette('Portail', 1.95, 0.8, -0.22, pg, 0.035);
+      } else if (glb) {                                                       // porte automatique à deux battants coulissants (modèle Blender)
         pg.add(pieceM.porte_magasin);
         battants = [pieceM.battant_g, pieceM.battant_d]; vantail = battants[1];
         levierFerme = pieceM.porte_levier_ferme; levierOuvert = pieceM.porte_levier_ouvert;
@@ -753,7 +774,12 @@
       }
       const lCel = de(['cellule'])[0];
       if (lCel) {
-        if (glb) {
+        if (maison) {
+          cliquable(pieceM.maison_cellule_1, lCel.rep); cliquable(pieceM.maison_cellule_2, lCel.rep);
+          faisceau = cylindre(0.002, 1.5, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.55 }), 0.875, 0.3, 0, pg, 'x', 6);
+          etiquette(repere(lCel), 0.875, 0.6, 0, pg, 0.033);
+          obstacle = boite(0.3, 0.22, 0.3, mat(0xb98a55, { roughness: 0.9 }), 0.875, 0.11, 0.14, pg);
+        } else if (glb) {
           cliquable(pieceM.porte_cellule_1, lCel.rep); cliquable(pieceM.porte_cellule_2, lCel.rep);
           faisceau = cylindre(0.002, 1.35, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.55 }), 0, 0.12, 0.2, pg, 'x', 6);
           etiquette(repere(lCel), 0, 0.55, 0.2, pg, 0.033);
@@ -768,7 +794,11 @@
       }
       const lFeu = de(['feu'])[0];
       if (lFeu) {
-        if (glb) {                                                     // le feu orange est dans le modèle ; son matériau est animé par la page
+        if (maison) {
+          mFeuP = mFeuGlb;
+          lumFeuP = new T.PointLight(0xff9a1a, 0, 2, 2); lumFeuP.position.set(0, 1.95, 0.12); pg.add(lumFeuP);
+          etiquette(repere(lFeu), 0, 2.1, 0, pg, 0.033);
+        } else if (glb) {                                                     // le feu orange est dans le modèle ; son matériau est animé par la page
           mFeuP = mFeuGlb;
           lumFeuP = new T.PointLight(0xff9a1a, 0, 2, 2); lumFeuP.position.set(1.0, 2.55, 0.12); pg.add(lumFeuP);
           etiquette(repere(lFeu), 1.0, 2.7, 0, pg, 0.033);
@@ -780,8 +810,41 @@
         }
         pieces[lFeu.rep] = { mFeu: mFeuP, lum: lumFeuP };
       }
-      if (glb) irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [PORTE.X, 0.012, 0.66], [PORTE.X, 0.012, PORTE.Z + 0.12]]);
+      if (maison) irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [GATE.X + 1.95, 0.012, 0.66], [GATE.X + 1.95, 0.012, GATE.Z - 0.1]]);
+      else if (glb) irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [PORTE.X, 0.012, 0.66], [PORTE.X, 0.012, PORTE.Z + 0.12]]);
       else irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [magasin ? 1.0 : 1.8, 0.012, 0.66], [magasin ? 1.0 : 1.8, 0.012, 0.68]]);
+    }
+
+    // ---------------------------------------------------------------- portail battant à deux vantaux (ils s'ouvrent vers l'observateur)
+    // Le vantail 1 porte une butée qui recouvre le bord du vantail 2 : il doit s'ouvrir en premier et se fermer en dernier.
+    const bat = { a1: 0, a2: 0, bloc: 0, force1: 0, force2: 0 };         // angles de 0 (fermé) à 1 (ouvert à 90°)
+    let batV1 = null, batV2 = null;
+    if (aBattant) {
+      const bg = groupe(BATT.X, 0, BATT.Z);
+      if (maison) {
+        bg.add(pieceM.portail_battant); batV1 = pieceM.batt_v1; batV2 = pieceM.batt_v2;
+      } else {                                                         // repli sans modèle Blender : vantaux en boîtes
+        const fer = mat(0x2b2f33, { metalness: 0.5, roughness: 0.5 });
+        bg.add(batV1 = groupe(-1.42, 0, 0)); bg.add(batV2 = groupe(1.42, 0, 0));
+        boite(1.5, 1.25, 0.04, fer, 0.75, 0.8, 0.035, batV1); boite(1.42, 1.25, 0.04, fer, -0.71, 0.8, -0.015, batV2);
+        boite(0.08, 1.3, 0.06, mat(0xf2b705), 1.495, 0.8, 0.038, batV1);
+        for (const x of [-1.55, 1.55]) boite(0.2, 1.7, 0.2, mat(0xc9c3b6), x, 0.85, 0, bg);
+      }
+      etiquette('Vantail 1 · butée', -0.72, 1.75, 0.1, bg, 0.035);
+      etiquette('Vantail 2', 0.72, 1.75, 0.1, bg, 0.035);
+      for (const [t, x] of [['battant1Ouvrir', -1.55], ['battant1Fermer', -1.55], ['battant2Ouvrir', 1.55], ['battant2Fermer', 1.55]]) {
+        const l = de([t])[0];
+        if (l) etiquette(repere(l), x + (t.endsWith('Fermer') ? 0.3 : -0.3) * (x < 0 ? -1 : 1), 0.45, -0.22, bg, 0.03);
+      }
+      const lFeuB = de(['feu'])[0];
+      if (lFeuB) {
+        mFeuP = mFeuGlb;
+        lumFeuP = new T.PointLight(0xff9a1a, 0, 2, 2); lumFeuP.position.set(-1.55, 1.95, 0.12); bg.add(lumFeuP);
+        if (!maison) { const f = new T.Mesh(new T.CylinderGeometry(0.05, 0.06, 0.12, 20), mFeuP); f.position.set(-1.55, 1.82, 0); bg.add(f); }
+        etiquette(repere(lFeuB), -1.55, 2.1, 0, bg, 0.033);
+        pieces[lFeuB.rep] = { mFeu: mFeuP, lum: lumFeuP };
+      }
+      irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [BATT.X, 0.012, 0.66], [BATT.X, 0.012, BATT.Z + 0.35]]);
     }
 
     // ---------------------------------------------------------------- volet roulant (fenêtre sur le panneau, en bas à droite)
@@ -899,6 +962,34 @@
         if (enButee) { portail.butee += dt; if (portail.butee > 2000) alerter('butp', 'Le moteur du portail force en butée : utilisez les fins de course pour couper l\'ouverture / la fermeture.'); }
         else { portail.butee = 0; etat.alertes.delete('butp'); }
       }
+      // portail battant : chaque vantail tourne de 0 à 90° en 10 s. Tant que le vantail 1 est (presque) fermé, sa butée recouvre le bord du vantail 2 :
+      // le vantail 2 ne peut ni s'ouvrir ni se fermer complètement (il reste entrouvert à 8°).
+      if (aBattant) {
+        const o1 = actif(['battant1Ouvrir']), f1 = actif(['battant1Fermer']), o2 = actif(['battant2Ouvrir']), f2 = actif(['battant2Fermer']);
+        for (const [cle, d, o, f, n] of [['b1', disjB1, o1, f1, 1], ['b2', disjB2, o2, f2, 2]]) {
+          if (d.ok && o && f) { d.ok = false; alerter('cc' + cle, 'Court-circuit : ouverture et fermeture du vantail ' + n + ' commandées en même temps. Le disjoncteur ' + d.nom + ' a déclenché (cliquez dessus pour le réarmer).'); }
+          if (!(o && f)) etat.alertes.delete('cc' + cle);
+        }
+        const s1 = disjB1.ok ? (o1 && !f1 ? 1 : f1 && !o1 ? -1 : 0) : 0, s2 = disjB2.ok ? (o2 && !f2 ? 1 : f2 && !o2 ? -1 : 0) : 0;
+        const p2 = bat.a2;
+        bat.a1 = Math.max(0, Math.min(1, bat.a1 + s1 * dt / COURSE_BATTANT));
+        let n2 = Math.max(0, Math.min(1, bat.a2 + s2 * dt / COURSE_BATTANT)), bloque = '';
+        if (bat.a1 < LIM_BATTANT && s2 !== 0) {
+          if (p2 >= LIM_BATTANT && n2 < LIM_BATTANT) { n2 = LIM_BATTANT; bloque = 'fermeture'; }
+          else if (p2 <= 0.0005 && n2 > p2) { n2 = 0; bloque = 'ouverture'; }
+        }
+        bat.a2 = n2;
+        if (bloque) {
+          bat.bloc += dt;
+          if (bat.bloc > 600) alerter('bat' + bloque, bloque === 'fermeture'
+            ? 'Le vantail 2 se ferme alors que le vantail 1 est déjà fermé : la butée du vantail 1 le bloque, le portail reste entrouvert. Le vantail 2 doit se fermer AVANT le vantail 1.'
+            : 'Le vantail 2 ne peut pas s\'ouvrir : la butée du vantail 1 le bloque. Le vantail 1 doit s\'ouvrir AVANT le vantail 2.');
+        } else { bat.bloc = 0; etat.alertes.delete('batfermeture'); etat.alertes.delete('batouverture'); }
+        const butee1 = (s1 > 0 && bat.a1 >= 1) || (s1 < 0 && bat.a1 <= 0), butee2 = (s2 > 0 && bat.a2 >= 1) || (s2 < 0 && bat.a2 <= 0);
+        bat.force1 = butee1 ? bat.force1 + dt : 0; bat.force2 = butee2 ? bat.force2 + dt : 0;
+        if (bat.force1 > 2000 || bat.force2 > 2000) alerter('batbut', 'Un moteur de vantail force en butée : coupez-le (temporisation un peu plus courte que la course de 10 s).');
+        else etat.alertes.delete('batbut');
+      }
       // volet
       if (tablier) {
         const mo = actif(['voletMonter']), ds = actif(['voletDescendre']);
@@ -969,11 +1060,12 @@
         if (tapis.fleche) { const v = moteurs[tapis.n].vitesse; tapis.fleche.visible = Math.abs(v) > 0.05; tapis.fleche.scale.x = v < 0 ? -1 : 1; }
       }
       if (vantail) {
-        if (battants) { battants[0].position.x = -0.58 * portail.pos; battants[1].position.x = 0.58 * portail.pos; } else vantail.position.x = 0.355 + 0.55 * portail.pos;
+        if (battants) { battants[0].position.x = -0.58 * portail.pos; battants[1].position.x = 0.58 * portail.pos; } else if (glissant) vantail.position.x = 0.1 + GATE.TRAV * portail.pos; else vantail.position.x = 0.355 + 0.55 * portail.pos;
         levierFerme.rotation.z = portail.pos <= 0.005 ? -0.6 : 0;
         levierOuvert.rotation.z = portail.pos >= 0.995 ? 0.6 : 0;
         if (obstacle) { obstacle.visible = portail.obstacle; faisceau.visible = !portail.obstacle; }
       }
+      if (batV1) { batV1.rotation.y = -bat.a1 * Math.PI / 2; batV2.rotation.y = bat.a2 * Math.PI / 2; }      // les vantaux s'ouvrent vers l'observateur
       if (tablier) {                                        // les lames remontent dans le coffre : celles qui y sont entrées sont cachées
         const lames = tablier.userData.lames, decalage = (1 - volet.pos) * 0.6;
         lames.position.y = decalage;
@@ -1064,6 +1156,8 @@
       if (tapis) { VUES.tapis = [[0.62, 1.2, 1.9], [0.62, 0.68, 0.32]]; if (VUES.moteur) VUES.moteur = VUES.tapis; }
       if (battants) VUES.portail = [[PORTE.X, 1.4, 4.6], [PORTE.X, 1.15, PORTE.Z]];
     }
+    if (maison && vantail && glissant) { VUES.ensemble = [[2.3, 1.6, 6.8], [2.3, 1.0, 0.3]]; VUES.portail = [[GATE.X + 1.9, 1.5, 4.6], [GATE.X + 1.9, 0.8, GATE.Z]]; ctrl.maxDistance = 12; }
+    if (aBattant) { VUES.ensemble = [[2.2, 1.7, 7.4], [2.2, 1.0, 0.3]]; VUES.portail = [[BATT.X, 1.5, 4.8], [BATT.X, 0.8, BATT.Z + 0.3]]; ctrl.maxDistance = 12; }
     if (tablier) VUES.volet = [[0.95, 1.0, 1.3], [0.95, 0.95, 0.0]];
     let anim = null;
     function vue(nom) {
@@ -1094,7 +1188,7 @@
       for (const l of entreesF) if (l.type === 'sonde') etat.volts[l.rep] = 0;
       for (const d of disj) d.ok = true;
       for (const n of numsMoteurs) Object.assign(moteurs[n], { vitesse: 0, chauffe: 0 });
-      Object.assign(portail, { pos: 0, butee: 0, obstacle: false }); Object.assign(volet, { pos: 0, butee: 0 });
+      Object.assign(portail, { pos: 0, butee: 0, obstacle: false }); Object.assign(volet, { pos: 0, butee: 0 }); Object.assign(bat, { a1: 0, a2: 0, bloc: 0, force1: 0, force2: 0 });
       retirerArticles(); if (tapis) { tapis.pos = 0; tapis.butee = 0; }
       etat.alertes.clear();
     }
@@ -1121,7 +1215,7 @@
       fiche, entrees, analogiques, pas, rendre, dessinerEcran, vue, vues: Object.keys(VUES), appui, clic, regler, reinitialiser, reperes, redimensionner, detruire,
       etatCommande, disjoncteurs: () => disj.map(d => ({ id: 'DISJ:' + d.id, nom: d.nom, ok: d.ok })),
       sorties: () => sortiesF.map(l => l.rep), lignesEntrees: () => entreesF, lignesSorties: () => sortiesF,
-      infos: () => ({ portail: portail.pos, volet: volet.pos, moteurs: Object.fromEntries(numsMoteurs.map(n => [n, moteurs[n].vitesse])), km: Object.assign({}, etat.km) }),
+      infos: () => ({ portail: portail.pos, battants: [bat.a1, bat.a2], volet: volet.pos, moteurs: Object.fromEntries(numsMoteurs.map(n => [n, moteurs[n].vitesse])), km: Object.assign({}, etat.km) }),
     };
   }
 

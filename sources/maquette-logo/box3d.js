@@ -226,10 +226,12 @@
     const mVitre = new T.MeshStandardMaterial({ color: 0x9cc9f0, transparent: true, opacity: 0.4, roughness: 0.1, metalness: 0.1 });
     const matsPage = { feu_orange: mFeu, dome_H1: mDomeH1, dome_H2: mDomeH2, led_detecteur: ledDet, dome_crep: mDomeCrep, diffuseur: mDiff, vitre_magasin: mVitre };
     const atelier = global.LecteurGLB && global.ATELIER_GLB ? global.LecteurGLB.lire(global.ATELIER_GLB, T, { surMatiere: nom => matsPage[nom] }) : null;
-    const magasinGlb = sceneMagasin && global.LecteurGLB ? global.LecteurGLB.lire(global.MAGASIN_GLB, T, { surMatiere: nom => matsPage[nom] }) : null;   // tapis roulant, article, vantail vitré (blender/magasin.glb)
+    const magasinGlb = global.MAGASIN_GLB && global.LecteurGLB ? global.LecteurGLB.lire(global.MAGASIN_GLB, T, { surMatiere: nom => matsPage[nom] }) : null;   // tapis roulant, article, vantail vitré (blender/magasin.glb)
     const pieces = {};                                                          // nœuds du modèle par nom (ils restent trouvables une fois déplacés dans la scène)
     if (atelier) atelier.traverse(o => { if (o.name && !(o.name in pieces)) pieces[o.name] = o; });
-    const magasin = !!(atelier && magasinGlb);
+    const magasin = !!(atelier && magasinGlb && sceneMagasin);
+    const maison = !!(atelier && magasinGlb && !sceneMagasin);                        // scène atelier : portail coulissant de maison (modèle Blender) à côté de la maquette
+    const GATE = { X: 2.4, Z: 0.5, TRAV: 1.7 };
     if (magasinGlb) magasinGlb.traverse(o => { if (o.name && !(o.name in pieces)) pieces[o.name] = o; });
     const piece = nom => pieces[nom];
     const PORTE = { X: 2.85, Z: 0.5 };                                          // scène magasin : porte automatique à côté de la maquette
@@ -281,7 +283,7 @@
       enseigne.position.set(0, 2.72, -1.03); scene.add(enseigne);
       const jaune = new T.MeshStandardMaterial({ color: 0xffd707, roughness: 0.6 });
       for (const [w, d, x, z] of [[3.9, 0.06, 0, -0.55], [3.9, 0.06, 0, 1.35], [0.06, 1.9, -1.95, 0.4], [0.06, 1.9, 1.95, 0.4]]) { const m = new T.Mesh(new T.BoxGeometry(w, 0.004, d), jaune); m.position.set(x, 0.003, z); scene.add(m); }   // marquage au sol de la zone de travail
-      for (const x of [-2.5, 2.5]) {                                          // plantes vertes
+      for (const x of [-2.5, 6.4]) {                                          // plantes vertes
         const pot = new T.Mesh(new T.CylinderGeometry(0.14, 0.1, 0.3, 20), new T.MeshStandardMaterial({ color: 0xc1693a, roughness: 0.8 })); pot.position.set(x, 0.15, 0.2); scene.add(pot);
         for (const [dx, dy, dz, r] of [[0, 0.5, 0, 0.2], [-0.1, 0.36, 0.06, 0.13], [0.1, 0.42, -0.05, 0.15], [0.02, 0.66, 0.03, 0.12]]) {
           const f = new T.Mesh(new T.SphereGeometry(r, 14, 10), new T.MeshStandardMaterial({ color: 0x3f9a53, roughness: 0.8 })); f.position.set(x + dx, dy + 0.15, 0.2 + dz); scene.add(f);
@@ -611,8 +613,8 @@
     fleche.userData.texte = 'arrêt';
 
     // ---------------------------------------------------------------- portail coulissant
-    const portail = groupe(magasin ? PORTE.X : 0, 0, magasin ? PORTE.Z : 0.78);
-    if (!magasin) portail.scale.setScalar(1.8);                                            // portail agrandi
+    const portail = groupe(magasin ? PORTE.X : maison ? GATE.X : 0, 0, magasin ? PORTE.Z : maison ? GATE.Z : 0.78);
+    if (!magasin && !maison) portail.scale.setScalar(1.8);                                            // portail agrandi
     let vantail, levierFerme, levierOuvert, teteS4, battants = null;
     if (magasin) {
       // porte automatique de magasin à deux battants coulissants (modèle Blender « porte_magasin ») : cellules sur potelets, bouton S4 sur le montant, fins de course dans le bandeau
@@ -626,6 +628,17 @@
       etiquette('SQ2 · I8', -0.95, 2.52, 0.12, portail, 0.033);
       etiquette('SQ1 · I7', 0.95, 2.52, 0.12, portail, 0.033);
       etiquette('S4 · I6', 1.265, 1.22, 0.1, portail, 0.033);
+    } else if (maison) {
+      // portail coulissant de maison (modèle Blender « portail_maison ») : piliers en pierre, vantail vert, clôture, cellules sur les piliers, bouton S4 et feu orange
+      portail.add(piece('portail_maison'));
+      vantail = piece('maison_vantail');
+      levierFerme = piece('maison_levier_ferme'); levierOuvert = piece('maison_levier_ouvert');
+      cliquable(piece('maison_cellule_1'), 'I9'); cliquable(piece('maison_cellule_2'), 'I9');
+      teteS4 = piece('maison_s4_tete'); cliquable(piece('maison_s4'), 'I6');
+      etiquette('M2 portail', 1.95, 0.8, -0.22, portail, 0.035);
+      etiquette('SQ2 · I8', 0.3, 0.3, -0.035, portail, 0.033);
+      etiquette('SQ1 · I7', 3.3, 0.3, -0.035, portail, 0.033);
+      etiquette('S4 · I6', 0, 1.28, 0.1, portail, 0.033);
     } else if (atelier) {
       // rail, poteaux, vantail, moteur, fins de course, cellules, feu et bouton S4 modélisés dans Blender
       vantail = piece('vantail'); levierFerme = piece('levier_ferme'); levierOuvert = piece('levier_ouvert');
@@ -672,15 +685,18 @@
       cliquable(s4, 'I6');
       etiquette('S4 · I6', 0, 0.075, 0.02, s4, 0.033);
     }
-    const faisceau = magasin
+    const faisceau = maison ? cylindre(0.002, 1.5, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.55 }), 0.875, 0.3, 0, portail, 'x', 6)
+      : magasin
       ? cylindre(0.002, 1.35, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.55 }), 0, 0.12, 0.2, portail, 'x', 6)
       : cylindre(0.002, 0.58, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.55 }), 0.63, 0.12, 0.115, portail, 'x', 6);
-    if (magasin) etiquette(celluleSur === 'porte' ? 'B1 · ' + R('I9') : 'Cellule de la porte (non câblée)', 0, 0.55, 0.2, portail, 0.033);
+    if (maison) etiquette('B1 · I9', 0.875, 0.6, 0, portail, 0.033);
+    else if (magasin) etiquette(celluleSur === 'porte' ? 'B1 · ' + R('I9') : 'Cellule de la porte (non câblée)', 0, 0.55, 0.2, portail, 0.033);
     else etiquette('B1 · I9', 0.32, 0.2, 0.14, portail, 0.033);
-    const obstacle = magasin ? boite(0.16, 0.14, 0.16, mat(0xb98a55, { roughness: 0.9 }), 0, 0.07, 0.2, portail)   // carton dans l'embrasure
+    const obstacle = maison ? boite(0.3, 0.22, 0.3, mat(0xb98a55, { roughness: 0.9 }), 0.875, 0.11, 0.14, portail)
+      : magasin ? boite(0.16, 0.14, 0.16, mat(0xb98a55, { roughness: 0.9 }), 0, 0.07, 0.2, portail)   // carton dans l'embrasure
       : boite(0.16, 0.14, 0.32, mat(0xb98a55, { roughness: 0.9 }), 0.6, 0.07, 0.1, portail);                     // carton
     obstacle.visible = false;
-    const lumFeu = new T.PointLight(0xff9a1a, 0, magasin ? 2 : 1.2, 2); lumFeu.position.set(...(magasin ? [1.0, 2.55, 0.12] : [0.94, 0.5, 0.12])); portail.add(lumFeu);
+    const lumFeu = new T.PointLight(0xff9a1a, 0, magasin ? 2 : 1.2, 2); lumFeu.position.set(...(maison ? [0, 1.95, 0.12] : magasin ? [1.0, 2.55, 0.12] : [0.94, 0.5, 0.12])); portail.add(lumFeu);
     // zone de détection devant la porte : passer la souris (ou toucher) = quelqu'un passe devant le détecteur de présence (I10)
     let zonePres = null, zoneV = null;
     if (magasin) {
@@ -690,7 +706,7 @@
       zoneV = new T.Mesh(new T.PlaneGeometry(2.4, 2.1), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); zoneV.position.set(0, 1.05, 0.14); portail.add(zoneV);   // invisible : devant les battants
       etiquette('Détecteur ' + R('I10') + ' : passez la souris ici', 0, 0.12, 0.75, portail, 0.03);
     }
-    if (magasin) etiquette('H3 · Q7', 1.0, 2.7, 0, portail, 0.033); else etiquette('H3 · Q7', 0.94, 0.55, 0.07, portail, 0.033);
+    if (maison) etiquette('H3 · Q7', 0, 2.1, 0, portail, 0.033); else if (magasin) etiquette('H3 · Q7', 1.0, 2.7, 0, portail, 0.033); else etiquette('H3 · Q7', 0.94, 0.55, 0.07, portail, 0.033);
 
     // ---------------------------------------------------------------- tapis roulant (scène magasin)
     // « avant » = vers la droite (cellule et butée jaune). Un article se pose en amont du sens de marche : à l'arrière si le tapis est à l'arrêt ou avance,
@@ -759,7 +775,7 @@
       irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [PORTE.X, 0.012, 0.66], [PORTE.X, 0.012, PORTE.Z + 0.12]]);
     } else {
       irl([[-0.66, 0.96, 0.12], [-0.66, 0.3, 0.12], [0.1, 0.3, 0.12], [0.1, 0.3, 0.1]]);
-      irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [1.8, 0.012, 0.66], [1.8, 0.012, 0.62]]);
+      irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [maison ? GATE.X + 1.95 : 1.8, 0.012, 0.66], [maison ? GATE.X + 1.95 : 1.8, 0.012, maison ? GATE.Z - 0.1 : 0.62]]);
       chemin([[0.1, 0.3, 0.1], [0.1, 1.0, 0.15], [0.3, 1.0, 0.3]], 0.006, gaine);                             // câble moteur
     }
     etiquette('Tube IRL', -0.66, 0.62, 0.15, scene, 0.03);
@@ -862,6 +878,7 @@
         tapis.fleche.scale.x = etat.vitesse < 0 ? -1 : 1;
       }
       if (battants) { battants[0].position.x = -0.58 * etat.portail; battants[1].position.x = 0.58 * etat.portail; }   // deux battants qui s'écartent
+      else if (maison) vantail.position.x = 0.1 + GATE.TRAV * etat.portail;
       else vantail.position.x = 0.355 + 0.55 * etat.portail;
       levierFerme.rotation.z = etat.portail <= 0.005 ? -0.6 : 0;
       levierOuvert.rotation.z = etat.portail >= 0.995 ? 0.6 : 0;
@@ -953,6 +970,11 @@
       VUES.tapis = [[0.62, 1.2, 1.9], [0.62, 0.68, 0.32]];
       VUES.portail = [[PORTE.X, 1.4, 4.6], [PORTE.X, 1.15, PORTE.Z]];
       VUES.moteur = VUES.tapis;                                                        // plus de moteur visible : le sens se lit sur le tapis
+    }
+    if (maison) {                                                                          // le portail de maison est à côté de la maquette : vues élargies
+      VUES.ensemble = [[2.3, 1.6, 6.8], [2.3, 1.0, 0.3]];
+      VUES.portail = [[GATE.X + 1.9, 1.5, 4.6], [GATE.X + 1.9, 0.8, GATE.Z]];
+      ctrl.maxDistance = 12;
     }
     let anim = null;
     function vue(nom) {
