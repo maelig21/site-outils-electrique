@@ -2336,6 +2336,37 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       const droite = new T.Mesh(new T.PlaneGeometry(10, 3.4), matMur); droite.rotation.y = -Math.PI / 2; droite.position.set(9.6, 1.7, 3.9); scene.add(droite);
       // éclairage plus chaud, ambiance de magasin
       ambiance.color.set(0xfff4e2); ambiance.groundColor.set(0xb9ab92);
+    } else {
+      // décor de l'atelier : sol clair avec marquage jaune, mur bleu CFA et gris clair, enseigne, deux plantes (sobre, pour ne pas distraire)
+      const toile = (l, h, f) => { const c = document.createElement('canvas'); c.width = l; c.height = h; f(c.getContext('2d'), l, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; };
+      const dalles = toile(256, 256, (g, l) => {
+        g.fillStyle = '#e4e7e2'; g.fillRect(0, 0, l, l); g.fillStyle = '#d6dad3'; g.fillRect(0, 0, 128, 128); g.fillRect(128, 128, 128, 128);
+        g.strokeStyle = 'rgba(90,100,95,.35)'; g.lineWidth = 2; g.strokeRect(0, 0, l, l);
+        g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.moveTo(0, 128); g.lineTo(256, 128); g.stroke();
+      });
+      dalles.wrapS = dalles.wrapT = T.RepeatWrapping; dalles.repeat.set(12, 12);
+      sol.scale.set(1.6, 1.6, 1); sol.material.map = dalles; sol.material.roughness = 0.5; sol.material.needsUpdate = true;
+      const mur = toile(64, 256, (g, l, h) => {
+        g.fillStyle = '#eef2f6'; g.fillRect(0, 0, l, h); g.fillStyle = '#003566'; g.fillRect(0, h * 0.62, l, h * 0.38);
+        g.fillStyle = '#ffd707'; g.fillRect(0, h * 0.62 - 5, l, 6);
+      });
+      const fond = new T.Mesh(new T.PlaneGeometry(16, 3.4), new T.MeshStandardMaterial({ map: mur, roughness: 0.9 })); fond.position.set(0, 1.7, -1.05); scene.add(fond);
+      const enseigne = new T.Mesh(new T.PlaneGeometry(3.6, 0.5), new T.MeshStandardMaterial({
+        roughness: 0.6, map: toile(1024, 142, (g, l, h) => {
+          g.fillStyle = '#003566'; g.fillRect(0, 0, l, h); g.strokeStyle = '#ffd707'; g.lineWidth = 7; g.strokeRect(8, 8, l - 16, h - 16);
+          g.fillStyle = '#ffffff'; g.font = '700 74px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ATELIER D\u2019ÉLECTRICITÉ', l / 2, h / 2 + 3);
+        })
+      }));
+      enseigne.position.set(0, 2.72, -1.03); scene.add(enseigne);
+      const jaune = new T.MeshStandardMaterial({ color: 0xffd707, roughness: 0.6 });
+      for (const [w, d, x, z] of [[3.9, 0.06, 0, -0.55], [3.9, 0.06, 0, 1.35], [0.06, 1.9, -1.95, 0.4], [0.06, 1.9, 1.95, 0.4]]) { const m = new T.Mesh(new T.BoxGeometry(w, 0.004, d), jaune); m.position.set(x, 0.003, z); scene.add(m); }   // marquage au sol de la zone de travail
+      for (const x of [-2.5, 2.5]) {                                          // plantes vertes
+        const pot = new T.Mesh(new T.CylinderGeometry(0.14, 0.1, 0.3, 20), new T.MeshStandardMaterial({ color: 0xc1693a, roughness: 0.8 })); pot.position.set(x, 0.15, 0.2); scene.add(pot);
+        for (const [dx, dy, dz, r] of [[0, 0.5, 0, 0.2], [-0.1, 0.36, 0.06, 0.13], [0.1, 0.42, -0.05, 0.15], [0.02, 0.66, 0.03, 0.12]]) {
+          const f = new T.Mesh(new T.SphereGeometry(r, 14, 10), new T.MeshStandardMaterial({ color: 0x3f9a53, roughness: 0.8 })); f.position.set(x + dx, dy + 0.15, 0.2 + dz); scene.add(f);
+        }
+      }
+      ambiance.color.set(0xfffaf0);
     }
 
     // ---------------------------------------------------------------- coffret industriel
@@ -2918,7 +2949,7 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       ledDet.emissiveIntensity = performance.now() < etat.presenceFin ? 2.5 : 0;
       if (zonePres) zonePres.material.opacity = performance.now() < etat.presenceFin ? 0.5 : 0.12;
       ambiance.intensity = etat.nuit ? 0.22 : 0.85; soleil.intensity = etat.nuit ? 0.12 : 0.75; contre.intensity = etat.nuit ? 0.05 : 0.25;
-      scene.background = new T.Color(etat.nuit ? 0x1a2230 : magasin ? 0xf1ead9 : 0xdfe5e8);
+      scene.background = new T.Color(etat.nuit ? 0x1a2230 : magasin ? 0xf1ead9 : 0xe8eff5);
       mDomeCrep.color.set(etat.nuit ? 0x3a4a66 : 0xcfe6f5);
     }
 
@@ -3296,6 +3327,37 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       const matMur = new T.MeshStandardMaterial({ map: mur, roughness: 0.9 });
       const fond = new T.Mesh(new T.PlaneGeometry(16, 3.4), matMur); fond.position.set(1.6, 1.7, -1.05); scene.add(fond);
       ambiance.color.set(0xfff4e2); ambiance.groundColor.set(0xb9ab92);
+    } else {
+      // décor de l'atelier : sol clair avec marquage jaune, mur bleu CFA et gris clair, enseigne, deux plantes (sobre, pour ne pas distraire)
+      const toile = (l, h, f) => { const c = document.createElement('canvas'); c.width = l; c.height = h; f(c.getContext('2d'), l, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; };
+      const dalles = toile(256, 256, (g, l) => {
+        g.fillStyle = '#e4e7e2'; g.fillRect(0, 0, l, l); g.fillStyle = '#d6dad3'; g.fillRect(0, 0, 128, 128); g.fillRect(128, 128, 128, 128);
+        g.strokeStyle = 'rgba(90,100,95,.35)'; g.lineWidth = 2; g.strokeRect(0, 0, l, l);
+        g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.moveTo(0, 128); g.lineTo(256, 128); g.stroke();
+      });
+      dalles.wrapS = dalles.wrapT = T.RepeatWrapping; dalles.repeat.set(12, 12);
+      sol.scale.set(1.6, 1.6, 1); sol.material.map = dalles; sol.material.roughness = 0.5; sol.material.needsUpdate = true;
+      const mur = toile(64, 256, (g, l, h) => {
+        g.fillStyle = '#eef2f6'; g.fillRect(0, 0, l, h); g.fillStyle = '#003566'; g.fillRect(0, h * 0.62, l, h * 0.38);
+        g.fillStyle = '#ffd707'; g.fillRect(0, h * 0.62 - 5, l, 6);
+      });
+      const fond = new T.Mesh(new T.PlaneGeometry(16, 3.4), new T.MeshStandardMaterial({ map: mur, roughness: 0.9 })); fond.position.set(0, 1.7, -1.05); scene.add(fond);
+      const enseigne = new T.Mesh(new T.PlaneGeometry(3.6, 0.5), new T.MeshStandardMaterial({
+        roughness: 0.6, map: toile(1024, 142, (g, l, h) => {
+          g.fillStyle = '#003566'; g.fillRect(0, 0, l, h); g.strokeStyle = '#ffd707'; g.lineWidth = 7; g.strokeRect(8, 8, l - 16, h - 16);
+          g.fillStyle = '#ffffff'; g.font = '700 74px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ATELIER D\u2019ÉLECTRICITÉ', l / 2, h / 2 + 3);
+        })
+      }));
+      enseigne.position.set(0, 2.72, -1.03); scene.add(enseigne);
+      const jaune = new T.MeshStandardMaterial({ color: 0xffd707, roughness: 0.6 });
+      for (const [w, d, x, z] of [[3.9, 0.06, 0, -0.55], [3.9, 0.06, 0, 1.35], [0.06, 1.9, -1.95, 0.4], [0.06, 1.9, 1.95, 0.4]]) { const m = new T.Mesh(new T.BoxGeometry(w, 0.004, d), jaune); m.position.set(x, 0.003, z); scene.add(m); }   // marquage au sol de la zone de travail
+      for (const x of [-2.5, 2.5]) {                                          // plantes vertes
+        const pot = new T.Mesh(new T.CylinderGeometry(0.14, 0.1, 0.3, 20), new T.MeshStandardMaterial({ color: 0xc1693a, roughness: 0.8 })); pot.position.set(x, 0.15, 0.2); scene.add(pot);
+        for (const [dx, dy, dz, r] of [[0, 0.5, 0, 0.2], [-0.1, 0.36, 0.06, 0.13], [0.1, 0.42, -0.05, 0.15], [0.02, 0.66, 0.03, 0.12]]) {
+          const f = new T.Mesh(new T.SphereGeometry(r, 14, 10), new T.MeshStandardMaterial({ color: 0x3f9a53, roughness: 0.8 })); f.position.set(x + dx, dy + 0.15, 0.2 + dz); scene.add(f);
+        }
+      }
+      ambiance.color.set(0xfffaf0);
     }
     const acier = mat(0x4a5258, { metalness: 0.5, roughness: 0.45 });
     for (const x of [-1.36, 1.36]) { boite(0.05, 2.4, 0.05, acier, x, 1.2, -0.02); boite(0.08, 0.02, 0.6, acier, x, 0.01, 0.15); }
@@ -4003,7 +4065,7 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       }
       nuit = entreesF.some(l => l.type === 'crepuscule' && etat.bascules[l.rep]);
       ambiance.intensity = nuit ? 0.22 : 0.85; soleil.intensity = nuit ? 0.12 : 0.75; contre.intensity = nuit ? 0.05 : 0.25;
-      scene.background = new T.Color(nuit ? 0x1a2230 : glb ? 0xf1ead9 : 0xdfe5e8);
+      scene.background = new T.Color(nuit ? 0x1a2230 : glb ? 0xf1ead9 : 0xe8eff5);
       if (zonePres) zonePres.material.opacity = de(['detecteur']).some(l => performance.now() < (etat.impulsions[l.rep] || 0)) ? 0.5 : 0.12;
     }
 
