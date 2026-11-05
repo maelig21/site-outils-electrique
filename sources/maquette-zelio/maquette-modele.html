@@ -1236,6 +1236,7 @@ function initialiserBox() {
   }
   construirePanneauBox();
   $('#btn-vue-tapis').hidden = !box.magasin;
+  $('[data-vue="moteur"]').hidden = !!box.magasin;
   return true;
 }
 $('#scene-box').addEventListener('change', () => {          // changement de scène : on reconstruit la box 3D (le programme et l'état du simulateur sont conservés)
