@@ -2336,7 +2336,7 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
     const magasin = !!(atelier && magasinGlb);
     if (magasinGlb) magasinGlb.traverse(o => { if (o.name && !(o.name in pieces)) pieces[o.name] = o; });
     const piece = nom => pieces[nom];
-    const PORTE = { X: 3.0, Z: 0.5 };                                          // scène magasin : porte automatique à côté de la maquette
+    const PORTE = { X: 2.85, Z: 0.5 };                                          // scène magasin : porte automatique à côté de la maquette
 
     // ---------------------------------------------------------------- décor de la scène magasin : salle de vente carrelée, murs, enseigne, rayonnages, plafond lumineux
     if (magasin) {
@@ -2359,23 +2359,6 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       const fond = new T.Mesh(new T.PlaneGeometry(16, 3.4), matMur); fond.position.set(1.6, 1.7, -1.05); scene.add(fond);
       const gauche = new T.Mesh(new T.PlaneGeometry(10, 3.4), matMur); gauche.rotation.y = Math.PI / 2; gauche.position.set(-6.4, 1.7, 3.9); scene.add(gauche);
       const droite = new T.Mesh(new T.PlaneGeometry(10, 3.4), matMur); droite.rotation.y = -Math.PI / 2; droite.position.set(9.6, 1.7, 3.9); scene.add(droite);
-      // plafond (visible seulement d'en dessous) avec dalles lumineuses
-      const plafond = new T.Mesh(new T.PlaneGeometry(16, 10), new T.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.95 }));
-      plafond.rotation.x = Math.PI / 2; plafond.position.set(1.6, 3.4, 3.9); scene.add(plafond);
-      const dalle = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6dc, emissiveIntensity: 0.9 });
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const d = new T.Mesh(new T.BoxGeometry(1.6, 0.03, 0.4), dalle); d.position.set(-3.4 + i * 3.4, 3.385, -0.2 + j * 2.6); scene.add(d); }
-      // enseigne sur le mur du fond
-      const enseigne = new T.Mesh(new T.PlaneGeometry(4.2, 0.7), new T.MeshStandardMaterial({
-        roughness: 0.6, map: toile(1024, 170, (g, l, h) => {
-          g.fillStyle = '#17352a'; g.fillRect(0, 0, l, h); g.strokeStyle = '#e7c35a'; g.lineWidth = 8; g.strokeRect(10, 10, l - 20, h - 20);
-          g.fillStyle = '#ffffff'; g.font = '700 84px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MAGASIN  ·  CAISSE', l / 2, h / 2 + 4);
-        })
-      }));
-      enseigne.position.set(1.6, 2.85, -1.03); scene.add(enseigne);
-      // rayonnages le long du mur du fond (ceux de droite se voient à travers la porte vitrée)
-      for (const x of [-5.1, -3.85, -2.6, 2.0, 3.25, 4.5, 5.75, 7.0, 8.25]) {
-        const gd = piece('gondole').clone(true); gd.position.set(x, 0, -0.75); scene.add(gd);
-      }
       // éclairage plus chaud, ambiance de magasin
       ambiance.color.set(0xfff4e2); ambiance.groundColor.set(0xb9ab92);
     }
@@ -2652,7 +2635,7 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
 
     // ---------------------------------------------------------------- moteur M1 deux sens
     const table = groupe(magasin ? 0.62 : 0.5, 0, 0.32);                                   // scène magasin : pas de moteur visible, seul le tapis (repère de l'étiquette de sens)
-    const moteur = groupe(magasin ? 0 : -0.02, magasin ? 0.52 : 0.5, 0, table);
+    const moteur = groupe(magasin ? 0 : -0.02, magasin ? 0.82 : 0.5, 0, table);
     let disque;
     if (atelier) {
       disque = piece('disque');                  // à chercher avant de déplacer la table dans la scène
@@ -2769,6 +2752,15 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       : boite(0.16, 0.14, 0.32, mat(0xb98a55, { roughness: 0.9 }), 0.6, 0.07, 0.1, portail);                     // carton
     obstacle.visible = false;
     const lumFeu = new T.PointLight(0xff9a1a, 0, magasin ? 2 : 1.2, 2); lumFeu.position.set(...(magasin ? [1.0, 2.55, 0.12] : [0.94, 0.5, 0.12])); portail.add(lumFeu);
+    // zone de détection devant la porte : passer la souris (ou toucher) = quelqu'un passe devant le détecteur de présence (I10)
+    let zonePres = null, zoneV = null;
+    if (magasin) {
+      zonePres = new T.Mesh(new T.PlaneGeometry(1.9, 1.0), new T.MeshBasicMaterial({ color: 0x2f7fd0, transparent: true, opacity: 0.12, depthWrite: false }));
+      zonePres.rotation.x = -Math.PI / 2; zonePres.position.set(0, 0.03, 0.75); portail.add(zonePres);
+      cliquable(zonePres, 'I10');
+      zoneV = new T.Mesh(new T.PlaneGeometry(2.4, 2.1), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); zoneV.position.set(0, 1.05, 0.14); portail.add(zoneV);   // invisible : devant les battants
+      etiquette('Détecteur ' + R('I10') + ' : passez la souris ici', 0, 0.12, 0.75, portail, 0.03);
+    }
     if (magasin) etiquette('H3 · Q7', 1.0, 2.7, 0, portail, 0.033); else etiquette('H3 · Q7', 0.94, 0.55, 0.07, portail, 0.033);
 
     // ---------------------------------------------------------------- tapis roulant (scène magasin)
@@ -2778,6 +2770,7 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
     let tapis = null;
     if (magasin) {
       const g = groupe(0.62, 0, 0.32);
+      g.scale.setScalar(1.5);                                         // tapis agrandi
       g.add(piece('tapis'));
       const rayures = []; for (let k = 0; k < 10; k++) rayures.push(piece('rayure_' + k));
       cliquable(piece('bande'), 'TAPIS'); cliquable(piece('tcellule_1'), 'TCELL'); cliquable(piece('tcellule_2'), 'TCELL');
@@ -2833,7 +2826,7 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
     irl([[-0.12, ct(0), CZ - 0.03], [-0.12, 1.35, 0.03]]);                                          // pupitre (dessus)
     // sorties basses du coffret : moteur et portail
     if (magasin) {                                                                                  // scène magasin : un tube vers le pied du tapis, un vers la porte
-      irl([[-0.66, 0.96, 0.12], [-0.66, 0.3, 0.12], [0.27, 0.3, 0.12], [0.27, 0.3, 0.2]]);
+      irl([[-0.66, 0.96, 0.12], [-0.66, 0.3, 0.12], [0.1, 0.3, 0.12], [0.1, 0.3, 0.14]]);
       irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [PORTE.X, 0.012, 0.66], [PORTE.X, 0.012, PORTE.Z + 0.12]]);
     } else {
       irl([[-0.66, 0.96, 0.12], [-0.66, 0.3, 0.12], [0.36, 0.3, 0.12], [0.36, 0.45, 0.3]]);
@@ -2948,6 +2941,7 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       mFeu.emissiveIntensity = feuOn ? 2.5 : 0; lumFeu.intensity = feuOn ? 1.6 : 0;
       for (const l of luminaires) { l.mDiff.emissiveIntensity = Q.Q8 ? 1.4 : 0; l.lum.intensity = Q.Q8 ? 1.25 : 0; }
       ledDet.emissiveIntensity = performance.now() < etat.presenceFin ? 2.5 : 0;
+      if (zonePres) zonePres.material.opacity = performance.now() < etat.presenceFin ? 0.5 : 0.12;
       ambiance.intensity = etat.nuit ? 0.22 : 0.85; soleil.intensity = etat.nuit ? 0.12 : 0.75; contre.intensity = etat.nuit ? 0.05 : 0.25;
       scene.background = new T.Color(etat.nuit ? 0x1a2230 : magasin ? 0xf1ead9 : 0xdfe5e8);
       mDomeCrep.color.set(etat.nuit ? 0x3a4a66 : 0xcfe6f5);
@@ -2989,7 +2983,15 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
     });
     const relacher = () => { if (actif) appui(actif, false); actif = null; ctrl.enabled = true; };
     global.addEventListener('pointerup', relacher); global.addEventListener('pointercancel', relacher);
-    rendu.domElement.addEventListener('pointermove', e => { if (!e.buttons) rendu.domElement.style.cursor = viser(e) ? 'pointer' : 'grab'; });
+    rendu.domElement.addEventListener('pointermove', e => {
+      if (zonePres && !e.buttons) {                                  // la souris passe devant la porte : le détecteur de présence voit quelqu'un
+        const r = rendu.domElement.getBoundingClientRect();
+        souris.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        rayon.setFromCamera(souris, camera);
+        if (rayon.intersectObjects([zonePres, zoneV])[0]) etat.presenceFin = performance.now() + 700;
+      }
+      if (!e.buttons) rendu.domElement.style.cursor = viser(e) ? 'pointer' : 'grab';
+    });
 
     // un clic très bref reste vu par le programme : appui maintenu au moins 150 ms
     const finAppui = {};
@@ -3018,9 +3020,9 @@ window.MAGASIN_GLB = 'Z2xURgIAAAB4zgUAsKMBAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       portail: [[0.75, 0.75, 1.95], [0.75, 0.12, 0.78]],
     };
     if (tapis) {
-      VUES.ensemble = [[1.6, 1.75, 7.4], [1.6, 1.1, 0.3]];
-      VUES.tapis = [[0.62, 0.95, 1.25], [0.62, 0.45, 0.32]];
-      VUES.portail = [[PORTE.X, 1.5, 5.6], [PORTE.X, 1.2, PORTE.Z]];
+      VUES.ensemble = [[1.5, 1.6, 5.6], [1.45, 1.05, 0.3]];
+      VUES.tapis = [[0.62, 1.2, 1.9], [0.62, 0.68, 0.32]];
+      VUES.portail = [[PORTE.X, 1.4, 4.6], [PORTE.X, 1.15, PORTE.Z]];
       VUES.moteur = VUES.tapis;                                                        // plus de moteur visible : le sens se lit sur le tapis
     }
     let anim = null;
