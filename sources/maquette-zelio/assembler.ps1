@@ -30,6 +30,11 @@ foreach ($repere in $morceaux.Keys) {
 $atelier = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$d\..\maquette-logo\blender\atelier.glb"))
 if (-not $html.Contains('/*ATELIERGLB*/')) { throw 'repère /*ATELIERGLB*/ introuvable' }
 $html = $html.Replace('/*ATELIERGLB*/', "window.ATELIER_GLB = '$atelier';")
+# scène « magasin » (tapis roulant, article, vantail vitré) modélisée dans Blender (maquette-logo/blender/magasin.glb)
+$magasin = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$d\..\maquette-logo\blender\magasin.glb"))
+if (-not $html.Contains('/*MAGASINGLB*/')) { throw 'repère /*MAGASINGLB*/ introuvable' }
+$html = $html.Replace('/*MAGASINGLB*/', "window.MAGASIN_GLB = '$magasin';")
+
 $dest = Join-Path $d '..\..\applications\maquette-zelio.html'
 [IO.File]::WriteAllText($dest, $html, $enc)
 "OK $((Get-Item $dest).Length) octets -> applications/maquette-zelio.html"

@@ -72,6 +72,10 @@
     const T = global.THREE;
     const surAlerte = (options && options.alerte) || (() => {});
     const modele = (options && options.modele) === 'zelio' ? 'zelio' : 'logo';
+    // scène « magasin » : le moteur M1 entraîne un tapis roulant (cellule en bout de tapis), le portail devient une porte vitrée.
+    // celluleSur : 'tapis' = la cellule I9 est celle du tapis (exercices tapis de caisse / bourrage) ; 'porte' = celle de la porte (porte de magasin, magasin complet)
+    const sceneMagasin = !!(options && options.scene === 'magasin' && global.MAGASIN_GLB);
+    const celluleSur = options && options.celluleSur === 'tapis' ? 'tapis' : 'porte';
     const versRep = REPERES[modele];
     const R = r => versRep[r] || r;                                                         // repère interne -> repère affiché
     const depuisRep = Object.fromEntries(Object.entries(versRep).map(([a, b]) => [b, a]));
@@ -219,10 +223,14 @@
     const ledDet = new T.MeshStandardMaterial({ color: 0x661111, emissive: 0xff2a1a, emissiveIntensity: 0 });
     const mDomeCrep = new T.MeshStandardMaterial({ color: 0xcfe6f5, transparent: true, opacity: 0.7, roughness: 0.1 });
     const mDiff = new T.MeshStandardMaterial({ color: 0xf6f6f0, emissive: 0xfff4d6, emissiveIntensity: 0, roughness: 0.4 });
-    const matsPage = { feu_orange: mFeu, dome_H1: mDomeH1, dome_H2: mDomeH2, led_detecteur: ledDet, dome_crep: mDomeCrep, diffuseur: mDiff };
+    const mVitre = new T.MeshStandardMaterial({ color: 0x9cc9f0, transparent: true, opacity: 0.4, roughness: 0.1, metalness: 0.1 });
+    const matsPage = { feu_orange: mFeu, dome_H1: mDomeH1, dome_H2: mDomeH2, led_detecteur: ledDet, dome_crep: mDomeCrep, diffuseur: mDiff, vitre_magasin: mVitre };
     const atelier = global.LecteurGLB && global.ATELIER_GLB ? global.LecteurGLB.lire(global.ATELIER_GLB, T, { surMatiere: nom => matsPage[nom] }) : null;
+    const magasinGlb = sceneMagasin && global.LecteurGLB ? global.LecteurGLB.lire(global.MAGASIN_GLB, T, { surMatiere: nom => matsPage[nom] }) : null;   // tapis roulant, article, vantail vitré (blender/magasin.glb)
     const pieces = {};                                                          // nœuds du modèle par nom (ils restent trouvables une fois déplacés dans la scène)
     if (atelier) atelier.traverse(o => { if (o.name && !(o.name in pieces)) pieces[o.name] = o; });
+    const magasin = !!(atelier && magasinGlb);
+    if (magasinGlb) magasinGlb.traverse(o => { if (o.name && !(o.name in pieces)) pieces[o.name] = o; });
     const piece = nom => pieces[nom];
 
     // ---------------------------------------------------------------- coffret industriel
@@ -496,7 +504,7 @@
     etiquette('E1-E2 · Q8', 0.08, 2.15, 0.4, scene, 0.04);
 
     // ---------------------------------------------------------------- moteur M1 deux sens
-    const table = groupe(0.5, 0, 0.32);
+    const table = groupe(magasin ? -0.05 : 0.5, 0, 0.32);                                  // scène magasin : le moteur est à gauche, le tapis à sa droite
     const moteur = groupe(-0.02, 0.5, 0, table);
     let disque;
     if (atelier) {
@@ -553,7 +561,10 @@
       cliquable(piece('cellule_1'), 'I9'); cliquable(piece('cellule_2'), 'I9');
       teteS4 = piece('s4_tete'); cliquable(piece('s4'), 'I6');
       portail.add(piece('portail'));
-      etiquette('M2 portail', 1.0, 0.28, -0.1, portail, 0.035);
+      if (magasin) {                                                  // porte automatique de magasin : le vantail vitré remplace le vantail grillagé
+        const vit = piece('vantail_vitre'); vantail.parent.add(vit); vit.position.copy(vantail.position); vantail.visible = false; vantail = vit;
+      }
+      etiquette(magasin ? 'M2 porte' : 'M2 portail', 1.0, 0.28, -0.1, portail, 0.035);
       etiquette('SQ2 · I8', 0.34, 0.13, -0.045, portail, 0.033);
       etiquette('SQ1 · I7', 0.92, 0.13, -0.045, portail, 0.033);
       etiquette('S4 · I6', 0.32, 0.375, 0.12, portail, 0.033);
@@ -600,6 +611,36 @@
     const lumFeu = new T.PointLight(0xff9a1a, 0, 1.2, 2); lumFeu.position.set(0.94, 0.5, 0.12); portail.add(lumFeu);
     etiquette('H3 · Q7', 0.94, 0.55, 0.07, portail, 0.033);
 
+    // ---------------------------------------------------------------- tapis roulant (scène magasin)
+    // « avant » = vers la droite (cellule et butée jaune). Un article se pose en amont du sens de marche : à l'arrière si le tapis est à l'arrêt ou avance,
+    // à l'avant s'il recule : on le voit avancer jusqu'à la cellule (ou s'en éloigner).
+    const TP = { L: 0.8, HB: 0.45, VT: 0.18, XC: 0.32, DEMI: 0.05 };
+    let tapis = null;
+    if (magasin) {
+      const g = groupe(0.62, 0, 0.32);
+      g.add(piece('tapis'));
+      const rayures = []; for (let k = 0; k < 10; k++) rayures.push(piece('rayure_' + k));
+      cliquable(piece('bande'), 'TAPIS'); cliquable(piece('tcellule_1'), 'TCELL'); cliquable(piece('tcellule_2'), 'TCELL');
+      const faisceauT = cylindre(0.002, 0.3, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.6 }), TP.XC, TP.HB + 0.04, 0, piece('tapis'), 'z', 6);
+      etiquette(celluleSur === 'tapis' ? 'B1 · ' + R('I9') : 'Cellule du tapis (non câblée)', TP.XC, TP.HB + 0.16, 0, g, 0.033);
+      etiquette('Tapis roulant · M1', -0.2, TP.HB + 0.14, 0, g, 0.035);
+      tapis = { g, rayures, faisceau: faisceauT, pos: 0, articles: [], butee: 0 };
+    }
+    function poserArticle() {
+      if (!tapis || tapis.articles.length >= 4) return;
+      const a = etat.vitesse < -0.05 ? TP.L / 2 - 0.12 : -TP.L / 2 + 0.07;                    // en amont du sens de marche
+      if (tapis.articles.some(x => Math.abs(x.a - a) < 0.11)) return;
+      const m = piece('carton').clone(true); m.position.set(a, TP.HB + 0.035, 0); tapis.g.add(m);
+      m.traverse(o => { o.userData.cmd = 'ART'; }); cliquables.push(m);
+      tapis.articles.push({ a, m });
+    }
+    function retirerArticles() {
+      if (!tapis) return;
+      for (const x of tapis.articles) { tapis.g.remove(x.m); const i = cliquables.indexOf(x.m); if (i >= 0) cliquables.splice(i, 1); }
+      tapis.articles = [];
+    }
+    const articleSurCellule = () => !!tapis && celluleSur === 'tapis' && tapis.articles.some(x => Math.abs(x.a - TP.XC) < TP.DEMI + 0.002);
+
     // ---------------------------------------------------------------- chemin de câbles + câbles + tubes IRL
     const fil = mat(0xa8adb0, { metalness: 0.8, roughness: 0.3 });
     const CX0 = -0.5, CX1 = 1.22, CY = 2.02, CZ = 0.07, CL = 0.1;
@@ -625,10 +666,11 @@
     irl([[0.65, ct(0), CZ - 0.01], [0.65, 2.31, 0.2], [0.65, 2.31, 0.38]]);                          // luminaires
     irl([[-0.12, ct(0), CZ - 0.03], [-0.12, 1.35, 0.03]]);                                          // pupitre (dessus)
     // sorties basses du coffret : moteur et portail
-    irl([[-0.66, 0.96, 0.12], [-0.66, 0.3, 0.12], [0.36, 0.3, 0.12], [0.36, 0.45, 0.3]]);
+    const dxM = magasin ? -0.55 : 0;                                                                // scène magasin : moteur déplacé vers la gauche
+    irl([[-0.66, 0.96, 0.12], [-0.66, 0.3, 0.12], [0.36 + dxM, 0.3, 0.12], [0.36 + dxM, 0.45, 0.3]]);
     irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [1.0, 0.012, 0.66], [1.0, 0.012, 0.68]]);
     etiquette('Tube IRL', -0.66, 0.62, 0.15, scene, 0.03);
-    chemin([[0.36, 0.45, 0.3], [0.48, 0.62, 0.32]], 0.006, gaine);                                   // câble moteur
+    chemin([[0.36 + dxM, 0.45, 0.3], [0.48 + dxM, 0.62, 0.32]], 0.006, gaine);                       // câble moteur
 
     // ---------------------------------------------------------------- état physique
     const etat = {
@@ -642,7 +684,7 @@
       const p = { I1: appuye('I1'), I2: appuye('I2'), I3: appuye('I3'), I6: appuye('I6'), I12: appuye('I12') };
       const v = {
         I1: p.I1, I2: p.I2, I3: !p.I3, I4: !etat.au, I5: !etat.f2, I6: p.I6,
-        I7: etat.portail >= 0.995, I8: etat.portail <= 0.005, I9: !etat.obstacle,
+        I7: etat.portail >= 0.995, I8: etat.portail <= 0.005, I9: !etat.obstacle && !articleSurCellule(),
         I10: performance.now() < etat.presenceFin, I11: etat.nuit, I12: p.I12,
       };
       const r = {};
@@ -669,6 +711,15 @@
         etat.thermique += dt;
         if (etat.thermique > 3000) alerter('th', 'Défaut thermique F2 : le moteur M1 est toujours alimenté. Le programme doit couper KM1 / KM2 quand I5 passe à 0.');
       } else { etat.thermique = 0; etat.alertes.delete('th'); }
+      // tapis roulant : la bande entraîne les articles (vitesse du moteur × 0,18 m/s) jusqu'aux butées
+      if (tapis) {
+        const dx = etat.vitesse * TP.VT * dt / 1000, m1 = TP.L / 2 - 0.05, m0 = -TP.L / 2 + 0.05;
+        tapis.pos += dx;
+        let coince = false;
+        for (const x of tapis.articles) { const n = x.a + dx; x.a = Math.max(m0, Math.min(m1, n)); if (x.a !== n) coince = true; }
+        if (coince && Math.abs(etat.vitesse) > 0.5) { tapis.butee += dt; if (tapis.butee > 2500) alerter('tpb', 'Un article est bloqué en bout de tapis alors que le moteur tourne toujours. Utilisez la cellule pour arrêter le tapis.'); }
+        else { tapis.butee = 0; etat.alertes.delete('tpb'); }
+      }
       // portail
       if (etat.q2m && km.KM3 && km.KM4) {
         etat.q2m = false;
@@ -709,6 +760,11 @@
         neuf.userData.texte = sens; neuf.visible = fleche.visible;
         moteur.remove(fleche); etiquettes.splice(etiquettes.indexOf(fleche), 1);
         fleche = neuf;
+      }
+      if (tapis) {
+        tapis.rayures.forEach((r, k) => { r.position.x = -TP.L / 2 + ((((k * TP.L / 10 + tapis.pos) % TP.L) + TP.L) % TP.L); });
+        for (const x of tapis.articles) x.m.position.x = x.a;
+        tapis.faisceau.visible = !articleSurCellule();
       }
       vantail.position.x = 0.355 + 0.55 * etat.portail;
       levierFerme.rotation.z = etat.portail <= 0.005 ? -0.6 : 0;
@@ -768,6 +824,9 @@
     function clic(cmd) {
       if (cmd === 'I4') etat.au = !etat.au;
       else if (cmd === 'I5') etat.f2 = !etat.f2;
+      else if (cmd === 'TAPIS') poserArticle();
+      else if (cmd === 'ART') retirerArticles();
+      else if (cmd === 'TCELL' || (cmd === 'I9' && tapis && celluleSur === 'tapis')) { if (tapis && tapis.articles.length) retirerArticles(); else poserArticle(); }   // cellule du tapis : poser / retirer un article
       else if (cmd === 'I9') etat.obstacle = !etat.obstacle;
       else if (cmd === 'I10') etat.presenceFin = performance.now() + DUREE_PRESENCE;
       else if (cmd === 'I11') etat.nuit = !etat.nuit;
@@ -784,6 +843,7 @@
       moteur: [[1.3, 0.78, 0.9], [0.56, 0.52, 0.32]],          // de trois quarts, côté disque : on voit le sens de rotation
       portail: [[0.75, 0.75, 1.95], [0.75, 0.12, 0.78]],
     };
+    if (tapis) { VUES.tapis = [[0.62, 0.95, 1.25], [0.62, 0.45, 0.32]]; VUES.moteur = [[0.55, 0.78, 0.95], [-0.05, 0.52, 0.32]]; }
     let anim = null;
     function vue(nom) {
       const [p, c] = VUES[nom] || VUES.ensemble;
@@ -813,15 +873,20 @@
     function reinitialiser() {
       Object.assign(etat, { appuis: {}, au: false, f2: false, obstacle: false, presenceFin: 0, q1m: true, q2m: true, vitesse: 0, portail: 0, butee: 0, thermique: 0 });
       etat.alertes.clear();
+      retirerArticles(); if (tapis) { tapis.pos = 0; tapis.butee = 0; }
     }
     function reperes(visibles) { for (const s of etiquettes) s.visible = visibles; }
     function infos() {
-      return { au: etat.au, f2: etat.f2, obstacle: etat.obstacle, nuit: etat.nuit, q1m: etat.q1m, q2m: etat.q2m, portail: etat.portail, vitesse: etat.vitesse, km: etat.km };
+      return { au: etat.au, f2: etat.f2, obstacle: etat.obstacle, nuit: etat.nuit, q1m: etat.q1m, q2m: etat.q2m, portail: etat.portail, vitesse: etat.vitesse, km: etat.km, articles: tapis ? tapis.articles.length : 0 };
+    }
+    function detruire() {                                    // changement de scène : on libère le rendu et les écouteurs globaux
+      global.removeEventListener('pointerup', relacher); global.removeEventListener('pointercancel', relacher);
+      rendu.dispose(); rendu.domElement.remove();
     }
 
     // appui et clic reçoivent les repères affichés (IA, IB, IC pour Zelio)
     return {
-      entrees, pas, rendre, dessinerEcran, vue, reinitialiser, reperes, infos, redimensionner,
+      entrees, pas, rendre, dessinerEcran, vue, reinitialiser, reperes, infos, redimensionner, detruire, vues: () => Object.keys(VUES), magasin, celluleSur,
       appui: (rep, v) => appui(interne(rep), v), clic: cmd => clic(interne(cmd)),
     };
   }

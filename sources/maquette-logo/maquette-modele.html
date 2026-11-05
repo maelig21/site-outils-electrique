@@ -294,6 +294,8 @@
       <button class="btn" data-vue="pupitre">Pupitre</button>
       <button class="btn" data-vue="moteur">Moteur</button>
       <button class="btn" data-vue="portail">Portail</button>
+      <button class="btn" data-vue="tapis" id="btn-vue-tapis" hidden>Tapis</button>
+      <select class="btn" id="scene-box" title="Scène de la box 3D : atelier, ou magasin (tapis roulant et porte vitrée)"><option value="atelier">Scène : atelier</option><option value="tapis">Scène : magasin, cellule du tapis</option><option value="porte">Scène : magasin, cellule de la porte</option></select>
       <button class="btn" id="btn-reperes" aria-pressed="true" title="Afficher ou masquer les repères">Repères</button>
     </div>
     <div class="aide-3d" id="aide-3d">Cliquez sur les boutons du pupitre, l'arrêt d'urgence, le relais thermique F2, la cellule (pose un obstacle), le détecteur, le crépusculaire (jour / nuit). Glisser = tourner · clic droit ou clic molette = déplacer · molette = zoom. <button class="fermer-aide" aria-label="Masquer l'aide">✕</button></div>
@@ -409,6 +411,7 @@
 </script>
 <script>
 /*ATELIERGLB*/
+/*MAGASINGLB*/
 </script>
 <script>
 /*BOX3D*/
@@ -852,15 +855,21 @@ setInterval(afficherAlertes, 5000);
 function initialiserBox() {
   if (box) return true;
   try {
-    box = Box3D.creer($('#scene'), { alerte: nouvelleAlerte });
+    const sc = $('#scene-box').value; box = Box3D.creer($('#scene'), { alerte: nouvelleAlerte, scene: sc === 'atelier' ? '' : 'magasin', celluleSur: sc === 'tapis' ? 'tapis' : 'porte' });
   } catch (e) {
     console.error(e);
     $('#scene').innerHTML = '<div class="vide" style="margin:16px">La vue 3D ne peut pas s\'afficher sur ce poste (WebGL indisponible). Utilisez la vue « Module seul ».</div>';
     return false;
   }
   construirePanneauBox();
+  $('#btn-vue-tapis').hidden = !box.magasin;
   return true;
 }
+$('#scene-box').addEventListener('change', () => {          // changement de scène : on reconstruit la box 3D (le programme et l'état du simulateur sont conservés)
+  if (box) { box.detruire(); box = null; }
+  for (const b of document.querySelectorAll('[data-vue]')) b.setAttribute('aria-pressed', b.dataset.vue === 'ensemble');
+  initialiserBox();
+});
 
 const LIBELLES_BOX = { au: ['Enclencher', 'Déverrouiller'], thermique: ['Déclencher', 'Réarmer'], cellule: ['Poser obstacle', 'Retirer obstacle'], crepuscule: ['Jour', 'Nuit'], detecteur: ['Passer devant'] };
 function construirePanneauBox() {
@@ -905,8 +914,8 @@ function majPanneauBox() {
   }
   const i = box.infos();
   for (const b of document.querySelectorAll('[data-basc]')) {
-    const t = b.dataset.basc, lib = LIBELLES_BOX[t];
-    const actif = { au: i.au, thermique: i.f2, cellule: i.obstacle, crepuscule: i.nuit, detecteur: !!entreesBox.I10 }[t];
+    const t = b.dataset.basc, tapisC = t === 'cellule' && box.magasin && box.celluleSur === 'tapis', lib = tapisC ? ['Poser un article', 'Retirer les articles'] : LIBELLES_BOX[t];
+    const actif = { au: i.au, thermique: i.f2, cellule: box.magasin && box.celluleSur === 'tapis' ? i.articles > 0 : i.obstacle, crepuscule: i.nuit, detecteur: !!entreesBox.I10 }[t];
     b.textContent = lib[actif && lib[1] ? 1 : 0];
     b.classList.toggle(t === 'au' || t === 'thermique' ? 'alarme' : 'on', !!actif);
   }
