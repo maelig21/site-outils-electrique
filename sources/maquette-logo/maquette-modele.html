@@ -67,6 +67,23 @@
   .box > .prog-zone { grid-column: 1; grid-row: 2; padding: 0; margin: 0; max-width: none; min-width: 0; }
   .box > .panneau-box { grid-row: 1 / span 2; }
   @media (max-width: 1050px) { .box > .prog-zone { grid-row: auto; order: 2; } .box > .panneau-box { grid-row: auto; order: 3; } }
+  /* logigramme complet */
+  .vues-prog { display: flex; gap: 6px; margin: 4px 0 8px; flex-wrap: wrap; }
+  .vues-prog .btn[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .blocs[hidden], .graphe[hidden], .vues-prog[hidden] { display: none; }
+  .graphe { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px; }
+  .fbd { display: block; height: auto; margin: 0 auto; font-family: "Barlow Semi Condensed", Barlow, Arial, sans-serif; }
+  .fbd .fil { fill: none; stroke: #9aa3a8; stroke-width: 1.6; }
+  .fbd .fil.on { stroke: var(--ok); stroke-width: 2.6; }
+  .fbd .neg { fill: var(--surface); stroke: var(--text-2); stroke-width: 1.2; }
+  .fbd .noeud rect { fill: var(--surface); stroke: var(--text-2); stroke-width: 1.2; }
+  .fbd .noeud.entree rect, .fbd .noeud.sortie rect { fill: var(--surface-2); }
+  .fbd .noeud.on rect { fill: var(--ok-bg); stroke: var(--ok); stroke-width: 2.2; }
+  .fbd .rep { font-weight: 700; font-size: 12.5px; fill: var(--text); }
+  .fbd .typ, .fbd .duree, .fbd .vive { font-weight: 600; font-size: 10.5px; fill: var(--text-2); }
+  .fbd .usr, .fbd .pin-nom { font-size: 9.5px; fill: var(--text-2); }
+  .fbd .noeud.cliquable { cursor: pointer; }
+  .fbd .noeud.cliquable:hover rect { stroke: var(--accent); stroke-width: 2.6; }
   .vue-box-active .bloc .in { cursor: pointer; }
   .vue-box-active .bloc .in:hover { outline: 2px solid var(--accent); }
   .vue-box-active #ladder .case.ec { cursor: pointer; }
@@ -395,6 +412,8 @@
     </div>
     <p class="aide" id="aide-prog">Chaque bloc du programme, avec l'état de ses entrées (vert = 1) et de sa sortie (barre verte à gauche). Les temporisations et compteurs avancent en direct.</p>
     <div class="editeur-fbd" id="editeur-fbd" hidden></div>
+    <div class="vues-prog" id="vues-prog"><button class="btn" id="vue-graphe" aria-pressed="true" title="Logigramme complet, fils animés">Logigramme</button><button class="btn" id="vue-liste" aria-pressed="false" title="Liste des blocs avec l'état de leurs entrées">Liste des blocs</button><button class="btn" id="zoom-graphe" aria-pressed="false" title="Afficher le logigramme à sa taille réelle (défilement) ou ajusté à la largeur">Taille réelle</button></div>
+    <div class="graphe" id="graphe"></div>
     <div class="blocs" id="blocs"></div>
   </section>
 </div>
@@ -749,6 +768,7 @@ function majBlocs() {
   }
 }
 
+/*GRAPHEFBD*/
 // ---- boucle de simulation
 const valeurCapteur = r => {
   const c = capteurs[r]; if (!c) return false;

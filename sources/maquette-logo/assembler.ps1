@@ -15,6 +15,7 @@ $morceaux = [ordered]@{
   '/*LECTEURGLB*/' = "$d\lecteur-glb.js"
   '/*PROGRAMMESEX*/' = "$d\..\exercices\programmes.js"
   '/*EXEMPLESEX*/' = "$d\..\commun\exemples-exercices.js"
+  '/*GRAPHEFBD*/'  = "$d\graphe-fbd.js"
   '/*BOX3D*/'      = "$d\box3d.js"
   '/*BOXPROJET*/'  = "$d\..\commun\box-projet.js"
   '/*LECTEURSCH*/' = "$d\..\commun\lecteur-sch.js"

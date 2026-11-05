@@ -2201,6 +2201,17 @@
         ['017', ['I4', '(S:M5)']], ['018', ['M5', '(TT8)'], 'T8 : Fonction A (Travail), 3 s'],
         ['019', [[['T6'], ['T7'], ['T8']], '(TT9)'], 'T9 : Fonction B (Passage), 11 s'], ['020', ['T9', '(Q2)']], ['021', ['T9', '(R:M3)']], ['022', ['T9', '(R:M4)']], ['023', ['T9', '(R:M5)']],
         ['024', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
+    },
+    'battant-corriger-defaut': {                                // programme fourni à corriger : les sorties des deux vantaux sont inversées
+      logo: [['B1', RFRONT, { Trg: 'I1' }, '11 s'], ['B2', RETARD, { Trg: 'B1' }, '3 s'], ['B3', RFRONT, { Trg: 'B2' }, '11 s'],
+        ['B4', RFRONT, { Trg: 'I2' }, '11 s'], ['B5', RETARD, { Trg: 'B4' }, '3 s'], ['B6', RFRONT, { Trg: 'B5' }, '11 s'],
+        ['O1', 'OR', ['B1', 'B3', 'B4', 'B6']],
+        ['Q3', 'out', ['B1']], ['Q1', 'out', ['B3']], ['Q2', 'out', ['B4']], ['Q4', 'out', ['B6']], ['Q7', 'out', ['O1']]],
+      zelio: [['001', ['I1', '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q3)']],
+        ['003', ['T1', '(TT2)'], 'T2 : Fonction A (Travail), 3 s'], ['004', ['T2', '(TT3)'], 'T3 : Fonction B (Passage), 11 s'], ['005', ['T3', '(Q1)']],
+        ['006', ['I2', '(TT4)'], 'T4 : Fonction B (Passage), 11 s'], ['007', ['T4', '(Q2)']],
+        ['008', ['T4', '(TT5)'], 'T5 : Fonction A (Travail), 3 s'], ['009', ['T5', '(TT6)'], 'T6 : Fonction B (Passage), 11 s'], ['010', ['T6', '(Q4)']],
+        ['011', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
     }
   });
   global.PROGRAMMES['corriger-portail'] = global.PROGRAMMES['portail-auto'];
@@ -2262,6 +2273,7 @@
         ['011', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
     }
   });
+  global.PROGRAMMES['battant-corriger'] = global.PROGRAMMES['portail-battant'];
   const tu = global.PROGRAMMES['tapis-urgence'];
   global.PROGRAMMES['magasin-complet'] = {
     logo: tu.logo.concat([
@@ -2302,6 +2314,7 @@
   });
   const FICHES = {
     'portail-battant': a => FICHE_BATTANT(a, 'Portail battant à deux vantaux', [['I1', 'S1', 'Bouton d\'ouverture'], ['I2', 'S2', 'Bouton de fermeture']]),
+    'battant-corriger-defaut': a => FICHE_BATTANT(a, 'Portail battant à corriger', [['I1', 'S1', 'Bouton d\'ouverture'], ['I2', 'S2', 'Bouton de fermeture']]),
     'battant-pieton': a => FICHE_BATTANT(a, 'Portail battant : entrée piétonne', [['I1', 'BP1', 'Bouton piéton (ouverture du vantail 1)'], ['I2', 'BP2', 'Fermeture du vantail 1']], false),
     'battant-auto': a => FICHE_BATTANT(a, 'Portail battant : refermeture automatique', [['I1', 'BP1', 'Bouton d\'ouverture']]),
     'battant-trois-boutons': a => FICHE_BATTANT(a, 'Portail battant : piéton, complet, automatique', [['I1', 'BP1', 'Piéton'], ['I2', 'BP2', 'Ouverture complète'], ['I3', 'BP3', 'Ouverture complète automatique'], ['I4', 'BP4', 'Fermeture complète']]),
@@ -2323,6 +2336,8 @@
       aide: 'S1 ouvre le vantail 1 seul (piéton), S2 le referme. Le vantail 2 ne bouge pas.' },
     { id: 'portail-battant', nom: 'Portail battant à deux vantaux', projet: true,
       aide: 'S1 ouvre : vantail 1 puis vantail 2 trois secondes plus tard ; S2 ferme : vantail 2 puis vantail 1. Mauvais ordre = la butée bloque un vantail.' },
+    { id: 'battant-corriger-defaut', nom: 'Portail battant à corriger (mauvais ordre)', projet: true, titreFiche: 'Portail battant à corriger',
+      aide: 'Programme fautif : le vantail 2 s\'ouvre avant le vantail 1 et le vantail 1 se ferme avant le vantail 2. Observez les alertes de la maquette, puis corrigez.' },
     { id: 'battant-auto', nom: 'Portail battant : refermeture automatique', projet: true,
       aide: 'Un appui ouvre le portail (V1 puis V2), qui se referme seul 25 s plus tard (V2 puis V1).' },
     { id: 'battant-trois-boutons', nom: 'Portail battant : piéton, ouverture complète, automatique', projet: true,

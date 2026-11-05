@@ -24,6 +24,7 @@
   });
   const FICHES = {
     'portail-battant': a => FICHE_BATTANT(a, 'Portail battant à deux vantaux', [['I1', 'S1', 'Bouton d\'ouverture'], ['I2', 'S2', 'Bouton de fermeture']]),
+    'battant-corriger-defaut': a => FICHE_BATTANT(a, 'Portail battant à corriger', [['I1', 'S1', 'Bouton d\'ouverture'], ['I2', 'S2', 'Bouton de fermeture']]),
     'battant-pieton': a => FICHE_BATTANT(a, 'Portail battant : entrée piétonne', [['I1', 'BP1', 'Bouton piéton (ouverture du vantail 1)'], ['I2', 'BP2', 'Fermeture du vantail 1']], false),
     'battant-auto': a => FICHE_BATTANT(a, 'Portail battant : refermeture automatique', [['I1', 'BP1', 'Bouton d\'ouverture']]),
     'battant-trois-boutons': a => FICHE_BATTANT(a, 'Portail battant : piéton, complet, automatique', [['I1', 'BP1', 'Piéton'], ['I2', 'BP2', 'Ouverture complète'], ['I3', 'BP3', 'Ouverture complète automatique'], ['I4', 'BP4', 'Fermeture complète']]),
@@ -45,6 +46,8 @@
       aide: 'S1 ouvre le vantail 1 seul (piéton), S2 le referme. Le vantail 2 ne bouge pas.' },
     { id: 'portail-battant', nom: 'Portail battant à deux vantaux', projet: true,
       aide: 'S1 ouvre : vantail 1 puis vantail 2 trois secondes plus tard ; S2 ferme : vantail 2 puis vantail 1. Mauvais ordre = la butée bloque un vantail.' },
+    { id: 'battant-corriger-defaut', nom: 'Portail battant à corriger (mauvais ordre)', projet: true, titreFiche: 'Portail battant à corriger',
+      aide: 'Programme fautif : le vantail 2 s\'ouvre avant le vantail 1 et le vantail 1 se ferme avant le vantail 2. Observez les alertes de la maquette, puis corrigez.' },
     { id: 'battant-auto', nom: 'Portail battant : refermeture automatique', projet: true,
       aide: 'Un appui ouvre le portail (V1 puis V2), qui se referme seul 25 s plus tard (V2 puis V1).' },
     { id: 'battant-trois-boutons', nom: 'Portail battant : piéton, ouverture complète, automatique', projet: true,

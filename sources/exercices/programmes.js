@@ -119,6 +119,17 @@
         ['017', ['I4', '(S:M5)']], ['018', ['M5', '(TT8)'], 'T8 : Fonction A (Travail), 3 s'],
         ['019', [[['T6'], ['T7'], ['T8']], '(TT9)'], 'T9 : Fonction B (Passage), 11 s'], ['020', ['T9', '(Q2)']], ['021', ['T9', '(R:M3)']], ['022', ['T9', '(R:M4)']], ['023', ['T9', '(R:M5)']],
         ['024', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
+    },
+    'battant-corriger-defaut': {                                // programme fourni à corriger : les sorties des deux vantaux sont inversées
+      logo: [['B1', RFRONT, { Trg: 'I1' }, '11 s'], ['B2', RETARD, { Trg: 'B1' }, '3 s'], ['B3', RFRONT, { Trg: 'B2' }, '11 s'],
+        ['B4', RFRONT, { Trg: 'I2' }, '11 s'], ['B5', RETARD, { Trg: 'B4' }, '3 s'], ['B6', RFRONT, { Trg: 'B5' }, '11 s'],
+        ['O1', 'OR', ['B1', 'B3', 'B4', 'B6']],
+        ['Q3', 'out', ['B1']], ['Q1', 'out', ['B3']], ['Q2', 'out', ['B4']], ['Q4', 'out', ['B6']], ['Q7', 'out', ['O1']]],
+      zelio: [['001', ['I1', '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q3)']],
+        ['003', ['T1', '(TT2)'], 'T2 : Fonction A (Travail), 3 s'], ['004', ['T2', '(TT3)'], 'T3 : Fonction B (Passage), 11 s'], ['005', ['T3', '(Q1)']],
+        ['006', ['I2', '(TT4)'], 'T4 : Fonction B (Passage), 11 s'], ['007', ['T4', '(Q2)']],
+        ['008', ['T4', '(TT5)'], 'T5 : Fonction A (Travail), 3 s'], ['009', ['T5', '(TT6)'], 'T6 : Fonction B (Passage), 11 s'], ['010', ['T6', '(Q4)']],
+        ['011', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
     }
   });
   global.PROGRAMMES['corriger-portail'] = global.PROGRAMMES['portail-auto'];
@@ -180,6 +191,7 @@
         ['011', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
     }
   });
+  global.PROGRAMMES['battant-corriger'] = global.PROGRAMMES['portail-battant'];
   const tu = global.PROGRAMMES['tapis-urgence'];
   global.PROGRAMMES['magasin-complet'] = {
     logo: tu.logo.concat([
