@@ -2106,6 +2106,7 @@
 // logo : [id, type, entrées, note] — zelio : [numéro, éléments, note] (voir schemas.js). Clé = identifiant de l'exercice sans le préfixe « logo- » / « zelio- ».
 (function (global) {
   'use strict';
+  const RFRONT = 'Relais de passage\ndéclenché par front', RMEM = 'Retard à\nl’enclenchement\nmémorisé';
   const RETARD = 'Retard à\nl’enclenchement', CLIGN = 'Générateur\nd’impulsions\nasynchrone';
   const moteur = {
     logo: [['N1', 'NOT', ['I3']], ['B1', 'RS', { S: 'I1', R: 'N1' }], ['Q1', 'out', ['B1']], ['Q3', 'out', ['B1']]],
@@ -2185,6 +2186,43 @@
         ['Q5', 'out', ['B1']], ['Q6', 'out', ['B3']], ['Q7', 'out', ['B4']]],
       zelio: [['001', [[['I6'], ['Q5'], ['M1']], '/I7', 'I4', '(Q5)']], ['002', ['Q6', '/I9', 'I4', '(M1)']], ['003', ['I7', '(TT1)'], 'T1 : Fonction A (Travail), 10 s'],
         ['004', [[['T1'], ['Q6']], '/I8', '/Q5', 'I4', '(Q6)']], ['005', [[['Q5'], ['Q6']], '(TT2)'], 'T2 : Fonction L (Clignoteur), tA = 1 s, tB = 1 s'], ['006', ['T2', '(Q7)']]]
+    },
+    'battant-pieton': {
+      logo: [['B1', RFRONT, { Trg: 'I1' }, '11 s'], ['B2', RFRONT, { Trg: 'I2' }, '11 s'], ['O1', 'OR', ['B1', 'B2']],
+        ['Q1', 'out', ['B1']], ['Q2', 'out', ['B2']], ['Q7', 'out', ['O1']]],
+      zelio: [['001', ['I1', '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q1)']],
+        ['003', ['I2', '(TT2)'], 'T2 : Fonction B (Passage), 11 s'], ['004', ['T2', '(Q2)']],
+        ['005', [[['Q1'], ['Q2']], '(Q7)']]]
+    },
+    'battant-auto': {
+      logo: [['B1', RFRONT, { Trg: 'I1' }, '11 s'],
+        ['B2', RMEM, { Trg: 'I1', R: 'B3' }, '3 s'], ['B3', RFRONT, { Trg: 'B2' }, '11 s'],
+        ['B4', RMEM, { Trg: 'I1', R: 'B5' }, '25 s'], ['B5', RFRONT, { Trg: 'B4' }, '11 s'],
+        ['B6', RMEM, { Trg: 'I1', R: 'B7' }, '28 s'], ['B7', RFRONT, { Trg: 'B6' }, '11 s'],
+        ['O1', 'OR', ['B1', 'B3', 'B5', 'B7']],
+        ['Q1', 'out', ['B1']], ['Q3', 'out', ['B3']], ['Q4', 'out', ['B5']], ['Q2', 'out', ['B7']], ['Q7', 'out', ['O1']]],
+      zelio: [['001', ['I1', '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q1)']],
+        ['003', ['I1', '(S:M1)']], ['004', ['M1', '(TT2)'], 'T2 : Fonction A (Travail), 3 s'], ['005', ['T2', '(TT3)'], 'T3 : Fonction B (Passage), 11 s'], ['006', ['T3', '(Q3)']], ['007', ['T3', '(R:M1)']],
+        ['008', ['I1', '(S:M2)']], ['009', ['M2', '(TT4)'], 'T4 : Fonction A (Travail), 25 s'], ['010', ['T4', '(TT5)'], 'T5 : Fonction B (Passage), 11 s'], ['011', ['T5', '(Q4)']], ['012', ['T5', '(R:M2)']],
+        ['013', ['I1', '(S:M3)']], ['014', ['M3', '(TT6)'], 'T6 : Fonction A (Travail), 28 s'], ['015', ['T6', '(TT7)'], 'T7 : Fonction B (Passage), 11 s'], ['016', ['T7', '(Q2)']], ['017', ['T7', '(R:M3)']],
+        ['018', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
+    },
+    'battant-trois-boutons': {
+      logo: [['O1', 'OR', ['I1', 'I2', 'I3']], ['B1', RFRONT, { Trg: 'O1' }, '11 s'],
+        ['O2', 'OR', ['I2', 'I3']], ['B2', RMEM, { Trg: 'O2', R: 'B3' }, '3 s'], ['B3', RFRONT, { Trg: 'B2' }, '11 s'],
+        ['B4', RMEM, { Trg: 'I3', R: 'B6' }, '44 s'], ['O3', 'OR', ['B4', 'I4']], ['B6', RFRONT, { Trg: 'O3' }, '11 s'],
+        ['B7', RMEM, { Trg: 'I1', R: 'B10' }, '26 s'], ['B8', RMEM, { Trg: 'I3', R: 'B10' }, '47 s'], ['B9', RMEM, { Trg: 'I4', R: 'B10' }, '3 s'],
+        ['O4', 'OR', ['B7', 'B8', 'B9']], ['B10', RFRONT, { Trg: 'O4' }, '11 s'],
+        ['O5', 'OR', ['B1', 'B3', 'B6', 'B10']],
+        ['Q1', 'out', ['B1']], ['Q3', 'out', ['B3']], ['Q4', 'out', ['B6']], ['Q2', 'out', ['B10']], ['Q7', 'out', ['O5']]],
+      zelio: [['001', [[['I1'], ['I2'], ['I3']], '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q1)']],
+        ['003', [[['I2'], ['I3']], '(S:M1)']], ['004', ['M1', '(TT2)'], 'T2 : Fonction A (Travail), 3 s'], ['005', ['T2', '(TT3)'], 'T3 : Fonction B (Passage), 11 s'], ['006', ['T3', '(Q3)']], ['007', ['T3', '(R:M1)']],
+        ['008', ['I3', '(S:M2)']], ['009', ['M2', '(TT4)'], 'T4 : Fonction A (Travail), 44 s'], ['010', [[['T4'], ['I4']], '(TT5)'], 'T5 : Fonction B (Passage), 11 s'], ['011', ['T5', '(Q4)']], ['012', ['T5', '(R:M2)']],
+        ['013', ['I1', '(S:M3)']], ['014', ['M3', '(TT6)'], 'T6 : Fonction A (Travail), 26 s'],
+        ['015', ['I3', '(S:M4)']], ['016', ['M4', '(TT7)'], 'T7 : Fonction A (Travail), 47 s'],
+        ['017', ['I4', '(S:M5)']], ['018', ['M5', '(TT8)'], 'T8 : Fonction A (Travail), 3 s'],
+        ['019', [[['T6'], ['T7'], ['T8']], '(TT9)'], 'T9 : Fonction B (Passage), 11 s'], ['020', ['T9', '(Q2)']], ['021', ['T9', '(R:M3)']], ['022', ['T9', '(R:M4)']], ['023', ['T9', '(R:M5)']],
+        ['024', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
     }
   });
   global.PROGRAMMES['corriger-portail'] = global.PROGRAMMES['portail-auto'];
@@ -2271,19 +2309,25 @@
 (function (global) {
   'use strict';
 
-  const FICHE_BATTANT = automate => ({
-    format: 'fiche-cablage', version: 1, titre: 'Portail battant à deux vantaux', automate, scene: '',
+  // fiche de câblage du portail battant : entrées (boutons) variables, sorties KM5 à KM8 et feu H3 (celles du vantail 2 seulement si l'exercice les utilise)
+  const FICHE_BATTANT = (automate, titre, boutons, vantail2 = true) => ({
+    format: 'fiche-cablage', version: 1, titre, automate, scene: '',
     es: [
-      { rep: 'I1', type: 'bp', app: 'S1', nom: 'Bouton d\'ouverture du portail', nf: false, moteur: 1 },
-      { rep: 'I2', type: 'bp', app: 'S2', nom: 'Bouton de fermeture du portail', nf: false, moteur: 1 },
+      ...boutons.map(([rep, app, nom]) => ({ rep, type: 'bp', app, nom, nf: false, moteur: 1 })),
       { rep: 'Q1', type: 'battant1Ouvrir', app: 'KM5', nom: 'Vantail 1 (avec butée), ouverture', nf: false, moteur: 1 },
       { rep: 'Q2', type: 'battant1Fermer', app: 'KM6', nom: 'Vantail 1 (avec butée), fermeture', nf: false, moteur: 1 },
-      { rep: 'Q3', type: 'battant2Ouvrir', app: 'KM7', nom: 'Vantail 2, ouverture', nf: false, moteur: 1 },
-      { rep: 'Q4', type: 'battant2Fermer', app: 'KM8', nom: 'Vantail 2, fermeture', nf: false, moteur: 1 },
+      ...(vantail2 ? [
+        { rep: 'Q3', type: 'battant2Ouvrir', app: 'KM7', nom: 'Vantail 2, ouverture', nf: false, moteur: 1 },
+        { rep: 'Q4', type: 'battant2Fermer', app: 'KM8', nom: 'Vantail 2, fermeture', nf: false, moteur: 1 }] : []),
       { rep: 'Q7', type: 'feu', app: 'H3', nom: 'Feu orange du portail', nf: false, moteur: 1 },
     ],
   });
-
+  const FICHES = {
+    'portail-battant': a => FICHE_BATTANT(a, 'Portail battant à deux vantaux', [['I1', 'S1', 'Bouton d\'ouverture'], ['I2', 'S2', 'Bouton de fermeture']]),
+    'battant-pieton': a => FICHE_BATTANT(a, 'Portail battant : entrée piétonne', [['I1', 'BP1', 'Bouton piéton (ouverture du vantail 1)'], ['I2', 'BP2', 'Fermeture du vantail 1']], false),
+    'battant-auto': a => FICHE_BATTANT(a, 'Portail battant : refermeture automatique', [['I1', 'BP1', 'Bouton d\'ouverture']]),
+    'battant-trois-boutons': a => FICHE_BATTANT(a, 'Portail battant : piéton, complet, automatique', [['I1', 'BP1', 'Piéton'], ['I2', 'BP2', 'Ouverture complète'], ['I3', 'BP3', 'Ouverture complète automatique'], ['I4', 'BP4', 'Fermeture complète']]),
+  };
   const LISTE = [
     { id: 'tapis-caisse', nom: 'Tapis de caisse : arrêt en bout de tapis', scene: 'tapis',
       aide: 'S1 (I1) lance le tapis, S3 (I3) l\'arrête ; la cellule B1 (I9) l\'arrête quand un article arrive au bout. Cliquez sur la bande pour poser un article.' },
@@ -2297,9 +2341,14 @@
       aide: 'Le détecteur (passez la souris devant la porte) ouvre la porte ; fermeture 5 s après le départ, seulement si la cellule est libre ; réouverture sur obstacle.' },
     { id: 'magasin-complet', nom: 'Magasin complet : tapis, porte et éclairage', scene: 'porte',
       aide: 'Tapis deux sens, porte automatique et éclairage dans un seul programme, avec S0 (I4) commun.' },
+    { id: 'battant-pieton', nom: 'Portail battant : entrée piétonne', projet: true,
+      aide: 'S1 ouvre le vantail 1 seul (piéton), S2 le referme. Le vantail 2 ne bouge pas.' },
     { id: 'portail-battant', nom: 'Portail battant à deux vantaux', projet: true,
       aide: 'S1 ouvre : vantail 1 puis vantail 2 trois secondes plus tard ; S2 ferme : vantail 2 puis vantail 1. Mauvais ordre = la butée bloque un vantail.' },
-  ];
+    { id: 'battant-auto', nom: 'Portail battant : refermeture automatique', projet: true,
+      aide: 'Un appui ouvre le portail (V1 puis V2), qui se referme seul 25 s plus tard (V2 puis V1).' },
+    { id: 'battant-trois-boutons', nom: 'Portail battant : piéton, ouverture complète, automatique', projet: true,
+      aide: 'S1 piéton (se referme seul), S2 ouverture complète, S3 ouverture complète avec refermeture automatique, S4 fermeture.' },  ];
 
   const secondes = note => { const r = []; String(note || '').replace(/([\d.,]+)\s*s/g, (_, n) => r.push(Math.round(parseFloat(n.replace(',', '.')) * 1000))); return r; };
   const num = r => parseInt(String(r).replace(/\D/g, ''), 10) || 0;
@@ -2317,6 +2366,7 @@
       else if (T === 'AND') blocs.push([nom, 'et', ins(e)]);
       else if (T === 'OR') blocs.push([nom, 'ou', ins(e)]);
       else if (T === 'RS') blocs.push([nom, 'rs', ins(e)]);
+      else if (/^Retard à l.enclenchement mémorisé/.test(T)) blocs.push([nom, 'retardEncMem', ins(e), { temps: { fTimer: ms[0] || 0 } }]);
       else if (/^Retard à l.enclenchement/.test(T)) blocs.push([nom, 'retardEnc', ins(e), { temps: { fTimer: ms[0] || 0 } }]);
       else if (/^Retard au déclenchement/.test(T)) blocs.push([nom, 'retardDec', ins(e), { temps: { fTimer: ms[0] || 0 } }]);
       else if (/^Relais à impulsion/.test(T)) blocs.push([nom, 'telerupteur', ins(e)]);
@@ -2386,7 +2436,7 @@
       const p = P[m.id] && P[m.id][techno]; if (!p) continue;
       try {
         const ex = { nom: 'Exercice : ' + m.nom, aide: m.aide, exercice: m.id, scene: m.scene || '', box: !m.projet };
-        if (m.projet) ex.fiche = FICHE_BATTANT(techno);
+        if (m.projet) ex.fiche = FICHES[m.id](techno);
         if (techno === 'logo') ex.blocs = logoBlocs(p); else Object.assign(ex, zelioLignes(p));
         sortie.push(ex);
       } catch (e) { if (global.console) console.warn('exemple ignoré', m.id, e.message); }
@@ -3567,7 +3617,7 @@ window.MAGASIN_GLB = 'Z2xURgIAAAAcYAkApGACAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
     for (const l of fiche.es) if (l.type === 'thermique' && !moteurs.has(l.moteur)) m.push('Relais thermique ' + l.rep + ' : aucun moteur ' + l.moteur + ' dans la fiche.');
     if ((a('portailOuvert') || a('portailFerme') || a('cellule')) && !(a('portailOuvrir') && a('portailFermer'))) m.push('Portail : il manque la sortie d\'ouverture ou de fermeture.');
     if (a('portailOuvrir') !== a('portailFermer')) m.push('Portail : il faut une sortie d\'ouverture et une sortie de fermeture.');
-    if (['battant1Ouvrir', 'battant1Fermer', 'battant2Ouvrir', 'battant2Fermer'].some(a) && !['battant1Ouvrir', 'battant1Fermer', 'battant2Ouvrir', 'battant2Fermer'].every(a)) m.push('Portail battant : il faut les quatre sorties (ouverture et fermeture de chaque vantail).');
+    for (const n of [1, 2]) if (a('battant' + n + 'Ouvrir') !== a('battant' + n + 'Fermer')) m.push('Portail battant, vantail ' + n + ' : il faut une sortie d\'ouverture et une sortie de fermeture.');
     if ((a('voletHaut') || a('voletBas')) && !(a('voletMonter') || a('voletDescendre'))) m.push('Volet : il manque les sorties montée / descente.');
     return m;
   }
@@ -3863,8 +3913,8 @@ window.MAGASIN_GLB = 'Z2xURgIAAAAcYAkApGACAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
     const disjMot = {};
     numsMoteurs.forEach((n, i) => { disjMot[n] = disjMoteur('M' + n, 'Q' + (i + 1) + 'M'); });
     const disjPortail = aPortail ? disjMoteur('portail', 'Q' + (numsMoteurs.length + 1) + 'M') : null;
-    const disjB1 = aBattant ? disjMoteur('bat1', 'Q' + (numsMoteurs.length + (aPortail ? 2 : 1)) + 'M') : null;
-    const disjB2 = aBattant ? disjMoteur('bat2', 'Q' + (numsMoteurs.length + (aPortail ? 3 : 2)) + 'M') : null;
+    const disjB1 = de(['battant1Ouvrir', 'battant1Fermer']).length ? disjMoteur('bat1', 'Q' + (numsMoteurs.length + (aPortail ? 2 : 1)) + 'M') : null;
+    const disjB2 = de(['battant2Ouvrir', 'battant2Fermer']).length ? disjMoteur('bat2', 'Q' + (numsMoteurs.length + (aPortail ? 3 : 2)) + 'M') : null;
     const disjVolet = aVolet ? disjMoteur('volet', 'Q' + (numsMoteurs.length + (aPortail ? 2 : 1) + (aBattant ? 2 : 0)) + 'M') : null;
     const F1 = appareilModulaire(placer1(0.018), r1, 0.018, 0.085, 'F1');
     boite(0.008, 0.018, 0.012, 0x2a3034, 0, 0.012, 0.074, F1);
@@ -4465,10 +4515,11 @@ window.MAGASIN_GLB = 'Z2xURgIAAAAcYAkApGACAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ik
       if (aBattant) {
         const o1 = actif(['battant1Ouvrir']), f1 = actif(['battant1Fermer']), o2 = actif(['battant2Ouvrir']), f2 = actif(['battant2Fermer']);
         for (const [cle, d, o, f, n] of [['b1', disjB1, o1, f1, 1], ['b2', disjB2, o2, f2, 2]]) {
+          if (!d) continue;
           if (d.ok && o && f) { d.ok = false; alerter('cc' + cle, 'Court-circuit : ouverture et fermeture du vantail ' + n + ' commandées en même temps. Le disjoncteur ' + d.nom + ' a déclenché (cliquez dessus pour le réarmer).'); }
           if (!(o && f)) etat.alertes.delete('cc' + cle);
         }
-        const s1 = disjB1.ok ? (o1 && !f1 ? 1 : f1 && !o1 ? -1 : 0) : 0, s2 = disjB2.ok ? (o2 && !f2 ? 1 : f2 && !o2 ? -1 : 0) : 0;
+        const s1 = !disjB1 || disjB1.ok ? (o1 && !f1 ? 1 : f1 && !o1 ? -1 : 0) : 0, s2 = !disjB2 || disjB2.ok ? (o2 && !f2 ? 1 : f2 && !o2 ? -1 : 0) : 0;
         const p2 = bat.a2;
         bat.a1 = Math.max(0, Math.min(1, bat.a1 + s1 * dt / COURSE_BATTANT));
         let n2 = Math.max(0, Math.min(1, bat.a2 + s2 * dt / COURSE_BATTANT)), bloque = '';

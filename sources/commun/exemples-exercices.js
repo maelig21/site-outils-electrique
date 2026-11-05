@@ -9,19 +9,25 @@
 (function (global) {
   'use strict';
 
-  const FICHE_BATTANT = automate => ({
-    format: 'fiche-cablage', version: 1, titre: 'Portail battant à deux vantaux', automate, scene: '',
+  // fiche de câblage du portail battant : entrées (boutons) variables, sorties KM5 à KM8 et feu H3 (celles du vantail 2 seulement si l'exercice les utilise)
+  const FICHE_BATTANT = (automate, titre, boutons, vantail2 = true) => ({
+    format: 'fiche-cablage', version: 1, titre, automate, scene: '',
     es: [
-      { rep: 'I1', type: 'bp', app: 'S1', nom: 'Bouton d\'ouverture du portail', nf: false, moteur: 1 },
-      { rep: 'I2', type: 'bp', app: 'S2', nom: 'Bouton de fermeture du portail', nf: false, moteur: 1 },
+      ...boutons.map(([rep, app, nom]) => ({ rep, type: 'bp', app, nom, nf: false, moteur: 1 })),
       { rep: 'Q1', type: 'battant1Ouvrir', app: 'KM5', nom: 'Vantail 1 (avec butée), ouverture', nf: false, moteur: 1 },
       { rep: 'Q2', type: 'battant1Fermer', app: 'KM6', nom: 'Vantail 1 (avec butée), fermeture', nf: false, moteur: 1 },
-      { rep: 'Q3', type: 'battant2Ouvrir', app: 'KM7', nom: 'Vantail 2, ouverture', nf: false, moteur: 1 },
-      { rep: 'Q4', type: 'battant2Fermer', app: 'KM8', nom: 'Vantail 2, fermeture', nf: false, moteur: 1 },
+      ...(vantail2 ? [
+        { rep: 'Q3', type: 'battant2Ouvrir', app: 'KM7', nom: 'Vantail 2, ouverture', nf: false, moteur: 1 },
+        { rep: 'Q4', type: 'battant2Fermer', app: 'KM8', nom: 'Vantail 2, fermeture', nf: false, moteur: 1 }] : []),
       { rep: 'Q7', type: 'feu', app: 'H3', nom: 'Feu orange du portail', nf: false, moteur: 1 },
     ],
   });
-
+  const FICHES = {
+    'portail-battant': a => FICHE_BATTANT(a, 'Portail battant à deux vantaux', [['I1', 'S1', 'Bouton d\'ouverture'], ['I2', 'S2', 'Bouton de fermeture']]),
+    'battant-pieton': a => FICHE_BATTANT(a, 'Portail battant : entrée piétonne', [['I1', 'BP1', 'Bouton piéton (ouverture du vantail 1)'], ['I2', 'BP2', 'Fermeture du vantail 1']], false),
+    'battant-auto': a => FICHE_BATTANT(a, 'Portail battant : refermeture automatique', [['I1', 'BP1', 'Bouton d\'ouverture']]),
+    'battant-trois-boutons': a => FICHE_BATTANT(a, 'Portail battant : piéton, complet, automatique', [['I1', 'BP1', 'Piéton'], ['I2', 'BP2', 'Ouverture complète'], ['I3', 'BP3', 'Ouverture complète automatique'], ['I4', 'BP4', 'Fermeture complète']]),
+  };
   const LISTE = [
     { id: 'tapis-caisse', nom: 'Tapis de caisse : arrêt en bout de tapis', scene: 'tapis',
       aide: 'S1 (I1) lance le tapis, S3 (I3) l\'arrête ; la cellule B1 (I9) l\'arrête quand un article arrive au bout. Cliquez sur la bande pour poser un article.' },
@@ -35,9 +41,14 @@
       aide: 'Le détecteur (passez la souris devant la porte) ouvre la porte ; fermeture 5 s après le départ, seulement si la cellule est libre ; réouverture sur obstacle.' },
     { id: 'magasin-complet', nom: 'Magasin complet : tapis, porte et éclairage', scene: 'porte',
       aide: 'Tapis deux sens, porte automatique et éclairage dans un seul programme, avec S0 (I4) commun.' },
+    { id: 'battant-pieton', nom: 'Portail battant : entrée piétonne', projet: true,
+      aide: 'S1 ouvre le vantail 1 seul (piéton), S2 le referme. Le vantail 2 ne bouge pas.' },
     { id: 'portail-battant', nom: 'Portail battant à deux vantaux', projet: true,
       aide: 'S1 ouvre : vantail 1 puis vantail 2 trois secondes plus tard ; S2 ferme : vantail 2 puis vantail 1. Mauvais ordre = la butée bloque un vantail.' },
-  ];
+    { id: 'battant-auto', nom: 'Portail battant : refermeture automatique', projet: true,
+      aide: 'Un appui ouvre le portail (V1 puis V2), qui se referme seul 25 s plus tard (V2 puis V1).' },
+    { id: 'battant-trois-boutons', nom: 'Portail battant : piéton, ouverture complète, automatique', projet: true,
+      aide: 'S1 piéton (se referme seul), S2 ouverture complète, S3 ouverture complète avec refermeture automatique, S4 fermeture.' },  ];
 
   const secondes = note => { const r = []; String(note || '').replace(/([\d.,]+)\s*s/g, (_, n) => r.push(Math.round(parseFloat(n.replace(',', '.')) * 1000))); return r; };
   const num = r => parseInt(String(r).replace(/\D/g, ''), 10) || 0;
@@ -55,6 +66,7 @@
       else if (T === 'AND') blocs.push([nom, 'et', ins(e)]);
       else if (T === 'OR') blocs.push([nom, 'ou', ins(e)]);
       else if (T === 'RS') blocs.push([nom, 'rs', ins(e)]);
+      else if (/^Retard à l.enclenchement mémorisé/.test(T)) blocs.push([nom, 'retardEncMem', ins(e), { temps: { fTimer: ms[0] || 0 } }]);
       else if (/^Retard à l.enclenchement/.test(T)) blocs.push([nom, 'retardEnc', ins(e), { temps: { fTimer: ms[0] || 0 } }]);
       else if (/^Retard au déclenchement/.test(T)) blocs.push([nom, 'retardDec', ins(e), { temps: { fTimer: ms[0] || 0 } }]);
       else if (/^Relais à impulsion/.test(T)) blocs.push([nom, 'telerupteur', ins(e)]);
@@ -124,7 +136,7 @@
       const p = P[m.id] && P[m.id][techno]; if (!p) continue;
       try {
         const ex = { nom: 'Exercice : ' + m.nom, aide: m.aide, exercice: m.id, scene: m.scene || '', box: !m.projet };
-        if (m.projet) ex.fiche = FICHE_BATTANT(techno);
+        if (m.projet) ex.fiche = FICHES[m.id](techno);
         if (techno === 'logo') ex.blocs = logoBlocs(p); else Object.assign(ex, zelioLignes(p));
         sortie.push(ex);
       } catch (e) { if (global.console) console.warn('exemple ignoré', m.id, e.message); }

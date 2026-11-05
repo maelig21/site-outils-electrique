@@ -135,7 +135,7 @@
 
   // ======================================================================== câblage de l'installation
   // ex.es = { entrees: [[rep, repère, rôle], …], sorties: [[rep, repère, rôle], …] }
-  const TYPE_E = { S1: 'bp', S2: 'bp', S3: 'bpNF', S0: 'au', F2: 'thermique', S5: 'bp', S4: 'bp', SQ1: 'fdc', SQ2: 'fdc', B1: 'cellule', B2: 'detecteur', B3: 'crepuscule', BP1: 'bp', BP2: 'bp', BP3: 'bp' };
+  const TYPE_E = { S1: 'bp', S2: 'bp', S3: 'bpNF', S0: 'au', F2: 'thermique', S5: 'bp', S4: 'bp', SQ1: 'fdc', SQ2: 'fdc', B1: 'cellule', B2: 'detecteur', B3: 'crepuscule', BP1: 'bp', BP2: 'bp', BP3: 'bp', BP4: 'bp' };
   const FICHE_E = { SQ1: 'portailOuvert', SQ2: 'portailFerme' };
   function symboleEntree(app, x, y) {
     const t = TYPE_E[app] || 'bp';

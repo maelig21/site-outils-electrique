@@ -2,6 +2,7 @@
 // logo : [id, type, entrées, note] — zelio : [numéro, éléments, note] (voir schemas.js). Clé = identifiant de l'exercice sans le préfixe « logo- » / « zelio- ».
 (function (global) {
   'use strict';
+  const RFRONT = 'Relais de passage\ndéclenché par front', RMEM = 'Retard à\nl’enclenchement\nmémorisé';
   const RETARD = 'Retard à\nl’enclenchement', CLIGN = 'Générateur\nd’impulsions\nasynchrone';
   const moteur = {
     logo: [['N1', 'NOT', ['I3']], ['B1', 'RS', { S: 'I1', R: 'N1' }], ['Q1', 'out', ['B1']], ['Q3', 'out', ['B1']]],
@@ -81,6 +82,43 @@
         ['Q5', 'out', ['B1']], ['Q6', 'out', ['B3']], ['Q7', 'out', ['B4']]],
       zelio: [['001', [[['I6'], ['Q5'], ['M1']], '/I7', 'I4', '(Q5)']], ['002', ['Q6', '/I9', 'I4', '(M1)']], ['003', ['I7', '(TT1)'], 'T1 : Fonction A (Travail), 10 s'],
         ['004', [[['T1'], ['Q6']], '/I8', '/Q5', 'I4', '(Q6)']], ['005', [[['Q5'], ['Q6']], '(TT2)'], 'T2 : Fonction L (Clignoteur), tA = 1 s, tB = 1 s'], ['006', ['T2', '(Q7)']]]
+    },
+    'battant-pieton': {
+      logo: [['B1', RFRONT, { Trg: 'I1' }, '11 s'], ['B2', RFRONT, { Trg: 'I2' }, '11 s'], ['O1', 'OR', ['B1', 'B2']],
+        ['Q1', 'out', ['B1']], ['Q2', 'out', ['B2']], ['Q7', 'out', ['O1']]],
+      zelio: [['001', ['I1', '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q1)']],
+        ['003', ['I2', '(TT2)'], 'T2 : Fonction B (Passage), 11 s'], ['004', ['T2', '(Q2)']],
+        ['005', [[['Q1'], ['Q2']], '(Q7)']]]
+    },
+    'battant-auto': {
+      logo: [['B1', RFRONT, { Trg: 'I1' }, '11 s'],
+        ['B2', RMEM, { Trg: 'I1', R: 'B3' }, '3 s'], ['B3', RFRONT, { Trg: 'B2' }, '11 s'],
+        ['B4', RMEM, { Trg: 'I1', R: 'B5' }, '25 s'], ['B5', RFRONT, { Trg: 'B4' }, '11 s'],
+        ['B6', RMEM, { Trg: 'I1', R: 'B7' }, '28 s'], ['B7', RFRONT, { Trg: 'B6' }, '11 s'],
+        ['O1', 'OR', ['B1', 'B3', 'B5', 'B7']],
+        ['Q1', 'out', ['B1']], ['Q3', 'out', ['B3']], ['Q4', 'out', ['B5']], ['Q2', 'out', ['B7']], ['Q7', 'out', ['O1']]],
+      zelio: [['001', ['I1', '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q1)']],
+        ['003', ['I1', '(S:M1)']], ['004', ['M1', '(TT2)'], 'T2 : Fonction A (Travail), 3 s'], ['005', ['T2', '(TT3)'], 'T3 : Fonction B (Passage), 11 s'], ['006', ['T3', '(Q3)']], ['007', ['T3', '(R:M1)']],
+        ['008', ['I1', '(S:M2)']], ['009', ['M2', '(TT4)'], 'T4 : Fonction A (Travail), 25 s'], ['010', ['T4', '(TT5)'], 'T5 : Fonction B (Passage), 11 s'], ['011', ['T5', '(Q4)']], ['012', ['T5', '(R:M2)']],
+        ['013', ['I1', '(S:M3)']], ['014', ['M3', '(TT6)'], 'T6 : Fonction A (Travail), 28 s'], ['015', ['T6', '(TT7)'], 'T7 : Fonction B (Passage), 11 s'], ['016', ['T7', '(Q2)']], ['017', ['T7', '(R:M3)']],
+        ['018', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
+    },
+    'battant-trois-boutons': {
+      logo: [['O1', 'OR', ['I1', 'I2', 'I3']], ['B1', RFRONT, { Trg: 'O1' }, '11 s'],
+        ['O2', 'OR', ['I2', 'I3']], ['B2', RMEM, { Trg: 'O2', R: 'B3' }, '3 s'], ['B3', RFRONT, { Trg: 'B2' }, '11 s'],
+        ['B4', RMEM, { Trg: 'I3', R: 'B6' }, '44 s'], ['O3', 'OR', ['B4', 'I4']], ['B6', RFRONT, { Trg: 'O3' }, '11 s'],
+        ['B7', RMEM, { Trg: 'I1', R: 'B10' }, '26 s'], ['B8', RMEM, { Trg: 'I3', R: 'B10' }, '47 s'], ['B9', RMEM, { Trg: 'I4', R: 'B10' }, '3 s'],
+        ['O4', 'OR', ['B7', 'B8', 'B9']], ['B10', RFRONT, { Trg: 'O4' }, '11 s'],
+        ['O5', 'OR', ['B1', 'B3', 'B6', 'B10']],
+        ['Q1', 'out', ['B1']], ['Q3', 'out', ['B3']], ['Q4', 'out', ['B6']], ['Q2', 'out', ['B10']], ['Q7', 'out', ['O5']]],
+      zelio: [['001', [[['I1'], ['I2'], ['I3']], '(TT1)'], 'T1 : Fonction B (Passage), 11 s'], ['002', ['T1', '(Q1)']],
+        ['003', [[['I2'], ['I3']], '(S:M1)']], ['004', ['M1', '(TT2)'], 'T2 : Fonction A (Travail), 3 s'], ['005', ['T2', '(TT3)'], 'T3 : Fonction B (Passage), 11 s'], ['006', ['T3', '(Q3)']], ['007', ['T3', '(R:M1)']],
+        ['008', ['I3', '(S:M2)']], ['009', ['M2', '(TT4)'], 'T4 : Fonction A (Travail), 44 s'], ['010', [[['T4'], ['I4']], '(TT5)'], 'T5 : Fonction B (Passage), 11 s'], ['011', ['T5', '(Q4)']], ['012', ['T5', '(R:M2)']],
+        ['013', ['I1', '(S:M3)']], ['014', ['M3', '(TT6)'], 'T6 : Fonction A (Travail), 26 s'],
+        ['015', ['I3', '(S:M4)']], ['016', ['M4', '(TT7)'], 'T7 : Fonction A (Travail), 47 s'],
+        ['017', ['I4', '(S:M5)']], ['018', ['M5', '(TT8)'], 'T8 : Fonction A (Travail), 3 s'],
+        ['019', [[['T6'], ['T7'], ['T8']], '(TT9)'], 'T9 : Fonction B (Passage), 11 s'], ['020', ['T9', '(Q2)']], ['021', ['T9', '(R:M3)']], ['022', ['T9', '(R:M4)']], ['023', ['T9', '(R:M5)']],
+        ['024', [[['Q1'], ['Q2'], ['Q3'], ['Q4']], '(Q7)']]]
     }
   });
   global.PROGRAMMES['corriger-portail'] = global.PROGRAMMES['portail-auto'];

@@ -99,7 +99,7 @@
     for (const l of fiche.es) if (l.type === 'thermique' && !moteurs.has(l.moteur)) m.push('Relais thermique ' + l.rep + ' : aucun moteur ' + l.moteur + ' dans la fiche.');
     if ((a('portailOuvert') || a('portailFerme') || a('cellule')) && !(a('portailOuvrir') && a('portailFermer'))) m.push('Portail : il manque la sortie d\'ouverture ou de fermeture.');
     if (a('portailOuvrir') !== a('portailFermer')) m.push('Portail : il faut une sortie d\'ouverture et une sortie de fermeture.');
-    if (['battant1Ouvrir', 'battant1Fermer', 'battant2Ouvrir', 'battant2Fermer'].some(a) && !['battant1Ouvrir', 'battant1Fermer', 'battant2Ouvrir', 'battant2Fermer'].every(a)) m.push('Portail battant : il faut les quatre sorties (ouverture et fermeture de chaque vantail).');
+    for (const n of [1, 2]) if (a('battant' + n + 'Ouvrir') !== a('battant' + n + 'Fermer')) m.push('Portail battant, vantail ' + n + ' : il faut une sortie d\'ouverture et une sortie de fermeture.');
     if ((a('voletHaut') || a('voletBas')) && !(a('voletMonter') || a('voletDescendre'))) m.push('Volet : il manque les sorties montée / descente.');
     return m;
   }
@@ -395,8 +395,8 @@
     const disjMot = {};
     numsMoteurs.forEach((n, i) => { disjMot[n] = disjMoteur('M' + n, 'Q' + (i + 1) + 'M'); });
     const disjPortail = aPortail ? disjMoteur('portail', 'Q' + (numsMoteurs.length + 1) + 'M') : null;
-    const disjB1 = aBattant ? disjMoteur('bat1', 'Q' + (numsMoteurs.length + (aPortail ? 2 : 1)) + 'M') : null;
-    const disjB2 = aBattant ? disjMoteur('bat2', 'Q' + (numsMoteurs.length + (aPortail ? 3 : 2)) + 'M') : null;
+    const disjB1 = de(['battant1Ouvrir', 'battant1Fermer']).length ? disjMoteur('bat1', 'Q' + (numsMoteurs.length + (aPortail ? 2 : 1)) + 'M') : null;
+    const disjB2 = de(['battant2Ouvrir', 'battant2Fermer']).length ? disjMoteur('bat2', 'Q' + (numsMoteurs.length + (aPortail ? 3 : 2)) + 'M') : null;
     const disjVolet = aVolet ? disjMoteur('volet', 'Q' + (numsMoteurs.length + (aPortail ? 2 : 1) + (aBattant ? 2 : 0)) + 'M') : null;
     const F1 = appareilModulaire(placer1(0.018), r1, 0.018, 0.085, 'F1');
     boite(0.008, 0.018, 0.012, 0x2a3034, 0, 0.012, 0.074, F1);
@@ -997,10 +997,11 @@
       if (aBattant) {
         const o1 = actif(['battant1Ouvrir']), f1 = actif(['battant1Fermer']), o2 = actif(['battant2Ouvrir']), f2 = actif(['battant2Fermer']);
         for (const [cle, d, o, f, n] of [['b1', disjB1, o1, f1, 1], ['b2', disjB2, o2, f2, 2]]) {
+          if (!d) continue;
           if (d.ok && o && f) { d.ok = false; alerter('cc' + cle, 'Court-circuit : ouverture et fermeture du vantail ' + n + ' commandées en même temps. Le disjoncteur ' + d.nom + ' a déclenché (cliquez dessus pour le réarmer).'); }
           if (!(o && f)) etat.alertes.delete('cc' + cle);
         }
-        const s1 = disjB1.ok ? (o1 && !f1 ? 1 : f1 && !o1 ? -1 : 0) : 0, s2 = disjB2.ok ? (o2 && !f2 ? 1 : f2 && !o2 ? -1 : 0) : 0;
+        const s1 = !disjB1 || disjB1.ok ? (o1 && !f1 ? 1 : f1 && !o1 ? -1 : 0) : 0, s2 = !disjB2 || disjB2.ok ? (o2 && !f2 ? 1 : f2 && !o2 ? -1 : 0) : 0;
         const p2 = bat.a2;
         bat.a1 = Math.max(0, Math.min(1, bat.a1 + s1 * dt / COURSE_BATTANT));
         let n2 = Math.max(0, Math.min(1, bat.a2 + s2 * dt / COURSE_BATTANT)), bloque = '';

@@ -17,6 +17,7 @@
         else if (type === 'AND') q = a.every(x => x) ? 1 : 0;
         else if (type === 'OR') q = a.some(x => x) ? 1 : 0;
         else if (type === 'RS') { const S = gi('S'), R = gi('R'); if (R) s.q = 0; else if (S) s.q = 1; q = s.q; }
+        else if (/^Retard à\nl.enclenchement\nmémorisé/.test(type)) { const t = gi('Trg'), r = gi('R'); if (pass === 0) { if (r) { s.q = 0; s.run = 0; s.t = 0; } else { if (t && !s.prev && !s.q) { s.run = 1; s.t = 0; } if (s.run) { s.t += dt; if (s.t >= T - 1e-9) { s.q = 1; s.run = 0; } } } s.prev = t; } q = s.q; }
         else if (/^Retard à\nl/.test(type)) { const t = gi('Trg'); s.t = t ? s.t + (pass === 0 ? dt : 0) : 0; q = t && s.t >= T - 1e-9 ? 1 : 0; }
         else if (/^Retard au/.test(type)) { const t = gi('Trg'); if (t) { s.t = T; s.on = 1; } else if (pass === 0 && s.t > 0) s.t = Math.max(0, s.t - dt); q = t || s.t > 1e-9 ? 1 : 0; }
         else if (/^Relais à/.test(type)) { const t = gi('Trg'); if (t && !s.prev && pass === 0) s.q = s.q ? 0 : 1; if (pass === 0) s.prev = t; q = s.q; }
