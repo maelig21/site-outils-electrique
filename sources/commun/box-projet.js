@@ -206,6 +206,14 @@
     const cliquables = [];
     const cliquable = (obj, cmd) => { obj.traverse(o => { o.userData.cmd = cmd; }); cliquables.push(obj); return obj; };
     const repere = l => (l.app ? l.app + ' · ' : '') + l.rep;
+    // scène magasin : tapis, carton et porte automatique modélisés dans Blender (maquette-logo/blender/magasin.glb), mêmes modèles que la box 3D de l'atelier
+    const mFeuGlb = new T.MeshStandardMaterial({ color: 0xf5a623, emissive: 0xff8c00, emissiveIntensity: 0, transparent: true, opacity: 0.9, roughness: 0.3 });
+    const mVitreGlb = new T.MeshStandardMaterial({ color: 0x9cc9f0, transparent: true, opacity: 0.4, roughness: 0.1, metalness: 0.1 });
+    const glb = magasin && global.LecteurGLB && global.MAGASIN_GLB
+      ? global.LecteurGLB.lire(global.MAGASIN_GLB, T, { surMatiere: nom => nom === 'feu_orange' ? mFeuGlb : nom === 'vitre_magasin' ? mVitreGlb : undefined }) : null;
+    const pieceM = {}; if (glb) glb.traverse(o => { if (o.name && !(o.name in pieceM)) pieceM[o.name] = o; });
+    const PORTE = { X: 2.85, Z: 0.5 };                                            // porte automatique à côté de la maquette
+    let zonePres = null, zoneV = null;                                            // zone de détection devant la porte (la souris y simule un passage)
 
     // ---------------------------------------------------------------- sol, ossature, panneau
     const texSol = (() => {
@@ -217,6 +225,24 @@
     })();
     const sol = new T.Mesh(new T.PlaneGeometry(10, 10), new T.MeshStandardMaterial({ map: texSol, roughness: 0.95 }));
     sol.rotation.x = -Math.PI / 2; scene.add(sol);
+    if (glb) {                                                                    // décor sobre de la scène magasin : sol carrelé clair, mur du fond uni
+      ctrl.maxDistance = 12;
+      const toile = (l, h, f) => { const c = document.createElement('canvas'); c.width = l; c.height = h; f(c.getContext('2d'), l, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; };
+      const carrelage = toile(256, 256, (g, l) => {
+        g.fillStyle = '#ece8de'; g.fillRect(0, 0, l, l); g.fillStyle = '#d4cdbd'; g.fillRect(0, 0, 128, 128); g.fillRect(128, 128, 128, 128);
+        g.strokeStyle = 'rgba(95,88,70,.4)'; g.lineWidth = 2; g.strokeRect(0, 0, l, l);
+        g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.moveTo(0, 128); g.lineTo(256, 128); g.stroke();
+      });
+      carrelage.wrapS = carrelage.wrapT = T.RepeatWrapping; carrelage.repeat.set(12, 12);
+      sol.scale.set(1.6, 1.6, 1); sol.material.map = carrelage; sol.material.roughness = 0.3; sol.material.needsUpdate = true;
+      const mur = toile(64, 256, (g, l, h) => {
+        g.fillStyle = '#f1e9d8'; g.fillRect(0, 0, l, h); g.fillStyle = '#1f5f45'; g.fillRect(0, h * 0.68, l, h * 0.32);
+        g.fillStyle = '#e7c35a'; g.fillRect(0, h * 0.68 - 4, l, 5);
+      });
+      const matMur = new T.MeshStandardMaterial({ map: mur, roughness: 0.9 });
+      const fond = new T.Mesh(new T.PlaneGeometry(16, 3.4), matMur); fond.position.set(1.6, 1.7, -1.05); scene.add(fond);
+      ambiance.color.set(0xfff4e2); ambiance.groundColor.set(0xb9ab92);
+    }
     const acier = mat(0x4a5258, { metalness: 0.5, roughness: 0.45 });
     for (const x of [-1.36, 1.36]) { boite(0.05, 2.4, 0.05, acier, x, 1.2, -0.02); boite(0.08, 0.02, 0.6, acier, x, 0.01, 0.15); }
     boite(2.77, 0.05, 0.05, acier, 0, 2.38, -0.02);
@@ -532,7 +558,8 @@
     const moteurs = {};              // n -> { vitesse, angle, disque, roue, flecheRot, plan, etiquette }
     const COUL_MOTEURS = [0x3d6f9c, 0x6a5a9c, 0x3d8c6f, 0x9c6a3d];
     numsMoteurs.forEach((n, i) => {
-      const xT = magasin && i === 0 ? -0.05 : 0.5 + (i - (numsMoteurs.length - 1) / 2) * 0.52;   // en scène magasin, le moteur du tapis est à gauche, le tapis à sa droite
+      const tpG = !!glb && i === 0;                                  // moteur du tapis modélisé dans Blender : on ne voit que le tapis (le moteur reste invisible)
+      const xT = magasin && i === 0 ? (glb ? 0.62 : -0.05) : 0.5 + (i - (numsMoteurs.length - 1) / 2) * 0.52;   // en scène magasin, le moteur du tapis est à gauche, le tapis à sa droite
       const table = groupe(xT, 0, 0.32);
       boite(0.46, 0.03, 0.3, acier, 0, 0.38, 0, table);
       for (const [x, z] of [[-0.2, -0.12], [0.2, -0.12], [-0.2, 0.12], [0.2, 0.12]]) boite(0.03, 0.38, 0.03, acier, x, 0.19, z, table);
@@ -568,17 +595,37 @@
       const pointe = new T.Mesh(new T.ConeGeometry(0.016, 0.034, 16), mF);
       pointe.position.set(0.1 * Math.cos(A0), 0.1 * Math.sin(A0), 0); pointe.rotation.z = A0 + Math.PI; plan.add(pointe);
       flecheRot.visible = false;
-      const et = etiquette(nomM + ' · arrêt', 0, 0.2, 0, mo, 0.04);
+      if (tpG) { table.traverse(o => { if (o.isMesh) o.visible = false; }); mo.position.set(0, 0.82, 0); }
+      const et = etiquette((tpG ? 'Tapis' : nomM) + ' · arrêt', 0, 0.2, 0, mo, 0.04);
       et.userData.texte = 'arrêt';
-      moteurs[n] = { vitesse: 0, angle: 0, disque, flecheRot, plan, et, mo, nom: nomM, f2: false, chauffe: 0, x: xT, lM };
-      irl([[-0.66 + i * 0.04, 0.96, 0.12], [-0.66 + i * 0.04, 0.3 - i * 0.03, 0.12], [xT - 0.14, 0.3 - i * 0.03, 0.12], [xT - 0.14, 0.45, 0.3]]);
+      moteurs[n] = { vitesse: 0, angle: 0, disque, flecheRot, plan, et, mo, nom: nomM, f2: false, chauffe: 0, x: xT, lM, tapisGlb: tpG };
+      if (tpG) irl([[-0.66, 0.96, 0.12], [-0.66, 0.3, 0.12], [0.1, 0.3, 0.12], [0.1, 0.3, 0.14]]);
+      else irl([[-0.66 + i * 0.04, 0.96, 0.12], [-0.66 + i * 0.04, 0.3 - i * 0.03, 0.12], [xT - 0.14, 0.3 - i * 0.03, 0.12], [xT - 0.14, 0.45, 0.3]]);
     });
 
     // ---------------------------------------------------------------- tapis roulant (scène magasin) : bande, articles, cellule en bout de tapis
     // « avant » = vers la droite, du côté de la cellule et de la butée. Un article se pose en amont du sens de marche : à l'arrière si le tapis est à l'arrêt ou avance,
     // à l'avant s'il recule : on le voit alors avancer jusqu'à la cellule (ou s'en éloigner).
     let tapis = null;
-    if (magasin && numsMoteurs.length) {
+    if (glb && numsMoteurs.length) {
+      const g = groupe(0.62, 0, 0.32); g.scale.setScalar(1.5);                                      // tapis agrandi, modèle Blender
+      const tp = pieceM.tapis; g.add(tp);
+      const HB = 0.45, lCelT = de(['celluleTapis'])[0];
+      let faisceauT = null;
+      if (lCelT) {
+        cliquable(pieceM.tcellule_1, lCelT.rep); cliquable(pieceM.tcellule_2, lCelT.rep);
+        faisceauT = cylindre(0.002, 0.3, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.6 }), 0.32, HB + 0.04, 0, tp, 'z', 6);
+        etiquette(repere(lCelT), 0.32, HB + 0.16, 0, g, 0.033);
+      }
+      cliquable(pieceM.bande, 'TAPIS');
+      // flèche de sens posée sur la bande (visible quand le tapis tourne, retournée en marche arrière)
+      const sh = new T.Shape();
+      sh.moveTo(-0.17, -0.02); sh.lineTo(0.03, -0.02); sh.lineTo(0.03, -0.058); sh.lineTo(0.17, 0); sh.lineTo(0.03, 0.058); sh.lineTo(0.03, 0.02); sh.lineTo(-0.17, 0.02); sh.closePath();
+      const flT = groupe(-0.05, HB + 0.006, 0, g);
+      const flM = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshStandardMaterial({ color: 0x23c25b, emissive: 0x23c25b, emissiveIntensity: 0.7, roughness: 0.4, side: T.DoubleSide }));
+      flM.rotation.x = -Math.PI / 2; flT.add(flM); flT.visible = false;
+      tapis = { g, L: 0.8, W: 0.24, HB, VT: 0.18, XC: 0.32, DEMI: 0.05, rayures: Array.from({ length: 10 }, (_, k) => pieceM['rayure_' + k]), NS: 10, faisceau: faisceauT, pos: 0, articles: [], butee: 0, n: numsMoteurs[0], fleche: flT };
+    } else if (magasin && numsMoteurs.length) {
       const L = 0.8, W = 0.24, HB = 0.45, VT = 0.18, XC = L / 2 - 0.08, DEMI = 0.05;
       const g = groupe(0.62, 0, 0.32);
       const cadre = mat(0x6f7a82, { metalness: 0.5, roughness: 0.45 }), caout = mat(0x2a2d30, { roughness: 0.9 });
@@ -608,6 +655,10 @@
       const sens = moteurs[tapis.n].vitesse;
       const a = sens < -0.05 ? tapis.L / 2 - 0.12 : -tapis.L / 2 + 0.07;          // en amont du sens de marche
       if (tapis.articles.some(x => Math.abs(x.a - a) < 0.11)) return;
+      if (glb) {
+        const m = pieceM.carton.clone(true); m.position.set(a, tapis.HB + 0.035, 0); tapis.g.add(m);
+        cliquable(m, 'ART'); tapis.articles.push({ a, m }); return;
+      }
       const m = groupe(a, tapis.HB + 0.035, 0, tapis.g);
       const carton = boite(0.1, 0.07, 0.1, mat(0xb98a55, { roughness: 0.9 }), 0, 0, 0, m);
       boite(0.102, 0.071, 0.02, mat(0xd7c39a), 0, 0, 0, m);
@@ -616,16 +667,31 @@
     }
     function retirerArticles() {
       if (!tapis) return;
-      for (const x of tapis.articles) { tapis.g.remove(x.m); const i = cliquables.findIndex(c => x.m.children.includes(c)); if (i >= 0) cliquables.splice(i, 1); }
+      for (const x of tapis.articles) { tapis.g.remove(x.m); const i = cliquables.findIndex(c => c === x.m || x.m.children.includes(c)); if (i >= 0) cliquables.splice(i, 1); }
       tapis.articles = [];
     }
     const articleSurCellule = () => !!tapis && tapis.articles.some(x => Math.abs(x.a - tapis.XC) < tapis.DEMI + 0.002);
 
     // ---------------------------------------------------------------- portail coulissant
     const portail = { pos: 0, butee: 0, obstacle: false };
-    let vantail = null, levierFerme = null, levierOuvert = null, faisceau = null, obstacle = null, mFeuP = null, lumFeuP = null;
+    let battants = null, vantail = null, levierFerme = null, levierOuvert = null, faisceau = null, obstacle = null, mFeuP = null, lumFeuP = null;
     if (aPortail || de(['portailOuvert', 'portailFerme', 'cellule']).length) {
-      const pg = groupe(0, 0, 0.78);
+      const pg = groupe(glb ? PORTE.X : 0, 0, glb ? PORTE.Z : 0.78);
+      if (glb) {                                                       // porte automatique à deux battants coulissants (modèle Blender)
+        pg.add(pieceM.porte_magasin);
+        battants = [pieceM.battant_g, pieceM.battant_d]; vantail = battants[1];
+        levierFerme = pieceM.porte_levier_ferme; levierOuvert = pieceM.porte_levier_ouvert;
+        const lf = de(['portailFerme'])[0], lo = de(['portailOuvert'])[0];
+        if (lf) etiquette(repere(lf), -0.95, 2.52, 0.12, pg, 0.033);
+        if (lo) etiquette(repere(lo), 0.95, 2.52, 0.12, pg, 0.033);
+        etiquette('Porte', 0, 2.64, 0.1, pg, 0.035);
+        if (de(['detecteur']).length) {                                // la souris passe devant la porte = quelqu'un passe devant le détecteur de présence
+          zonePres = new T.Mesh(new T.PlaneGeometry(1.9, 1.0), new T.MeshBasicMaterial({ color: 0x2f7fd0, transparent: true, opacity: 0.12, depthWrite: false }));
+          zonePres.rotation.x = -Math.PI / 2; zonePres.position.set(0, 0.03, 0.75); pg.add(zonePres); cliquable(zonePres, 'ZONE');
+          zoneV = new T.Mesh(new T.PlaneGeometry(2.4, 2.1), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); zoneV.position.set(0, 1.05, 0.14); pg.add(zoneV);
+          etiquette('Détecteur ' + repere(de(['detecteur'])[0]) + ' : passez la souris ici', 0, 0.12, 0.75, pg, 0.03);
+        }
+      } else {
       boite(1.3, 0.012, 0.03, mat(0x6f767c, { metalness: 0.5 }), 0.9, 0.006, 0, pg);
       for (const x of [0.32, 0.94]) boite(0.05, 0.42, 0.05, mat(0x3a4146, { metalness: 0.4 }), x, 0.21, 0.07, pg);
       vantail = groupe(0.355, 0.03, 0, pg);
@@ -652,22 +718,38 @@
       };
       levierFerme = fdcPortail(0.34, de(['portailFerme'])[0]);
       levierOuvert = fdcPortail(0.92, de(['portailOuvert'])[0]);
+      }
       const lCel = de(['cellule'])[0];
       if (lCel) {
-        for (const x of [0.32, 0.94]) { const c = boite(0.04, 0.07, 0.035, mat(0x2a3034), x, 0.12, 0.115, pg); cliquable(c, lCel.rep); }
-        faisceau = cylindre(0.002, 0.58, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.55 }), 0.63, 0.12, 0.115, pg, 'x', 6);
-        etiquette(repere(lCel), 0.32, 0.2, 0.14, pg, 0.033);
-        obstacle = boite(0.16, 0.14, 0.32, mat(0xb98a55, { roughness: 0.9 }), 0.6, 0.07, 0.1, pg); obstacle.visible = false;
+        if (glb) {
+          cliquable(pieceM.porte_cellule_1, lCel.rep); cliquable(pieceM.porte_cellule_2, lCel.rep);
+          faisceau = cylindre(0.002, 1.35, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.55 }), 0, 0.12, 0.2, pg, 'x', 6);
+          etiquette(repere(lCel), 0, 0.55, 0.2, pg, 0.033);
+          obstacle = boite(0.16, 0.14, 0.16, mat(0xb98a55, { roughness: 0.9 }), 0, 0.07, 0.2, pg);
+        } else {
+          for (const x of [0.32, 0.94]) { const c = boite(0.04, 0.07, 0.035, mat(0x2a3034), x, 0.12, 0.115, pg); cliquable(c, lCel.rep); }
+          faisceau = cylindre(0.002, 0.58, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.55 }), 0.63, 0.12, 0.115, pg, 'x', 6);
+          etiquette(repere(lCel), 0.32, 0.2, 0.14, pg, 0.033);
+          obstacle = boite(0.16, 0.14, 0.32, mat(0xb98a55, { roughness: 0.9 }), 0.6, 0.07, 0.1, pg);
+        }
+        obstacle.visible = false;
       }
       const lFeu = de(['feu'])[0];
       if (lFeu) {
-        mFeuP = new T.MeshStandardMaterial({ color: 0xf5a623, emissive: 0xff8c00, emissiveIntensity: 0, transparent: true, opacity: 0.9, roughness: 0.3 });
-        const f = new T.Mesh(new T.CylinderGeometry(0.03, 0.035, 0.07, 20), mFeuP); f.position.set(0.94, 0.46, 0.07); pg.add(f);
-        lumFeuP = new T.PointLight(0xff9a1a, 0, 1.2, 2); lumFeuP.position.set(0.94, 0.5, 0.12); pg.add(lumFeuP);
-        etiquette(repere(lFeu), 0.94, 0.55, 0.07, pg, 0.033);
+        if (glb) {                                                     // le feu orange est dans le modèle ; son matériau est animé par la page
+          mFeuP = mFeuGlb;
+          lumFeuP = new T.PointLight(0xff9a1a, 0, 2, 2); lumFeuP.position.set(1.0, 2.55, 0.12); pg.add(lumFeuP);
+          etiquette(repere(lFeu), 1.0, 2.7, 0, pg, 0.033);
+        } else {
+          mFeuP = new T.MeshStandardMaterial({ color: 0xf5a623, emissive: 0xff8c00, emissiveIntensity: 0, transparent: true, opacity: 0.9, roughness: 0.3 });
+          const f = new T.Mesh(new T.CylinderGeometry(0.03, 0.035, 0.07, 20), mFeuP); f.position.set(0.94, 0.46, 0.07); pg.add(f);
+          lumFeuP = new T.PointLight(0xff9a1a, 0, 1.2, 2); lumFeuP.position.set(0.94, 0.5, 0.12); pg.add(lumFeuP);
+          etiquette(repere(lFeu), 0.94, 0.55, 0.07, pg, 0.033);
+        }
         pieces[lFeu.rep] = { mFeu: mFeuP, lum: lumFeuP };
       }
-      irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [1.0, 0.012, 0.66], [1.0, 0.012, 0.68]]);
+      if (glb) irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [PORTE.X, 0.012, 0.66], [PORTE.X, 0.012, PORTE.Z + 0.12]]);
+      else irl([[-0.58, 0.96, 0.16], [-0.58, 0.012, 0.16], [-0.58, 0.012, 0.66], [1.0, 0.012, 0.66], [1.0, 0.012, 0.68]]);
     }
 
     // ---------------------------------------------------------------- volet roulant (fenêtre sur le panneau, en bas à droite)
@@ -838,11 +920,11 @@
       for (const n of numsMoteurs) {
         const m = moteurs[n];
         m.disque.rotation.x = -m.angle;
-        m.flecheRot.visible = Math.abs(m.vitesse) > 0.05;
+        m.flecheRot.visible = !m.tapisGlb && Math.abs(m.vitesse) > 0.05;
         m.plan.scale.x = m.vitesse < 0 ? -1 : 1;
-        const sens = m.vitesse > 0.05 ? 'AVANT ↻' : m.vitesse < -0.05 ? 'ARRIÈRE ↺' : 'arrêt';
+        const tg = m.tapisGlb, sens = m.vitesse > 0.05 ? (tg ? 'AVANCE →' : 'AVANT ↻') : m.vitesse < -0.05 ? (tg ? 'RECULE ←' : 'ARRIÈRE ↺') : 'arrêt';
         if (m.et.userData.texte !== sens) {
-          const neuf = etiquette(m.nom + ' · ' + sens, 0, 0.2, 0, m.mo, 0.04, sens === 'arrêt' ? 'rgba(28,34,38,.82)' : 'rgba(30,125,58,.9)');
+          const neuf = etiquette((tg ? 'Tapis' : m.nom) + ' · ' + sens, 0, 0.2, 0, m.mo, 0.04, sens === 'arrêt' ? 'rgba(28,34,38,.82)' : 'rgba(30,125,58,.9)');
           neuf.userData.texte = sens; neuf.visible = m.et.visible;
           m.mo.remove(m.et); etiquettes.splice(etiquettes.indexOf(m.et), 1);
           m.et = neuf;
@@ -852,9 +934,10 @@
         tapis.rayures.forEach((r, k) => { r.position.x = -tapis.L / 2 + ((((k * tapis.L / tapis.NS + tapis.pos) % tapis.L) + tapis.L) % tapis.L); });
         for (const x of tapis.articles) x.m.position.x = x.a;
         if (tapis.faisceau) tapis.faisceau.visible = !articleSurCellule();
+        if (tapis.fleche) { const v = moteurs[tapis.n].vitesse; tapis.fleche.visible = Math.abs(v) > 0.05; tapis.fleche.scale.x = v < 0 ? -1 : 1; }
       }
       if (vantail) {
-        vantail.position.x = 0.355 + 0.55 * portail.pos;
+        if (battants) { battants[0].position.x = -0.58 * portail.pos; battants[1].position.x = 0.58 * portail.pos; } else vantail.position.x = 0.355 + 0.55 * portail.pos;
         levierFerme.rotation.z = portail.pos <= 0.005 ? -0.6 : 0;
         levierOuvert.rotation.z = portail.pos >= 0.995 ? 0.6 : 0;
         if (obstacle) { obstacle.visible = portail.obstacle; faisceau.visible = !portail.obstacle; }
@@ -866,7 +949,8 @@
       }
       nuit = entreesF.some(l => l.type === 'crepuscule' && etat.bascules[l.rep]);
       ambiance.intensity = nuit ? 0.22 : 0.85; soleil.intensity = nuit ? 0.12 : 0.75; contre.intensity = nuit ? 0.05 : 0.25;
-      scene.background = new T.Color(nuit ? 0x1a2230 : 0xdfe5e8);
+      scene.background = new T.Color(nuit ? 0x1a2230 : glb ? 0xf1ead9 : 0xdfe5e8);
+      if (zonePres) zonePres.material.opacity = de(['detecteur']).some(l => performance.now() < (etat.impulsions[l.rep] || 0)) ? 0.5 : 0.12;
     }
 
     // écran de l'automate dans le coffret : lignes = [[texte, inversé], …] par ligne
@@ -906,12 +990,21 @@
     });
     const relacher = () => { if (enCours) appui(enCours, false); enCours = null; ctrl.enabled = true; };
     global.addEventListener('pointerup', relacher); global.addEventListener('pointercancel', relacher);
-    rendu.domElement.addEventListener('pointermove', e => { if (!e.buttons) rendu.domElement.style.cursor = viser(e) ? 'pointer' : 'grab'; });
+    rendu.domElement.addEventListener('pointermove', e => {
+      if (zonePres && !e.buttons) {                                  // la souris passe devant la porte : les détecteurs de présence voient quelqu'un
+        const r = rendu.domElement.getBoundingClientRect();
+        souris.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        rayon.setFromCamera(souris, camera);
+        if (rayon.intersectObjects([zonePres, zoneV])[0]) for (const l of de(['detecteur'])) etat.impulsions[l.rep] = performance.now() + 700;
+      }
+      if (!e.buttons) rendu.domElement.style.cursor = viser(e) ? 'pointer' : 'grab';
+    });
     function appui(rep, v) { etat.appuis[rep] = v; if (v) finAppui[rep] = performance.now() + 150; }
     function clic(cmd) {
       if (cmd.startsWith('DISJ:')) { const d = disj.find(x => 'DISJ:' + x.id === cmd); if (d) d.ok = true; return; }
       if (cmd === 'TAPIS') { poserArticle(); return; }
       if (cmd === 'ART') { retirerArticles(); return; }
+      if (cmd === 'ZONE') { for (const l of de(['detecteur'])) etat.impulsions[l.rep] = performance.now() + DUREE_PRESENCE; return; }
       const l = parRep[cmd]; if (!l) return;
       if (l.type === 'celluleTapis') { if (tapis && tapis.articles.length) retirerArticles(); else poserArticle(); return; }
       const c = ENTREES[l.type].commande;
@@ -934,6 +1027,11 @@
     if (vantail) VUES.portail = [[0.75, 0.75, 1.95], [0.75, 0.12, 0.78]];
     if (tapis) VUES.tapis = [[0.62, 0.95, 1.25], [0.62, 0.45, 0.32]];
     if (tapis && VUES.moteur) VUES.moteur = [[0.55, 0.78, 0.95], [-0.05, 0.52, 0.32]];
+    if (glb) {
+      VUES.ensemble = [[1.5, 1.6, 5.6], [1.45, 1.05, 0.3]];
+      if (tapis) { VUES.tapis = [[0.62, 1.2, 1.9], [0.62, 0.68, 0.32]]; if (VUES.moteur) VUES.moteur = VUES.tapis; }
+      if (battants) VUES.portail = [[PORTE.X, 1.4, 4.6], [PORTE.X, 1.15, PORTE.Z]];
+    }
     if (tablier) VUES.volet = [[0.95, 1.0, 1.3], [0.95, 0.95, 0.0]];
     let anim = null;
     function vue(nom) {
