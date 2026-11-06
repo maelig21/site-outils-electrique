@@ -112,3 +112,8 @@ create policy "exercices : gestion par le formateur" on public.exercices_assigne
 alter table public.groupes alter column applications set default '{knx,logo,zelio,automatisme,maquettes,electriques,etiquettes,exercices}';
 -- Pour l'activer dans les groupes déjà créés :
 update public.groupes set applications = array_append(applications, 'exercices') where not ('exercices' = any(applications));
+
+-- La page « Alarmes incendie et intrusion » est ajoutée par défaut aux nouveaux groupes.
+alter table public.groupes alter column applications set default '{knx,logo,zelio,automatisme,maquettes,electriques,etiquettes,exercices,alarmes}';
+-- Pour l'activer dans les groupes déjà créés :
+-- update public.groupes set applications = array_append(applications, 'alarmes') where not ('alarmes' = any(applications));

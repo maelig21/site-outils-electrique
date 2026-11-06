@@ -25,7 +25,7 @@
   :root {
     --barre: #1F2529; --barre-txt: #B9C3C7; --fond: #EDF1F4; --surface: #FAFBFA; --surface-2: #F3F6F8;
     --texte: #1C2226; --texte-2: #5B666C; --ligne: #D6DEE4; --vert: #23704A; --vert-2: #2E8A5C; --accent: #E8A317;
-    --c-knx: #F29F05; --c-logo: #0E9AA7; --c-zelio: #8E5BD0; --c-auto: #D0573A; --c-maq: #2F7DE1; --c-elec: #1FA35B; --c-eti: #D6336C; --c-exo: #5B6B7A; --h: 56px;
+    --c-knx: #F29F05; --c-logo: #0E9AA7; --c-zelio: #8E5BD0; --c-auto: #D0573A; --c-maq: #2F7DE1; --c-elec: #1FA35B; --c-eti: #D6336C; --c-ala: #D0342C; --c-exo: #5B6B7A; --h: 56px;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -147,6 +147,7 @@
     <button data-aller="maquettes" style="--c:var(--c-maq)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/></svg></i><span>Schémas de maquettes</span></button>
     <button data-aller="electriques" style="--c:var(--c-elec)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7M2 12h5M17 12h5"/></svg></i><span>Schémas électriques</span></button>
     <button data-aller="etiquettes" style="--c:var(--c-eti)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="8" width="18" height="8" rx="1"/><path d="M8 8v8M13 8v8"/></svg></i><span>Étiquettes de tableau</span></button>
+    <button data-aller="alarmes" style="--c:var(--c-ala)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 17V11a6 6 0 0112 0v6l2 2H4z"/><path d="M10 21h4"/></svg></i><span>Alarmes</span></button>
     <button data-aller="exercices" style="--c:var(--c-exo)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg></i><span>Exercices</span></button>
     <button data-aller="espace" style="--c:#5B666C"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></i><span id="espace-nom">Mon espace</span></button>
   </nav>
@@ -214,6 +215,13 @@
           <ul><li>Rangées et appareils en modules de 17,5 mm</li><li>Taille réelle garantie à l'impression (A4)</li><li>Barre de contrôle de 100 mm</li></ul>
           <button class="bouton" data-aller="etiquettes">Ouvrir les étiquettes</button>
         </article>
+        <article class="carte" style="--c:var(--c-ala)">
+          <div class="ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 17V11a6 6 0 0112 0v6l2 2H4z"/><path d="M10 21h4"/></svg></div>
+          <h2>Alarmes incendie et intrusion</h2>
+          <p>Comprendre le rôle de chaque appareil, le placer au bon endroit sur le plan d'un bâtiment et le câbler à la centrale. <b>Esquisse</b> : le contenu sera remplacé par le cours.</p>
+          <ul><li>Alarme incendie : centrale, détecteurs, déclencheurs, diffuseurs</li><li>Alarme intrusion : centrale, clavier, contacts, détecteurs, sirènes</li><li>Implantation sur plan et câblage des bornes, avec vérification</li></ul>
+          <button class="bouton" data-aller="alarmes">Ouvrir les alarmes</button>
+        </article>
         <article class="carte" style="--c:var(--c-exo)">
           <div class="ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg></div>
           <h2>Exercices</h2>
@@ -257,6 +265,7 @@
   <section class="vue" id="maquettes"data-src="applications/schemas-maquettes.html" data-titre="Schémas de maquettes"></section>
   <section class="vue" id="electriques" data-src="applications/schemas-electriques.html" data-titre="Schémas électriques"></section>
   <section class="vue" id="etiquettes" data-src="applications/etiquettes-tableau.html" data-titre="Étiquettes de tableau"></section>
+  <section class="vue" id="alarmes" data-src="applications/alarmes.html" data-titre="Alarmes incendie et intrusion"></section>
   <section class="vue" id="exercices" data-src="applications/exercices.html" data-titre="Exercices"></section>
   <section class="vue" id="espace" data-titre="Mon espace"><div class="page"><div id="espace-page"><p class="intro">Chargement…</p></div></div></section>
 </main>
@@ -386,7 +395,7 @@
   async function action(f) { occupe(true); signaler(''); try { await f(); } catch (e) { signaler(e.message, true); } occupe(false); }
 
   // ------------------------------------------------------------------ accès aux applications (choisi par le formateur pour chaque groupe)
-  const APPS = [['knx', 'Maquette KNX'], ['logo', 'Maquette LOGO!'], ['zelio', 'Maquette Zelio'], ['automatisme', 'Schémas d\'automatisme'], ['maquettes', 'Schémas de maquettes'], ['electriques', 'Schémas électriques'], ['etiquettes', 'Étiquettes de tableau'], ['exercices', 'Exercices']];
+  const APPS = [['knx', 'Maquette KNX'], ['logo', 'Maquette LOGO!'], ['zelio', 'Maquette Zelio'], ['automatisme', 'Schémas d\'automatisme'], ['maquettes', 'Schémas de maquettes'], ['electriques', 'Schémas électriques'], ['etiquettes', 'Étiquettes de tableau'], ['alarmes', 'Alarmes incendie et intrusion'], ['exercices', 'Exercices']];
   // Mur de connexion : sans compte, seule la page « Mon espace » (connexion) est accessible.
   // Un apprenant connecté ne voit que les applications de son groupe ; les formateurs voient tout.
   // (Protection de l'affichage seulement : les fichiers du site restent atteignables par leur adresse directe.)
@@ -612,8 +621,8 @@
 
 </script>
 <script>
-  // navigation : #accueil, #knx, #logo, #zelio, #automatisme, #maquettes, #electriques, #etiquettes, #exercices, #espace
-  const VUES = ['accueil', 'knx', 'logo', 'zelio', 'automatisme', 'maquettes', 'electriques', 'etiquettes', 'exercices', 'espace'];
+  // navigation : #accueil, #knx, #logo, #zelio, #automatisme, #maquettes, #electriques, #etiquettes, #alarmes, #exercices, #espace
+  const VUES = ['accueil', 'knx', 'logo', 'zelio', 'automatisme', 'maquettes', 'electriques', 'etiquettes', 'alarmes', 'exercices', 'espace'];
   const seul = document.getElementById('seul');
   function afficher(id) {
     if (!VUES.includes(id) || (window.Espace && !Espace.autorise(id))) id = (window.Espace && !Espace.autorise('accueil')) ? 'espace' : 'accueil';

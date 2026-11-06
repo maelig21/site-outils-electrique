@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alarmes incendie et intrusion</title>
+<!--
+  Alarmes incendie et intrusion : ESQUISSE pédagogique (premier jet, à compléter avec le cours du collègue).
+  Trois activités : « Comprendre » (les composants d'un système et leur rôle), « Implanter » (placer les appareils sur le plan d'un bâtiment),
+  « Câbler » (relier les bornes de la centrale et des appareils).
+  Tout le contenu (composants, plan, règles de pose, schémas de câblage) est dans l'objet CONTENU ci-dessous : pour reprendre exactement le cours,
+  il suffit de modifier ces données, sans toucher au code. Les textes marqués « à valider » sont génériques, rédigés sans le cours.
+  FICHIER GÉNÉRÉ par sources/alarmes/assembler.ps1 : modifier alarmes-modele.html.
+-->
+<style>
+/*POLICES*/
+  :root {
+    --bar: #1F2529; --bar-ink: #B9C3C7; --bg: #EDF1F4; --surface: #FAFBFA; --surface-2: #F3F6F8; --text: #1C2226; --text-2: #5B666C;
+    --line: #D6DEE4; --accent: #E8A317; --err: #B3261E; --err-bg: #FBE9E7; --ok: #1E7D3A; --ok-bg: #E4F3E8; --warn-bg: #FFF4D6;
+    --inc: #D0342C; --int: #2F5DA8; --sys: var(--inc);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bar: #151A1D; --bg: #111517; --surface: #191F22; --surface-2: #20272B; --text: #E6ECEA; --text-2: #9AA7AD; --line: #2C363B;
+      --err: #FF8A80; --err-bg: #3A1E1B; --ok: #6CD08A; --ok-bg: #1B3022; --warn-bg: #3A3118; --inc: #FF6F66; --int: #7FA6EE;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: Barlow, Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; display: flex; flex-direction: column; overflow-x: hidden; }
+  button { font: inherit; color: inherit; }
+  h2, h3, .titre { font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-weight: 600; }
+  .barre { background: var(--bar); color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; flex: none; }
+  .barre .titre { font-size: 19px; margin-right: 8px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 7px 12px; cursor: pointer; font-weight: 600; }
+  .btn:hover { border-color: var(--accent); }
+  .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #1C2226; }
+  .barre .btn { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); color: #fff; }
+  .barre .btn[aria-pressed="true"] { background: var(--accent); color: #1C2226; border-color: var(--accent); }
+  .barre .sep { width: 1px; height: 24px; background: rgba(255,255,255,.2); margin: 0 4px; }
+  .esquisse { background: var(--warn-bg); border-bottom: 1px solid var(--line); padding: 7px 16px; font-size: 13.5px; }
+  .principal { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; max-width: 1300px; width: 100%; margin: 0 auto; }
+  .carte { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+  .carte h2 { margin: 0 0 8px; font-size: 20px; }
+  .carte h3 { margin: 12px 0 6px; font-size: 16px; }
+  .note { color: var(--text-2); font-size: 13.5px; line-height: 1.4; }
+  .valider { display: inline-block; background: var(--warn-bg); border-radius: 6px; padding: 0 6px; font-size: 12px; font-weight: 700; color: var(--text-2); margin-left: 6px; white-space: nowrap; }
+  .deux { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 900px) { .deux { grid-template-columns: 1fr; } }
+  svg { display: block; width: 100%; height: auto; }
+
+  /* Comprendre */
+  .schema .comp { cursor: pointer; }
+  .schema .comp rect.cadre { fill: var(--surface); stroke: var(--sys); stroke-width: 2; }
+  .schema .comp:hover rect.cadre, .schema .comp.sel rect.cadre { fill: var(--warn-bg); stroke-width: 3.5; }
+  .schema text { font-family: Barlow, Arial, sans-serif; fill: var(--text); }
+  .schema .lien { stroke: var(--text-2); stroke-width: 2; fill: none; }
+  .schema .lien.al { stroke: var(--sys); stroke-dasharray: 6 4; }
+  .fiche-comp dt { font-weight: 700; margin-top: 8px; }
+  .fiche-comp dd { margin: 2px 0 0; line-height: 1.4; }
+
+  /* Implanter */
+  .palette { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .pal { display: inline-flex; align-items: center; gap: 8px; border: 2px solid var(--line); background: var(--surface); border-radius: 10px; padding: 6px 10px; cursor: pointer; font-weight: 600; }
+  .pal[aria-pressed="true"] { border-color: var(--sys); background: var(--warn-bg); }
+  .pal svg { width: 26px; height: 26px; flex: none; }
+  .plan .salle { fill: var(--surface-2); stroke: var(--text-2); stroke-width: 3; }
+  .plan .salle.manque { fill: var(--err-bg); }
+  .plan .salle.ok { fill: var(--ok-bg); }
+  .plan text.nom { font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-size: 17px; fill: var(--text-2); pointer-events: none; font-weight: 600; }
+  .plan .ouv { stroke: var(--bg); stroke-width: 7; stroke-linecap: butt; }
+  .plan .porte { stroke: var(--text-2); stroke-width: 3; fill: none; }
+  .plan .fen { stroke: #4A9FD8; stroke-width: 5; }
+  .plan .poste { cursor: pointer; }
+  .plan .poste:hover { opacity: .7; }
+  .resultat li { margin: 4px 0; }
+  .resultat .ok { color: var(--ok); font-weight: 600; }
+  .resultat .ko { color: var(--err); font-weight: 600; }
+  ul.reset { list-style: none; padding: 0; margin: 0; }
+
+  /* Câbler */
+  .cabl .boite { fill: var(--surface); stroke: var(--text-2); stroke-width: 2; }
+  .cabl .boite.centrale { stroke: var(--sys); stroke-width: 3; }
+  .cabl text { font-family: Barlow, Arial, sans-serif; fill: var(--text); pointer-events: none; }
+  .cabl .nomb { font-weight: 700; font-size: 15px; }
+  .cabl .born { font-size: 13px; }
+  .cabl .borne { fill: var(--surface); stroke: var(--text); stroke-width: 2.4; cursor: pointer; }
+  .cabl .borne:hover { fill: var(--accent); }
+  .cabl .borne.sel { fill: var(--accent); stroke-width: 4; }
+  .cabl .fil { fill: none; stroke-width: 4; stroke-linecap: round; cursor: pointer; }
+  .cabl .fil:hover { stroke-width: 7; }
+  .cabl .sol { fill: none; stroke: var(--ok); stroke-width: 3; stroke-dasharray: 8 6; opacity: .85; }
+  .cabl .fil.faux { stroke-dasharray: 3 7; }
+  .liste-m { margin: 8px 0 0; padding-left: 20px; }
+  .liste-m .ko { color: var(--err); } .liste-m .ok { color: var(--ok); }
+  select { border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; background: var(--surface); }
+  @media print { .barre, .esquisse { display: none; } .principal { overflow: visible; } }
+</style>
+</head>
+<body>
+<header class="barre">
+  <span class="titre">🔔 Alarmes incendie et intrusion</span>
+  <button class="btn" id="sys-incendie" aria-pressed="true">🔥 Incendie</button>
+  <button class="btn" id="sys-intrusion" aria-pressed="false">🚨 Intrusion</button>
+  <span class="sep"></span>
+  <button class="btn" id="mode-comprendre" aria-pressed="true">1 · Comprendre</button>
+  <button class="btn" id="mode-implanter" aria-pressed="false">2 · Implanter</button>
+  <button class="btn" id="mode-cabler" aria-pressed="false">3 · Câbler</button>
+</header>
+<div class="esquisse"><b>Esquisse.</b> Premier jet pédagogique : les textes, repères de bornes et règles de pose sont génériques (« à valider ») et seront remplacés par le contenu exact du cours.</div>
+<main class="principal" id="principal"></main>
+
+<script>
+// ======================================================================================================================
+// CONTENU PÉDAGOGIQUE : tout ce qui est propre au cours est ici. Les textes marqués v: true s'affichent avec « à valider ».
+// ======================================================================================================================
+const CONTENU = {
+  incendie: {
+    nom: 'Alarme incendie', couleur: '#D0342C',
+    intro: 'Un système d\'alarme incendie détecte un début de feu, prévient les occupants et commande les moyens de mise en sécurité. Il se compose d\'une centrale, de détecteurs automatiques et de déclencheurs manuels reliés à la centrale par des boucles, d\'organes d\'alarme sonores, et d\'une alimentation avec batterie de secours.',
+    // schéma de principe : cases placées dans un repère 720 x 360 ; liens entre cases
+    schema: {
+      cases: [
+        { id: 'centrale', x: 270, y: 120, w: 170, h: 90, t: ['Centrale', 'd\'alarme incendie'] },
+        { id: 'alim', x: 20, y: 120, w: 150, h: 90, t: ['Alimentation', 'et batterie'] },
+        { id: 'detecteurs', x: 540, y: 20, w: 160, h: 80, t: ['Détecteurs', 'automatiques'] },
+        { id: 'dm', x: 540, y: 140, w: 160, h: 80, t: ['Déclencheurs', 'manuels'] },
+        { id: 'diffuseur', x: 540, y: 260, w: 160, h: 80, t: ['Diffuseurs', 'sonores'] },
+      ],
+      liens: [['alim', 'centrale', 'Secteur + batterie'], ['centrale', 'detecteurs', 'Boucle de détection'], ['centrale', 'dm', 'Boucle de détection'], ['centrale', 'diffuseur', 'Ligne d\'alarme']],
+    },
+    composants: {
+      centrale: { nom: 'Centrale d\'alarme incendie', role: 'Reçoit les informations des détecteurs et des déclencheurs, signale le lieu de l\'alarme et commande les diffuseurs sonores.', pose: 'Dans un local ou un endroit surveillé et facile d\'accès pour les secours, près de l\'entrée principale.', cable: 'Reliée au secteur, à sa batterie, à chaque boucle de détection et à la ligne des diffuseurs.', v: true },
+      alim: { nom: 'Alimentation et batterie de secours', role: 'Alimente la centrale et prend le relais en cas de coupure du secteur.', pose: 'Dans ou à côté de la centrale.', cable: 'Secteur (phase, neutre, terre) vers la centrale ; batterie sur les bornes prévues (respecter + et −).', v: true },
+      detecteurs: { nom: 'Détecteurs automatiques (fumée, chaleur)', role: 'Détectent automatiquement un début d\'incendie (fumées, élévation de température).', pose: 'Au plafond des locaux et des circulations, à l\'écart des obstacles ; le détecteur adapté dépend du local.', cable: 'Sur une boucle de détection : un détecteur après l\'autre ; une résistance de fin de ligne ferme la boucle (boucle conventionnelle).', v: true },
+      dm: { nom: 'Déclencheurs manuels', role: 'Permettent à une personne de donner l\'alarme en brisant ou en pressant le dispositif.', pose: 'Près des issues et des escaliers, à hauteur d\'homme, bien visibles et accessibles.', cable: 'Sur une boucle de détection, comme les détecteurs.', v: true },
+      diffuseur: { nom: 'Diffuseurs sonores (sirènes)', role: 'Avertissent les occupants par un signal sonore.', pose: 'Répartis pour que le signal soit audible dans tout le bâtiment, y compris les circulations.', cable: 'Sur la ligne d\'alarme de la centrale (+ et −) ; respecter la polarité.', v: true },
+    },
+    plan: {
+      appareils: [
+        { id: 'centrale', nom: 'Centrale', couleur: '#D0342C', forme: 'carre', max: 1 },
+        { id: 'fumee', nom: 'Détecteur de fumée', couleur: '#B5651D', forme: 'rond' },
+        { id: 'dm', nom: 'Déclencheur manuel', couleur: '#E02020', forme: 'carre-petit' },
+        { id: 'diffuseur', nom: 'Diffuseur sonore', couleur: '#E8A317', forme: 'triangle' },
+      ],
+      regles: [
+        { txt: 'La centrale est placée dans l\'entrée ou le local technique', test: p => p.nb('centrale', ['entree', 'technique']) >= 1 && p.nb('centrale') === 1 },
+        { txt: 'Chaque local et circulation a au moins un détecteur de fumée', test: p => ['bureau', 'atelier', 'stockage', 'entree', 'couloir'].every(s => p.nb('fumee', [s]) >= 1), salles: s => ['bureau', 'atelier', 'stockage', 'entree', 'couloir'].includes(s) && 'fumee' },
+        { txt: 'Un déclencheur manuel près de chaque issue (entrée et local technique)', test: p => p.nb('dm', ['entree']) >= 1 && p.nb('dm', ['technique']) >= 1 },
+        { txt: 'Au moins un diffuseur sonore dans le couloir et un dans l\'atelier', test: p => p.nb('diffuseur', ['couloir']) >= 1 && p.nb('diffuseur', ['atelier']) >= 1 },
+        { txt: 'Le local technique a un détecteur (fumée)', test: p => p.nb('fumee', ['technique']) >= 1 },
+      ],
+      v: true,
+    },
+    cablages: [
+      { id: 'boucle', titre: 'Boucle de détection (conventionnelle)', consigne: 'Relie la centrale, les deux détecteurs, le déclencheur manuel et la résistance de fin de ligne : la boucle part de la centrale, passe par chaque appareil à la suite, et se termine par la résistance de fin de ligne.', v: true,
+        boites: [
+          { id: 'c', nom: 'Centrale', centrale: true, x: 30, y: 40, w: 150, bornes: [['b+', 'Boucle +', 'r'], ['b-', 'Boucle −', 'r']] },
+          { id: 'd1', nom: 'Détecteur 1', x: 270, y: 20, w: 150, bornes: [['e+', 'Entrée +', 'l'], ['e-', 'Entrée −', 'l'], ['s+', 'Sortie +', 'r'], ['s-', 'Sortie −', 'r']] },
+          { id: 'd2', nom: 'Détecteur 2', x: 270, y: 150, w: 150, bornes: [['e+', 'Entrée +', 'l'], ['e-', 'Entrée −', 'l'], ['s+', 'Sortie +', 'r'], ['s-', 'Sortie −', 'r']] },
+          { id: 'dm', nom: 'Déclencheur manuel', x: 270, y: 280, w: 150, bornes: [['e+', 'Entrée +', 'l'], ['e-', 'Entrée −', 'l'], ['s+', 'Sortie +', 'r'], ['s-', 'Sortie −', 'r']] },
+          { id: 'f', nom: 'Fin de ligne (R)', x: 540, y: 150, w: 130, bornes: [['+', 'Borne +', 'l'], ['-', 'Borne −', 'l']] },
+        ],
+        attendus: [['c.b+', 'd1.e+'], ['c.b-', 'd1.e-'], ['d1.s+', 'd2.e+'], ['d1.s-', 'd2.e-'], ['d2.s+', 'dm.e+'], ['d2.s-', 'dm.e-'], ['dm.s+', 'f.+'], ['dm.s-', 'f.-']] },
+      { id: 'diffuseurs', titre: 'Ligne des diffuseurs sonores', consigne: 'Relie la sortie « diffuseurs » de la centrale aux deux diffuseurs sonores en respectant la polarité (+ avec +, − avec −).', v: true,
+        boites: [
+          { id: 'c', nom: 'Centrale', centrale: true, x: 30, y: 60, w: 150, bornes: [['d+', 'Diffuseurs +', 'r'], ['d-', 'Diffuseurs −', 'r']] },
+          { id: 's1', nom: 'Diffuseur 1', x: 330, y: 30, w: 150, bornes: [['+', 'Borne +', 'l'], ['-', 'Borne −', 'l'], ['p+', 'Suite +', 'r'], ['p-', 'Suite −', 'r']] },
+          { id: 's2', nom: 'Diffuseur 2', x: 330, y: 200, w: 150, bornes: [['+', 'Borne +', 'l'], ['-', 'Borne −', 'l']] },
+        ],
+        attendus: [['c.d+', 's1.+'], ['c.d-', 's1.-'], ['s1.p+', 's2.+'], ['s1.p-', 's2.-']] },
+      { id: 'alim', titre: 'Alimentation secteur et batterie', consigne: 'Relie le secteur (phase, neutre, terre) et la batterie à la centrale.', v: true,
+        boites: [
+          { id: 'sec', nom: 'Secteur 230 V', x: 20, y: 20, w: 140, bornes: [['l', 'Phase', 'r'], ['n', 'Neutre', 'r'], ['pe', 'Terre', 'r']] },
+          { id: 'c', nom: 'Centrale', centrale: true, x: 320, y: 20, w: 170, bornes: [['l', 'Secteur L', 'l'], ['n', 'Secteur N', 'l'], ['pe', 'Terre', 'l'], ['bat+', 'Batterie +', 'l'], ['bat-', 'Batterie −', 'l']] },
+          { id: 'b', nom: 'Batterie de secours', x: 20, y: 230, w: 140, bornes: [['+', 'Borne +', 'r'], ['-', 'Borne −', 'r']] },
+        ],
+        attendus: [['sec.l', 'c.l'], ['sec.n', 'c.n'], ['sec.pe', 'c.pe'], ['b.+', 'c.bat+'], ['b.-', 'c.bat-']] },
+    ],
+  },
+
+  intrusion: {
+    nom: 'Alarme intrusion', couleur: '#2F5DA8',
+    intro: 'Un système d\'alarme intrusion détecte l\'ouverture d\'un accès ou la présence d\'une personne dans un local protégé, alerte par une sirène et peut prévenir un télésurveilleur. Il se compose d\'une centrale, d\'un clavier de commande, de détecteurs (contacts d\'ouverture, détecteurs infrarouges), de sirènes, d\'une alimentation avec batterie et éventuellement d\'un transmetteur.',
+    schema: {
+      cases: [
+        { id: 'centrale', x: 270, y: 120, w: 170, h: 90, t: ['Centrale', 'd\'alarme intrusion'] },
+        { id: 'clavier', x: 20, y: 20, w: 150, h: 80, t: ['Clavier', 'de commande'] },
+        { id: 'alim', x: 20, y: 140, w: 150, h: 80, t: ['Alimentation', 'et batterie'] },
+        { id: 'transmetteur', x: 20, y: 260, w: 150, h: 80, t: ['Transmetteur', '(téléalarme)'] },
+        { id: 'contact', x: 540, y: 20, w: 160, h: 80, t: ['Contacts', 'd\'ouverture'] },
+        { id: 'ir', x: 540, y: 140, w: 160, h: 80, t: ['Détecteurs', 'infrarouges'] },
+        { id: 'sirene', x: 540, y: 260, w: 160, h: 80, t: ['Sirènes', 'int. / ext.'] },
+      ],
+      liens: [['clavier', 'centrale', 'Bus clavier'], ['alim', 'centrale', 'Secteur + batterie'], ['transmetteur', 'centrale', 'Sortie'], ['centrale', 'contact', 'Zone'], ['centrale', 'ir', 'Zone + alim.'], ['centrale', 'sirene', 'Sortie sirène']],
+    },
+    composants: {
+      centrale: { nom: 'Centrale d\'alarme intrusion', role: 'Surveille les zones, analyse les détections, commande les sirènes et le transmetteur.', pose: 'Dans un local technique ou un endroit discret, à l\'abri des regards.', cable: 'Reliée aux zones des détecteurs, au clavier, aux sirènes et à son alimentation avec batterie.', v: true },
+      clavier: { nom: 'Clavier de commande', role: 'Permet de mettre en marche et d\'arrêter le système avec un code ou un badge.', pose: 'Près de la porte d\'entrée, du côté où l\'on entre.', cable: 'Relié à la centrale (alimentation + et 0 V, et ligne de communication).', v: true },
+      alim: { nom: 'Alimentation et batterie', role: 'Alimente la centrale et ses périphériques, avec une batterie de secours.', pose: 'Dans ou à côté de la centrale.', cable: 'Secteur vers l\'alimentation ; batterie en respectant la polarité.', v: true },
+      transmetteur: { nom: 'Transmetteur', role: 'Prévient à distance (télésurveilleur, téléphone) en cas d\'alarme.', pose: 'Près de la centrale.', cable: 'Relié à la centrale par une sortie dédiée et à la ligne de communication.', v: true },
+      contact: { nom: 'Contacts d\'ouverture', role: 'Détectent l\'ouverture d\'une porte ou d\'une fenêtre (contact magnétique).', pose: 'Sur les ouvrants : une partie sur le dormant, l\'aimant sur l\'ouvrant, très proches fermés.', cable: 'En série dans une zone de la centrale (contact normalement fermé), avec la boucle d\'autoprotection.', v: true },
+      ir: { nom: 'Détecteurs infrarouges (volumétriques)', role: 'Détectent le mouvement d\'une personne dans un local.', pose: 'Dans un angle, à la hauteur indiquée par le fabricant, face aux passages ; pas face à une source de chaleur ou une fenêtre au soleil.', cable: 'Alimentation (+12 V et 0 V), contact d\'alarme sur une zone et contact d\'autoprotection.', v: true },
+      sirene: { nom: 'Sirènes intérieure et extérieure', role: 'Dissuadent et alertent : la sirène extérieure est visible depuis la rue.', pose: 'Sirène intérieure dans une circulation ; sirène extérieure en façade, en hauteur, hors de portée.', cable: 'Sortie sirène de la centrale (+ et −) ; la sirène extérieure auto-alimentée a aussi sa batterie.', v: true },
+    },
+    plan: {
+      appareils: [
+        { id: 'centrale', nom: 'Centrale', couleur: '#2F5DA8', forme: 'carre', max: 1 },
+        { id: 'clavier', nom: 'Clavier', couleur: '#3E7C59', forme: 'carre-petit', max: 1 },
+        { id: 'contact', nom: 'Contact d\'ouverture', couleur: '#8A5CC4', forme: 'rond-petit' },
+        { id: 'ir', nom: 'Détecteur infrarouge', couleur: '#D0342C', forme: 'rond' },
+        { id: 'sirene-int', nom: 'Sirène intérieure', couleur: '#E8A317', forme: 'triangle', max: 1 },
+        { id: 'sirene-ext', nom: 'Sirène extérieure', couleur: '#C4561F', forme: 'triangle', max: 1 },
+      ],
+      regles: [
+        { txt: 'La centrale est dans le local technique', test: p => p.nb('centrale', ['technique']) === 1 && p.nb('centrale') === 1 },
+        { txt: 'Le clavier est dans l\'entrée', test: p => p.nb('clavier', ['entree']) === 1 && p.nb('clavier') === 1 },
+        { txt: 'Un contact d\'ouverture sur la porte d\'entrée (entrée) et un sur chaque pièce à fenêtre (bureau, atelier, stockage)', test: p => ['entree', 'bureau', 'atelier', 'stockage'].every(s => p.nb('contact', [s]) >= 1) },
+        { txt: 'Un détecteur infrarouge dans le couloir et un dans l\'atelier', test: p => p.nb('ir', ['couloir']) >= 1 && p.nb('ir', ['atelier']) >= 1 },
+        { txt: 'La sirène intérieure est dans le couloir', test: p => p.nb('sirene-int', ['couloir']) === 1 },
+        { txt: 'La sirène extérieure est à l\'extérieur, en façade', test: p => p.nb('sirene-ext', ['exterieur']) === 1 },
+      ],
+      v: true,
+    },
+    cablages: [
+      { id: 'zone', titre: 'Zone avec contacts d\'ouverture et autoprotection', consigne: 'Relie les deux contacts d\'ouverture en série sur la zone Z1 de la centrale (borne Z1 puis retour sur COM), puis la boucle d\'autoprotection (AP).', v: true,
+        boites: [
+          { id: 'c', nom: 'Centrale', centrale: true, x: 30, y: 30, w: 150, bornes: [['z1', 'Zone Z1', 'r'], ['com', 'Commun', 'r'], ['ap', 'Autoprotection', 'r'], ['com2', 'Commun AP', 'r']] },
+          { id: 'k1', nom: 'Contact porte', x: 300, y: 20, w: 150, bornes: [['a', 'Contact A', 'l'], ['b', 'Contact B', 'r'], ['ap1', 'AP 1', 'l'], ['ap2', 'AP 2', 'r']] },
+          { id: 'k2', nom: 'Contact fenêtre', x: 300, y: 210, w: 150, bornes: [['a', 'Contact A', 'l'], ['b', 'Contact B', 'r'], ['ap1', 'AP 1', 'l'], ['ap2', 'AP 2', 'r']] },
+        ],
+        attendus: [['c.z1', 'k1.a'], ['k1.b', 'k2.a'], ['k2.b', 'c.com'], ['c.ap', 'k1.ap1'], ['k1.ap2', 'k2.ap1'], ['k2.ap2', 'c.com2']] },
+      { id: 'ir', titre: 'Détecteur infrarouge (alimentation, alarme, autoprotection)', consigne: 'Relie l\'alimentation du détecteur, son contact d\'alarme sur la zone Z2 et son contact d\'autoprotection.', v: true,
+        boites: [
+          { id: 'c', nom: 'Centrale', centrale: true, x: 30, y: 20, w: 150, bornes: [['+', '+12 V', 'r'], ['0', '0 V', 'r'], ['z2', 'Zone Z2', 'r'], ['com', 'Commun', 'r'], ['ap', 'Autoprotection', 'r'], ['com2', 'Commun AP', 'r']] },
+          { id: 'd', nom: 'Détecteur IR', x: 320, y: 20, w: 150, bornes: [['+', '+12 V', 'l'], ['0', '0 V', 'l'], ['al1', 'Alarme 1', 'l'], ['al2', 'Alarme 2', 'l'], ['ap1', 'Autoprot. 1', 'l'], ['ap2', 'Autoprot. 2', 'l']] },
+        ],
+        attendus: [['c.+', 'd.+'], ['c.0', 'd.0'], ['c.z2', 'd.al1'], ['c.com', 'd.al2'], ['c.ap', 'd.ap1'], ['c.com2', 'd.ap2']] },
+      { id: 'sirene', titre: 'Sirène intérieure', consigne: 'Relie la sortie sirène de la centrale à la sirène intérieure en respectant la polarité.', v: true,
+        boites: [
+          { id: 'c', nom: 'Centrale', centrale: true, x: 30, y: 40, w: 150, bornes: [['s+', 'Sirène +', 'r'], ['s-', 'Sirène −', 'r']] },
+          { id: 's', nom: 'Sirène intérieure', x: 320, y: 40, w: 150, bornes: [['+', 'Borne +', 'l'], ['-', 'Borne −', 'l']] },
+        ],
+        attendus: [['c.s+', 's.+'], ['c.s-', 's.-']] },
+      { id: 'alim', titre: 'Alimentation secteur et batterie', consigne: 'Relie le secteur (phase, neutre, terre) et la batterie à la centrale.', v: true,
+        boites: [
+          { id: 'sec', nom: 'Secteur 230 V', x: 20, y: 20, w: 140, bornes: [['l', 'Phase', 'r'], ['n', 'Neutre', 'r'], ['pe', 'Terre', 'r']] },
+          { id: 'c', nom: 'Centrale', centrale: true, x: 320, y: 20, w: 170, bornes: [['l', 'Secteur L', 'l'], ['n', 'Secteur N', 'l'], ['pe', 'Terre', 'l'], ['bat+', 'Batterie +', 'l'], ['bat-', 'Batterie −', 'l']] },
+          { id: 'b', nom: 'Batterie de secours', x: 20, y: 230, w: 140, bornes: [['+', 'Borne +', 'r'], ['-', 'Borne −', 'r']] },
+        ],
+        attendus: [['sec.l', 'c.l'], ['sec.n', 'c.n'], ['sec.pe', 'c.pe'], ['b.+', 'c.bat+'], ['b.-', 'c.bat-']] },
+    ],
+  },
+
+  // plan commun aux deux systèmes : bâtiment de plain-pied, 720 x 420, avec une marge extérieure
+  batiment: {
+    salles: [
+      { id: 'bureau', nom: 'Bureau', x: 40, y: 40, w: 220, h: 190 },
+      { id: 'atelier', nom: 'Atelier', x: 260, y: 40, w: 260, h: 190 },
+      { id: 'stockage', nom: 'Stockage', x: 520, y: 40, w: 180, h: 190 },
+      { id: 'entree', nom: 'Entrée', x: 40, y: 230, w: 200, h: 160 },
+      { id: 'couloir', nom: 'Couloir', x: 240, y: 230, w: 270, h: 160 },
+      { id: 'technique', nom: 'Local technique', x: 510, y: 230, w: 190, h: 160 },
+    ],
+    portes: [[40, 310, 'v', 'Porte d\'entrée'], [700, 310, 'v', 'Issue de secours'], [150, 230, 'h'], [330, 230, 'h'], [510, 310, 'v'], [620, 230, 'h']],
+    fenetres: [[110, 40, 'h'], [370, 40, 'h'], [590, 40, 'h']],
+  },
+};
+
+// ======================================================================================================================
+// CODE
+// ======================================================================================================================
+const $ = s => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const echap = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const NS = 'http://www.w3.org/2000/svg';
+const sv = (tag, attrs, texte) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); if (texte !== undefined) e.textContent = texte; return e; };
+const mem = {
+  lire(k, d) { try { const v = JSON.parse(localStorage.getItem('alarmes:' + k)); return v === null ? d : v; } catch (e) { return d; } },
+  ecrire(k, v) { try { localStorage.setItem('alarmes:' + k, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } },
+};
+const etat = { sys: mem.lire('sys', 'incendie'), mode: mem.lire('mode', 'comprendre') };
+const aValider = v => v ? '<span class="valider" title="Texte générique, à remplacer par le cours">à valider</span>' : '';
+
+function appliquerSysteme() {
+  document.documentElement.style.setProperty('--sys', CONTENU[etat.sys].couleur);
+  $('#sys-incendie').setAttribute('aria-pressed', etat.sys === 'incendie'); $('#sys-intrusion').setAttribute('aria-pressed', etat.sys === 'intrusion');
+  for (const m of ['comprendre', 'implanter', 'cabler']) $('#mode-' + m).setAttribute('aria-pressed', etat.mode === m);
+  mem.ecrire('sys', etat.sys); mem.ecrire('mode', etat.mode);
+  ({ comprendre, implanter, cabler })[etat.mode]();
+}
+
+// ---------------------------------------------------------------------------------------------------- 1 · Comprendre
+function comprendre() {
+  const S = CONTENU[etat.sys], zone = $('#principal'); zone.innerHTML = '';
+  const carte = el('section', 'carte', `<h2>${echap(S.nom)}</h2><p>${echap(S.intro)}</p><p class="note">Cliquez sur un composant du schéma pour voir son rôle, où le poser et comment le câbler.</p>`);
+  zone.appendChild(carte);
+  const deux = el('div', 'deux'); zone.appendChild(deux);
+  const g = el('section', 'carte schema'); deux.appendChild(g);
+  const s = sv('svg', { viewBox: '0 0 720 360', role: 'img', 'aria-label': 'Schéma de principe' }); g.appendChild(s);
+  const cases = Object.fromEntries(S.schema.cases.map(c => [c.id, c]));
+  for (const [a, b, nom] of S.schema.liens) {
+    const A = cases[a], B = cases[b], x1 = A.x + A.w / 2, y1 = A.y + A.h / 2, x2 = B.x + B.w / 2, y2 = B.y + B.h / 2;
+    s.appendChild(sv('line', { x1, y1, x2, y2, class: 'lien' }));
+    const t = sv('text', { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 6, 'text-anchor': 'middle', 'font-size': 12 }, nom); t.setAttribute('fill', 'currentColor'); s.appendChild(t);
+  }
+  const fiche = el('section', 'carte fiche-comp'); deux.appendChild(fiche);
+  const afficher = id => {
+    const c = S.composants[id];
+    fiche.innerHTML = `<h2>${echap(c.nom)} ${aValider(c.v)}</h2><dl><dt>Rôle</dt><dd>${echap(c.role)}</dd><dt>Où le poser</dt><dd>${echap(c.pose)}</dd><dt>Comment le câbler</dt><dd>${echap(c.cable)}</dd></dl>`;
+    for (const x of s.querySelectorAll('.comp')) x.classList.toggle('sel', x.dataset.id === id);
+  };
+  for (const c of S.schema.cases) {
+    const gr = sv('g', { class: 'comp', 'data-id': c.id, tabindex: 0, role: 'button', 'aria-label': c.t.join(' ') });
+    gr.appendChild(sv('rect', { x: c.x, y: c.y, width: c.w, height: c.h, rx: 12, class: 'cadre' }));
+    gr.appendChild(sv('text', { x: c.x + c.w / 2, y: c.y + c.h / 2 - 3, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 700 }, c.t[0]));
+    gr.appendChild(sv('text', { x: c.x + c.w / 2, y: c.y + c.h / 2 + 17, 'text-anchor': 'middle', 'font-size': 14 }, c.t[1]));
+    gr.addEventListener('click', () => afficher(c.id)); gr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); afficher(c.id); } });
+    s.appendChild(gr);
+  }
+  afficher('centrale');
+}
+
+// ---------------------------------------------------------------------------------------------------- 2 · Implanter
+function formeAppareil(ap, cx, cy, tailleBase) {
+  const t = tailleBase, c = ap.couleur, g = sv('g');
+  if (ap.forme === 'carre') g.appendChild(sv('rect', { x: cx - t, y: cy - t, width: 2 * t, height: 2 * t, rx: 3, fill: c, stroke: '#fff', 'stroke-width': 2 }));
+  else if (ap.forme === 'carre-petit') g.appendChild(sv('rect', { x: cx - t * .7, y: cy - t * .7, width: 1.4 * t, height: 1.4 * t, rx: 2, fill: c, stroke: '#fff', 'stroke-width': 2 }));
+  else if (ap.forme === 'rond') g.appendChild(sv('circle', { cx, cy, r: t, fill: c, stroke: '#fff', 'stroke-width': 2 }));
+  else if (ap.forme === 'rond-petit') g.appendChild(sv('circle', { cx, cy, r: t * .65, fill: c, stroke: '#fff', 'stroke-width': 2 }));
+  else g.appendChild(sv('path', { d: `M${cx} ${cy - t} L${cx + t} ${cy + t * .8} L${cx - t} ${cy + t * .8} Z`, fill: c, stroke: '#fff', 'stroke-width': 2 }));
+  return g;
+}
+function implanter() {
+  const S = CONTENU[etat.sys], B = CONTENU.batiment, zone = $('#principal'); zone.innerHTML = '';
+  const cle = 'plan:' + etat.sys;
+  let poses = mem.lire(cle, []), choix = S.plan.appareils[1] ? S.plan.appareils[1].id : S.plan.appareils[0].id;
+  zone.appendChild(el('section', 'carte', `<h2>Implanter les appareils ${aValider(S.plan.v)}</h2><p>Choisissez un appareil dans la palette, puis cliquez sur le plan pour le poser. Cliquez sur un appareil posé pour le retirer. « Vérifier » compare votre implantation aux règles de pose.</p>`));
+  const deux = el('div', 'deux'); zone.appendChild(deux);
+  const gauche = el('section', 'carte'); deux.appendChild(gauche);
+  const pal = el('div', 'palette'); gauche.appendChild(pal);
+  const s = sv('svg', { viewBox: '0 0 740 430', class: 'plan', role: 'img', 'aria-label': 'Plan du bâtiment' }); gauche.appendChild(s);
+  const droite = el('section', 'carte resultat'); deux.appendChild(droite);
+
+  const salleDe = (x, y) => (B.salles.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) || { id: 'exterieur' }).id;
+  const compter = () => ({
+    nb: (id, salles) => poses.filter(p => p.t === id && (!salles || salles.includes(salleDe(p.x, p.y)))).length,
+  });
+  const legende = ap => `<svg viewBox="0 0 30 30" width="26" height="26">${formeAppareil(ap, 15, 15, 10).outerHTML}</svg>`;
+  for (const ap of S.plan.appareils) {
+    const b = el('button', 'pal', `${legende(ap)}<span>${echap(ap.nom)}</span>`); b.setAttribute('aria-pressed', ap.id === choix);
+    b.addEventListener('click', () => { choix = ap.id; for (const x of pal.children) x.setAttribute('aria-pressed', x === b); }); pal.appendChild(b);
+  }
+  const dessiner = (verif) => {
+    s.innerHTML = '';
+    s.appendChild(sv('rect', { x: 0, y: 0, width: 740, height: 430, fill: 'none' }));
+    const t0 = sv('text', { x: 370, y: 20, 'text-anchor': 'middle', 'font-size': 14, fill: 'currentColor', opacity: .6 }, 'Façade (extérieur)'); s.appendChild(t0);
+    for (const r of B.salles) {
+      let cls = 'salle'; if (verif) cls += verif.salles[r.id] === false ? ' manque' : verif.salles[r.id] === true ? ' ok' : '';
+      s.appendChild(sv('rect', { x: r.x, y: r.y, width: r.w, height: r.h, class: cls, 'data-salle': r.id }));
+      s.appendChild(sv('text', { x: r.x + 10, y: r.y + 22, class: 'nom' }, r.nom));
+    }
+    for (const [x, y, o] of B.portes) { const l = o === 'v' ? sv('line', { x1: x, y1: y - 22, x2: x, y2: y + 22, class: 'ouv' }) : sv('line', { x1: x - 22, y1: y, x2: x + 22, y2: y, class: 'ouv' }); s.appendChild(l); }
+    for (const [x, y, o] of B.portes) { s.appendChild(o === 'v' ? sv('path', { d: `M${x} ${y - 22} A22 22 0 0 1 ${x + (x < 300 ? 22 : -22)} ${y}`, class: 'porte' }) : sv('path', { d: `M${x - 22} ${y} A22 22 0 0 0 ${x} ${y + 22}`, class: 'porte' })); }
+    for (const [x, y, o] of B.fenetres) s.appendChild(sv('line', { x1: x - 24, y1: y, x2: x + 24, y2: y, class: 'fen' }));
+    s.appendChild(sv('text', { x: 40, y: 410, 'font-size': 13, fill: 'currentColor', opacity: .7 }, '◀ porte d\'entrée'));
+    s.appendChild(sv('text', { x: 700, y: 410, 'text-anchor': 'end', 'font-size': 13, fill: 'currentColor', opacity: .7 }, 'issue de secours ▶'));
+    poses.forEach((p, i) => {
+      const ap = S.plan.appareils.find(a => a.id === p.t); const g = sv('g', { class: 'poste', 'data-i': i }); g.appendChild(formeAppareil(ap, p.x, p.y, 11));
+      const tt = sv('title'); tt.textContent = ap.nom + ' (cliquer pour retirer)'; g.appendChild(tt);
+      g.addEventListener('click', e => { e.stopPropagation(); poses.splice(i, 1); mem.ecrire(cle, poses); dessiner(null); majResultat(null); });
+      s.appendChild(g);
+    });
+  };
+  s.addEventListener('click', e => {
+    const r = s.getBoundingClientRect(), x = (e.clientX - r.left) * 740 / r.width, y = (e.clientY - r.top) * 430 / r.height;
+    const ap = S.plan.appareils.find(a => a.id === choix);
+    if (ap.max && poses.filter(p => p.t === ap.id).length >= ap.max) { majResultat(null, `Un seul « ${ap.nom} » : retirez d'abord celui qui est posé.`); return; }
+    poses.push({ t: choix, x: Math.round(x), y: Math.round(y) }); mem.ecrire(cle, poses); dessiner(null); majResultat(null);
+  });
+  const majResultat = (verif, message) => {
+    droite.innerHTML = `<h2>Vérification</h2><button class="btn" id="verifier">✔ Vérifier mon implantation</button> <button class="btn" id="vider">🗑 Tout effacer</button>
+      ${message ? `<p class="note">${echap(message)}</p>` : ''}<p class="note">${poses.length} appareil(s) posé(s).</p>${verif ? '<ul class="reset" id="liste-r"></ul>' : ''}`;
+    if (verif) {
+      const ul = $('#liste-r');
+      for (const r of verif.liste) ul.appendChild(el('li', '', `<span class="${r.ok ? 'ok' : 'ko'}">${r.ok ? '✔' : '✖'}</span> ${echap(r.txt)}`));
+      droite.appendChild(el('p', verif.ok ? 'ok' : 'note', verif.ok ? '🎉 Toutes les règles sont respectées.' : 'Les salles en rouge ont encore un appareil à poser.'));
+    }
+    $('#verifier').addEventListener('click', verifier);
+    $('#vider').addEventListener('click', () => { poses = []; mem.ecrire(cle, poses); dessiner(null); majResultat(null); });
+  };
+  const verifier = () => {
+    const p = compter(), liste = S.plan.regles.map(r => ({ txt: r.txt, ok: !!r.test(p) }));
+    const salles = {};
+    for (const r of S.plan.regles) if (r.salles) for (const sa of B.salles) { const ap = r.salles(sa.id); if (ap) salles[sa.id] = (salles[sa.id] !== false) && p.nb(ap, [sa.id]) >= 1; }
+    const v = { liste, ok: liste.every(r => r.ok), salles };
+    dessiner(v); majResultat(v);
+  };
+  dessiner(null); majResultat(null);
+}
+
+// ---------------------------------------------------------------------------------------------------- 3 · Câbler
+function cabler() {
+  const S = CONTENU[etat.sys], zone = $('#principal'); zone.innerHTML = '';
+  let sc = S.cablages.find(c => c.id === mem.lire('scenario:' + etat.sys, '')) || S.cablages[0];
+  const entete = el('section', 'carte'); zone.appendChild(entete);
+  const sel = el('select'); for (const c of S.cablages) sel.appendChild(new Option(c.titre, c.id)); sel.value = sc.id;
+  entete.appendChild(el('h2', '', 'Câbler'));
+  entete.appendChild(el('label', '', 'Schéma à câbler : ')); entete.lastChild.appendChild(sel);
+  const consigne = el('p', '', ''); entete.appendChild(consigne);
+  entete.appendChild(el('p', 'note', 'Cliquez sur une borne, puis sur la borne à relier : le fil se trace. Cliquez sur un fil pour le supprimer. Les repères des bornes sont génériques et seront adaptés au matériel du cours.'));
+  const barre = el('div'); entete.appendChild(barre);
+  const bV = el('button', 'btn', '✔ Vérifier le câblage'), bE = el('button', 'btn', '🗑 Effacer les fils'), bS = el('button', 'btn', '👁 Voir la solution'); bS.setAttribute('aria-pressed', 'false');
+  barre.append(bV, ' ', bE, ' ', bS);
+  const carte = el('section', 'carte cabl'); zone.appendChild(carte);
+  const msg = el('div', 'resultat'); carte.appendChild(msg);
+  const dessin = el('div'); carte.insertBefore(dessin, msg);
+  let fils = [], choix = null, solution = false;
+  const COUL = ['#D0342C', '#2F5DA8', '#1E7D3A', '#8A5CC4', '#C4561F', '#0E9AA7', '#B5651D', '#5B6B7A'];
+
+  function charger(c) {
+    sc = c; mem.ecrire('scenario:' + etat.sys, c.id); consigne.innerHTML = `${echap(c.consigne)} ${aValider(c.v)}`;
+    fils = mem.lire('fils:' + etat.sys + ':' + c.id, []); choix = null; msg.innerHTML = ''; dessiner();
+  }
+  function position(b, born) {                       // coordonnées d'une borne
+    const bo = sc.boites.find(x => x.id === b), cote = bo.bornes.filter(n => n[2] === born[2]), i = cote.indexOf(born);
+    return [bo.x + (born[2] === 'l' ? 0 : bo.w), bo.y + 46 + i * 30];
+  }
+  function trouver(ref) { const [b, ...r] = ref.split('.'), id = r.join('.'); const bo = sc.boites.find(x => x.id === b); return [b, bo.bornes.find(n => n[0] === id)]; }
+  function dessiner() {
+    const hauteur = Math.max(...sc.boites.map(b => b.y + 46 + Math.max(b.bornes.filter(n => n[2] === 'l').length, b.bornes.filter(n => n[2] === 'r').length) * 30 + 10)) + 10;
+    const s = sv('svg', { viewBox: `0 0 700 ${hauteur}`, role: 'img', 'aria-label': 'Schéma de câblage' });
+    for (const b of sc.boites) {
+      const h = 46 + Math.max(b.bornes.filter(n => n[2] === 'l').length, b.bornes.filter(n => n[2] === 'r').length) * 30 - 6;
+      s.appendChild(sv('rect', { x: b.x, y: b.y, width: b.w, height: h, rx: 10, class: 'boite' + (b.centrale ? ' centrale' : '') }));
+      s.appendChild(sv('text', { x: b.x + b.w / 2, y: b.y + 24, 'text-anchor': 'middle', class: 'nomb' }, b.nom));
+    }
+    const fg = sv('g'); s.appendChild(fg);
+    const trace = (a, z, cls, couleur) => {
+      const [ba, na] = trouver(a), [bz, nz] = trouver(z), [x1, y1] = position(ba, na), [x2, y2] = position(bz, nz), dx = Math.max(40, Math.abs(x2 - x1) / 2);
+      const sa = na[2] === 'r' ? 1 : -1, sz = nz[2] === 'r' ? 1 : -1;
+      return sv('path', { d: `M${x1} ${y1} C${x1 + sa * dx} ${y1} ${x2 + sz * dx} ${y2} ${x2} ${y2}`, class: cls, stroke: couleur || 'currentColor' });
+    };
+    if (solution) for (const [a, z] of sc.attendus) fg.appendChild(trace(a, z, 'sol'));
+    fils.forEach(([a, z], i) => {
+      const bon = sc.attendus.some(([p, q]) => (p === a && q === z) || (p === z && q === a));
+      const p = trace(a, z, 'fil' + (bon ? '' : ' faux'), COUL[i % COUL.length]); const t = sv('title'); t.textContent = 'Cliquer pour supprimer'; p.appendChild(t);
+      p.addEventListener('click', () => { fils.splice(i, 1); sauver(); dessiner(); }); fg.appendChild(p);
+    });
+    for (const b of sc.boites) for (const n of b.bornes) {
+      const ref = b.id + '.' + n[0], [x, y] = position(b.id, n);
+      const c = sv('circle', { cx: x, cy: y, r: 9, class: 'borne' + (choix === ref ? ' sel' : ''), 'data-ref': ref });
+      c.addEventListener('click', () => {
+        if (!choix) { choix = ref; dessiner(); return; }
+        if (choix === ref) { choix = null; dessiner(); return; }
+        if (!fils.some(([a, z]) => (a === choix && z === ref) || (a === ref && z === choix))) fils.push([choix, ref]);
+        choix = null; sauver(); dessiner();
+      });
+      s.appendChild(c);
+      s.appendChild(sv('text', { x: x + (n[2] === 'l' ? 16 : -16), y: y + 4, 'text-anchor': n[2] === 'l' ? 'start' : 'end', class: 'born' }, n[1]));
+    }
+    dessin.innerHTML = ''; dessin.appendChild(s);
+  }
+  const sauver = () => mem.ecrire('fils:' + etat.sys + ':' + sc.id, fils);
+  const nom = ref => { const [b, n] = trouver(ref); return sc.boites.find(x => x.id === b).nom + ' · ' + n[1]; };
+  bV.addEventListener('click', () => {
+    const egal = (a, z, p, q) => (a === p && z === q) || (a === q && z === p);
+    const manque = sc.attendus.filter(([p, q]) => !fils.some(([a, z]) => egal(a, z, p, q)));
+    const faux = fils.filter(([a, z]) => !sc.attendus.some(([p, q]) => egal(a, z, p, q)));
+    const bons = sc.attendus.length - manque.length;
+    let h = `<p><b>${bons} / ${sc.attendus.length}</b> liaison(s) correcte(s).</p><ul class="liste-m">`;
+    for (const [a, z] of faux) h += `<li class="ko">✖ Fil en trop : ${echap(nom(a))} → ${echap(nom(z))}</li>`;
+    for (const [a, z] of manque) h += `<li class="ko">✖ Liaison manquante : ${echap(nom(a))} ↔ ${echap(nom(z))}</li>`;
+    h += '</ul>';
+    if (!manque.length && !faux.length) h = '<p class="ok"><b>🎉 Câblage correct.</b></p>';
+    msg.innerHTML = h;
+  });
+  bE.addEventListener('click', () => { fils = []; sauver(); choix = null; msg.innerHTML = ''; dessiner(); });
+  bS.addEventListener('click', () => { solution = !solution; bS.setAttribute('aria-pressed', solution); dessiner(); });
+  sel.addEventListener('change', () => charger(S.cablages.find(c => c.id === sel.value)));
+  charger(sc);
+}
+
+$('#sys-incendie').addEventListener('click', () => { etat.sys = 'incendie'; appliquerSysteme(); });
+$('#sys-intrusion').addEventListener('click', () => { etat.sys = 'intrusion'; appliquerSysteme(); });
+for (const m of ['comprendre', 'implanter', 'cabler']) $('#mode-' + m).addEventListener('click', () => { etat.mode = m; appliquerSysteme(); });
+appliquerSysteme();
+</script>
+</body>
+</html>
