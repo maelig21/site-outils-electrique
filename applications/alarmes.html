@@ -115,7 +115,17 @@
   <button class="btn" id="mode-eval" aria-pressed="false" title="Sans solution ni détail des erreurs ; le score est enregistré pour votre formateur">📝 Évaluation</button>
 </header>
 <div class="esquisse"><b>Esquisse.</b> Premier jet pédagogique : les textes, repères de bornes et règles de pose sont génériques (« à valider ») et seront remplacés par le contenu exact du cours.</div>
+<div class="esquisse" id="donnes" hidden style="background:var(--surface-2)"></div>
 <main class="principal" id="principal"></main>
+<dialog id="fen-donner" style="border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);width:min(460px,94vw)">
+  <h3 style="margin:0 0 8px">Donner à un groupe</h3>
+  <p class="note" id="dn-quoi"></p>
+  <label>Groupe<br><select id="dn-groupe" style="width:100%"></select></label><br><br>
+  <label>Mode<br><select id="dn-mode" style="width:100%"><option value="entrainement">Entraînement (solution et détail des erreurs visibles)</option><option value="evaluation">Évaluation (score seul, sans solution)</option></select></label><br><br>
+  <label>Message (facultatif)<br><textarea id="dn-note" rows="2" style="width:100%;font:inherit"></textarea></label>
+  <p class="note" id="dn-etat" style="min-height:1.3em"></p>
+  <div style="text-align:right"><button class="btn" id="dn-annuler">Annuler</button> <button class="btn" id="dn-ok" aria-pressed="true">Donner</button></div>
+</dialog>
 
 <script>
 // Fichiers en ligne (« Mon espace », Supabase) pour les applications du site.
@@ -368,9 +378,47 @@ const etat = { sys: mem.lire('sys', 'incendie'), mode: mem.lire('mode', 'compren
 // Suivi : le résultat est envoyé au formateur si l'apprenant est connecté (sans effet sinon)
 async function rendre(id, score, total, reussi) {
   if (typeof Suivi === 'undefined') return '';
-  const r = await Suivi.enregistrer(id, { mode: etat.eval ? 'evaluation' : 'entrainement', score, total, reussi });
+  const r = await Suivi.enregistrer(id, { mode: enEval(id) ? 'evaluation' : 'entrainement', score, total, reussi });
   return r.ok ? ' · résultat enregistré pour votre formateur' : '';
 }
+// Exercices donnés par le formateur au groupe (table exercices_assignes, identifiants « alarmes:… ») : en évaluation, le mode est imposé.
+const acces = (() => { try { return JSON.parse(localStorage.getItem('mev:acces')); } catch (e) { return null; } })();
+const estApprenant = !!(acces && acces.role === 'apprenant'), estFormateur = !!(acces && acces.role === 'formateur');
+const connecte = typeof EspaceFichiers !== 'undefined' && EspaceFichiers.connecte();
+let donnes = [];
+const enEval = id => etat.eval || (estApprenant && donnes.some(d => d.exercice_id === id && d.mode === 'evaluation'));
+const idImpl = () => 'alarmes:' + etat.sys + ':implantation';
+async function chargerDonnes() {
+  if (!connecte || !estApprenant) return;
+  try { donnes = await EspaceFichiers.api('/rest/v1/exercices_assignes?select=exercice_id,mode,note&exercice_id=like.alarmes:*&order=cree_le') || []; } catch (e) { donnes = []; }
+  const z = $('#donnes'); if (!donnes.length) { z.hidden = true; return; }
+  const lib = id => { const [, sys, quoi] = id.split(':'); const s = CONTENU[sys]; if (!s) return id; return s.nom + ' · ' + (quoi === 'implantation' ? 'implantation' : (s.cablages.find(c => c.id === quoi) || { titre: quoi }).titre); };
+  z.hidden = false;
+  z.innerHTML = '<b>Donné par votre formateur :</b> ' + donnes.map((d, i) => `<button class="btn" data-i="${i}" style="padding:2px 9px;margin:2px">${echap(lib(d.exercice_id))}${d.mode === 'evaluation' ? ' · 📝 évaluation' : ''}</button>`).join('') +
+    (donnes.some(d => d.note) ? '<div class="note">' + donnes.filter(d => d.note).map(d => echap(d.note)).join(' · ') + '</div>' : '');
+  z.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    const [, sys, quoi] = donnes[b.dataset.i].exercice_id.split(':'); if (!CONTENU[sys]) return;
+    etat.sys = sys; etat.mode = quoi === 'implantation' ? 'implanter' : 'cabler'; if (quoi !== 'implantation') mem.ecrire('scenario:' + sys, quoi); appliquerSysteme();
+  }));
+  appliquerSysteme();                                               // réaffiche avec le mode imposé (évaluation) pris en compte
+}
+// formateur : donner l'exercice affiché (un câblage ou l'implantation) à un groupe
+function ouvrirDonner(id, titre) {
+  const dlg = $('#fen-donner'); $('#dn-quoi').textContent = titre; $('#dn-etat').textContent = ''; $('#dn-note').value = '';
+  $('#dn-groupe').innerHTML = '<option>Chargement…</option>'; dlg.showModal();
+  EspaceFichiers.api('/rest/v1/groupes?select=id,nom&order=nom').then(g => { $('#dn-groupe').innerHTML = g.length ? g.map(x => `<option value="${echap(x.id)}">${echap(x.nom)}</option>`).join('') : '<option value="">(aucun groupe)</option>'; })
+    .catch(e => { $('#dn-etat').textContent = e.message; });
+  $('#dn-ok').onclick = async () => {
+    const g = $('#dn-groupe').value; if (!g) return;
+    try {
+      await EspaceFichiers.api('/rest/v1/exercices_assignes?on_conflict=groupe_id,exercice_id', { methode: 'POST', entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        corps: [{ groupe_id: g, exercice_id: id, note: $('#dn-note').value.trim() || null, mode: $('#dn-mode').value }] });
+      dlg.close();
+    } catch (e) { $('#dn-etat').textContent = /mode|relation|schema cache/.test(e.message) ? 'La base n\'est pas à jour (voir supabase/schema.sql).' : e.message; }
+  };
+}
+$('#dn-annuler').addEventListener('click', () => $('#fen-donner').close());
+const boutonDonner = (id, titre) => { if (!estFormateur || !connecte) return null; const b = el('button', 'btn', '👥 Donner à un groupe…'); b.addEventListener('click', () => ouvrirDonner(id, titre)); return b; };
 const aValider = v => v ? '<span class="valider" title="Texte générique, à remplacer par le cours">à valider</span>' : '';
 
 function appliquerSysteme() {
@@ -428,6 +476,7 @@ function implanter() {
   const cle = 'plan:' + etat.sys;
   let poses = mem.lire(cle, []), choix = S.plan.appareils[1] ? S.plan.appareils[1].id : S.plan.appareils[0].id;
   zone.appendChild(el('section', 'carte', `<h2>Implanter les appareils ${aValider(S.plan.v)}</h2><p>Choisissez un appareil dans la palette, puis cliquez sur le plan pour le poser. Cliquez sur un appareil posé pour le retirer. « Vérifier » compare votre implantation aux règles de pose.</p>`));
+  const bDon = boutonDonner(idImpl(), 'Implantation · ' + S.nom); if (bDon) zone.lastChild.appendChild(bDon);
   const deux = el('div', 'deux'); zone.appendChild(deux);
   const gauche = el('section', 'carte'); deux.appendChild(gauche);
   const pal = el('div', 'palette'); gauche.appendChild(pal);
@@ -486,7 +535,7 @@ function implanter() {
     const salles = {};
     for (const r of S.plan.regles) if (r.salles) for (const sa of B.salles) { const ap = r.salles(sa.id); if (ap) salles[sa.id] = (salles[sa.id] !== false) && p.nb(ap, [sa.id]) >= 1; }
     const nbOk = liste.filter(r => r.ok).length, ok = nbOk === liste.length;
-    if (etat.eval) {                                                  // évaluation : seulement le score, ni règles ni salles en rouge
+    if (enEval(idImpl())) {                                           // évaluation : seulement le score, ni règles ni salles en rouge
       droite.innerHTML = `<h2>Résultat</h2><p><b>Score : ${nbOk} / ${liste.length}</b>${ok ? ' · 🎉 implantation correcte' : ''}</p><p class="note" id="enreg"></p>
         <button class="btn" id="verifier">✔ Vérifier à nouveau</button> <button class="btn" id="vider">🗑 Tout effacer</button>`;
       $('#verifier').addEventListener('click', verifier); $('#vider').addEventListener('click', () => { poses = []; mem.ecrire(cle, poses); dessiner(null); majResultat(null); });
@@ -513,11 +562,11 @@ function cabler() {
   const carte = el('section', 'carte cabl'); zone.appendChild(carte);
   const msg = el('div', 'resultat'); carte.appendChild(msg);
   const dessin = el('div'); carte.insertBefore(dessin, msg);
-  let fils = [], choix = null, solution = false;
+  let fils = [], choix = null, solution = false, majEvalCourant = null;
   const COUL = ['#D0342C', '#2F5DA8', '#1E7D3A', '#8A5CC4', '#C4561F', '#0E9AA7', '#B5651D', '#5B6B7A'];
 
   function charger(c) {
-    sc = c; mem.ecrire('scenario:' + etat.sys, c.id); consigne.innerHTML = `${echap(c.consigne)} ${aValider(c.v)}`;
+    sc = c; mem.ecrire('scenario:' + etat.sys, c.id); if (majEvalCourant) majEvalCourant(); consigne.innerHTML = `${echap(c.consigne)} ${aValider(c.v)}`;
     fils = mem.lire('fils:' + etat.sys + ':' + c.id, []); choix = null; msg.innerHTML = ''; dessiner();
   }
   function position(b, born) {                       // coordonnées d'une borne
@@ -561,7 +610,11 @@ function cabler() {
   }
   const sauver = () => mem.ecrire('fils:' + etat.sys + ':' + sc.id, fils);
   const nom = ref => { const [b, n] = trouver(ref); return sc.boites.find(x => x.id === b).nom + ' · ' + n[1]; };
-  if (etat.eval) bS.style.display = 'none';
+  const idEx = () => 'alarmes:' + etat.sys + ':' + sc.id;
+  const don = estFormateur && connecte ? el('button', 'btn', '👥 Donner à un groupe…') : null;
+  if (don) { don.addEventListener('click', () => ouvrirDonner(idEx(), sc.titre)); barre.append(' ', don); }
+  const majEval = () => { bS.style.display = enEval(idEx()) ? 'none' : ''; };
+  majEval(); majEvalCourant = majEval;
   bV.addEventListener('click', async () => {
     const egal = (a, z, p, q) => (a === p && z === q) || (a === q && z === p);
     const manque = sc.attendus.filter(([p, q]) => !fils.some(([a, z]) => egal(a, z, p, q)));
@@ -569,7 +622,7 @@ function cabler() {
     const bons = sc.attendus.length - manque.length, total = sc.attendus.length, juste = !manque.length && !faux.length;
     const score = Math.max(0, bons - faux.length);                    // chaque fil en trop retire un point
     let h;
-    if (etat.eval) h = `<p><b>Score : ${score} / ${total}</b>${juste ? ' · 🎉 câblage correct' : ''}</p>`;
+    if (enEval(idEx())) h = `<p><b>Score : ${score} / ${total}</b>${juste ? ' · 🎉 câblage correct' : ''}</p>`;
     else {
       h = `<p><b>${bons} / ${total}</b> liaison(s) correcte(s).</p><ul class="liste-m">`;
       for (const [a, z] of faux) h += `<li class="ko">✖ Fil en trop : ${echap(nom(a))} → ${echap(nom(z))}</li>`;
@@ -595,6 +648,7 @@ $('#sys-incendie').addEventListener('click', () => { etat.sys = 'incendie'; appl
 $('#sys-intrusion').addEventListener('click', () => { etat.sys = 'intrusion'; appliquerSysteme(); });
 for (const m of ['comprendre', 'implanter', 'cabler']) $('#mode-' + m).addEventListener('click', () => { etat.mode = m; appliquerSysteme(); });
 appliquerSysteme();
+chargerDonnes();
 </script>
 </body>
 </html>
