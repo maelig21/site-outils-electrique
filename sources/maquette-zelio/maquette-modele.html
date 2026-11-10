@@ -64,8 +64,9 @@
   .menu-liste { max-height: calc(100vh - 100px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   /* programme affichÃ© sous la maquette (colonne de gauche), entrÃ©es cliquables */
   .box > .page-prog { grid-column: 1; grid-row: 2; padding: 0; margin: 0; max-width: none; min-width: 0; }
+  .box { grid-template-rows: auto 1fr; }
   .box > .panneau-box { grid-row: 1 / span 2; }
-  @media (max-width: 1050px) { .box > .page-prog { grid-row: auto; order: 2; } .box > .panneau-box { grid-row: auto; order: 3; } }
+  @media (max-width: 1050px) { .box { grid-template-rows: none; } .box > .page-prog { grid-row: auto; order: 2; } .box > .panneau-box { grid-row: auto; order: 3; } }
   .vue-box-active .bloc .in { cursor: pointer; }
   .vue-box-active .bloc .in:hover { outline: 2px solid var(--accent); }
   .vue-box-active #ladder .case.ec { cursor: pointer; }

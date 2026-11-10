@@ -70,8 +70,9 @@
   .menu-liste { max-height: calc(100vh - 100px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   /* programme affichÃ© sous la maquette (colonne de gauche), entrÃ©es cliquables */
   .box > .prog-zone { grid-column: 1; grid-row: 2; padding: 0; margin: 0; max-width: none; min-width: 0; }
+  .box { grid-template-rows: auto 1fr; }
   .box > .panneau-box { grid-row: 1 / span 2; }
-  @media (max-width: 1050px) { .box > .prog-zone { grid-row: auto; order: 2; } .box > .panneau-box { grid-row: auto; order: 3; } }
+  @media (max-width: 1050px) { .box { grid-template-rows: none; } .box > .prog-zone { grid-row: auto; order: 2; } .box > .panneau-box { grid-row: auto; order: 3; } }
   /* logigramme complet */
   .vues-prog { display: flex; gap: 6px; margin: 4px 0 8px; flex-wrap: wrap; }
   .vues-prog .btn[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
