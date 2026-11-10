@@ -146,6 +146,7 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-b
   <div class="group">
     <button class="btn" id="bUndo" title="Ctrl+Z">Annuler</button>
     <button class="btn" id="bPreview">Voir la feuille</button>
+    <button class="btn" id="b3d" title="Voir le box en 3D : murs, plafond, appareillage et liaisons">Vue 3D</button>
     <button class="btn" id="bPng">Image PNG</button>
     <button class="btn primary" id="bPrint">Imprimer / PDF</button>
   </div>
@@ -161,6 +162,7 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-b
 <div class="layout">
   <aside class="palette">
     <h2>Pose de la maquette</h2>
+    <label class="field" id="murActifBox" hidden style="margin-bottom:6px">Mur sur lequel on travaille<select id="murActif"></select></label>
     <div class="seg" role="group" aria-label="Type de pose" style="margin-bottom:4px"><button data-mode="apparent" style="flex:1">Apparente</button><button data-mode="encastre" style="flex:1">Encastrée</button></div>
     <h2>Outils</h2>
     <div class="tools">
@@ -331,10 +333,26 @@ const snapPt = c => clampB(snap(c.x), snap(c.y));
 const BOX_TYPES = [['mur', 'Mur seul'], ['2', '2 pans de mur'], ['3', '3 pans de mur'], ['3p', '3 pans de mur + plafond']];
 function boxPans(b){
   const H = b.hauteur, t = b.type;
-  if (t === '2') return [{nom:'Mur 1', x:0, y:0, w:b.l1, h:H}, {nom:'Mur 2', x:b.l1, y:0, w:b.l2, h:H}];
-  const m = [{nom:'Mur gauche', x:0, y:0, w:b.l1, h:H}, {nom:'Mur du fond', x:b.l1, y:0, w:b.l2, h:H}, {nom:'Mur droit', x:b.l1 + b.l2, y:0, w:b.l3, h:H}];
-  if (t === '3p') m.push({nom:'Plafond', x:b.l1, y:H, w:b.l2, h:b.prof});
+  let m;
+  if (t === '2') m = [{nom:'Mur 1', x:0, y:0, w:b.l1, h:H}, {nom:'Mur 2', x:b.l1, y:0, w:b.l2, h:H}];
+  else {
+    m = [{nom:'Mur gauche', x:0, y:0, w:b.l1, h:H}, {nom:'Mur du fond', x:b.l1, y:0, w:b.l2, h:H}, {nom:'Mur droit', x:b.l1 + b.l2, y:0, w:b.l3, h:H}];
+    if (t === '3p') m.push({nom:'Plafond', x:b.l1, y:H, w:b.l2, h:b.prof});
+  }
+  m.forEach((p, i) => p.mode = (b.poses && b.poses[i]) || 'apparent');       // pose de chaque mur : apparente ou encastrée
   return m;
+}
+function panIdx(x, y){                                  // pan qui contient le point (ou le plus proche)
+  const P = doc.board.pans; let best = 0, bd = Infinity;
+  P.forEach((p, i) => { const d = Math.hypot(clamp(x, p.x, p.x + p.w) - x, clamp(y, p.y, p.y + p.h) - y); if (d < bd){ bd = d; best = i; } });
+  return best;
+}
+const panOf = (x, y) => doc.board.pans[panIdx(x, y)];
+const hasApparent = () => doc.board.pans ? doc.board.pans.some(p => p.mode !== 'encastre') : doc.mode !== 'encastre';
+function syncMode(){                                    // le mode de pose « actif » (palette, outils) est celui du mur actif
+  const B = doc.board; if (!B.pans) return;
+  B.actif = Math.min(B.actif || 0, B.pans.length - 1);
+  doc.mode = B.pans[B.actif].mode;
 }
 const fondX = b => (b.type === '3' || b.type === '3p') ? b.l1 : 0;      // abscisse du mur « principal » (celui qui porte la maquette d'origine)
 function applyBox(b){
@@ -366,13 +384,14 @@ function setBoxType(t){
   const b = doc.board, ancien = b.type || 'mur';
   if (ancien === t) return;
   const old = fondX(b), mainW = ancien === '2' ? b.l1 : (ancien === '3' || ancien === '3p') ? b.l2 : b.w;   // largeur du mur d'origine (celui qui porte le dessin)
+  const mainMode = ancien === 'mur' ? (doc.mode || 'apparent') : ancien === '2' ? b.poses?.[0] || 'apparent' : b.poses?.[1] || 'apparent';
   const etait3 = ancien === '3' || ancien === '3p', est3 = t === '3' || t === '3p';
   b.hauteur ??= b.h; b.prof ??= 60;
   b.type = t;
-  if (t === 'mur'){ b.w = mainW; b.h = b.hauteur; }
-  else if (t === '2'){ b.l1 = mainW; b.l2 = 60; }                       // le mur d'origine devient « Mur 1 », un 2e pan s'ajoute à droite
-  else if (est3 && !etait3){ b.l2 = mainW; b.l1 = 60; b.l3 = 60; }      // le mur d'origine devient le mur du fond, entre deux murs latéraux
-  applyBox(b);
+  if (t === 'mur'){ b.w = mainW; b.h = b.hauteur; delete b.poses; delete b.actif; doc.mode = mainMode; }
+  else if (t === '2'){ b.l1 = mainW; b.l2 = 60; b.poses = [mainMode, 'apparent']; b.actif = 0; }                       // le mur d'origine devient « Mur 1 », un 2e pan s'ajoute à droite
+  else if (est3 && !etait3){ b.l2 = mainW; b.l1 = 60; b.l3 = 60; b.poses = ['apparent', mainMode, 'apparent', 'apparent']; b.actif = 1; }      // le mur d'origine devient le mur du fond, entre deux murs latéraux
+  applyBox(b); syncMode();
   shiftAll(fondX(b) - old, 0);                                          // le dessin suit son mur
   for (const i of doc.items){ const c = clampB(i.x, i.y); i.x = c.x; i.y = c.y; }
 }
@@ -431,7 +450,7 @@ const radiusOf = l => l.r ?? DEF_R[l.kind];
 
 /* Appareils ronds : point lumineux, et en pose encastrée les boîtes d'encastrement (avec ou sans appareillage) */
 const ENC_TYPES = ['pc', 'ps', 'pcc', 'sa', 'va', 'da', 'dvv', 'pm', 'pm6', 'bp', 'det', 'ivr', 'rj', 'autre'];
-const isEnc = () => doc.mode === 'encastre';
+const isEnc = o => (o && doc.board.pans) ? panOf(o.x, o.y).mode === 'encastre' : doc.mode === 'encastre';   // sans appareil : mode du mur actif ; avec un appareil : mode du mur où il se trouve
 /* Pose apparente : gamme / fixation de chaque appareil. Repérée sur le schéma par une petite lettre (code). */
 const POSES = {
   saillie:{nom:'Saillie (type Mosaic + cadre saillie)', court:'en saillie', code:'S'},
@@ -441,8 +460,8 @@ const POSES = {
 };
 const POSE_TYPES = [...ENC_TYPES, 'bd'];
 const POSE_OPTS = [['', 'Non précisée'], ...Object.entries(POSES).map(([k, p]) => [k, p.nom + ' — ' + p.code])];
-const poseOf = it => !isEnc() && POSE_TYPES.includes(it.type) ? POSES[it.pose] : null;
-const isRound = it => it.type === 'dcl' || it.type === 'trou' || (isEnc() && ENC_TYPES.includes(it.type));
+const poseOf = it => !isEnc(it) && POSE_TYPES.includes(it.type) ? POSES[it.pose] : null;
+const isRound = it => it.type === 'dcl' || it.type === 'trou' || (isEnc(it) && ENC_TYPES.includes(it.type));
 // Angle d'une accroche ; une accroche de boîtier carré {u,v} est convertie si l'appareil est devenu rond
 const angOf = a => a.ang ?? Math.atan2(a.v ?? 0, a.u ?? 0) * 180 / Math.PI;
 
@@ -996,7 +1015,7 @@ function render(){
   if (pendingDim && hover) s += `<line x1="${X(pendingDim.a.x)}" y1="${Y(pendingDim.a.y)}" x2="${X(hover.x)}" y2="${Y(hover.y)}" stroke="#1f4fd1" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arrSel)" pointer-events="none"/>`;
   if (tool.startsWith('place:') && hover){
     const type = tool.slice(6);
-    s += itemSvg({type, label:type === 'trou' ? '' : TYPES[type].pre, x:hover.x, y:hover.y, ...sizeFor(type)}, true);
+    s += itemSvg({type, label:type === 'trou' ? '' : TYPES[type].pre, x:hover.x, y:hover.y, ...sizeFor(type, hover)}, true);
   }
   if (doc.view.eleve) s += `<text x="${X(doc.board.w)}" y="${M.t - 7}" text-anchor="end" font-size="11" font-weight="bold" fill="#111">SUJET ÉLÈVE</text>`;
   svg.innerHTML = s;
@@ -1046,8 +1065,8 @@ function infoData(){
   D.eq = {head:['Désignation','Repères','Qté'], fr:[.52,.36,.12], right:[2], empty:'Aucun appareil placé',
     rows:types.map(t => [t, groups[t].l.join(', '), String(groups[t].l.length)])};
   // Pose encastrée : les boîtes d'encastrement (équipées ou vides)
-  if (isEnc()){
-    const boites = doc.items.filter(i => isRound(i) && i.type !== 'dcl'), vides = boites.filter(i => i.type === 'trou').length;
+  {
+    const boites = doc.items.filter(i => isEnc(i) && isRound(i) && i.type !== 'dcl'), vides = boites.filter(i => i.type === 'trou').length;
     if (boites.length) D.eq.rows.unshift(['Boîte d\'encastrement Ø 67', vides ? `dont ${vides} vide${vides > 1 ? 's' : ''}` : '', String(boites.length)]);
   }
   // Fonctionnement : qui allume quoi
@@ -1167,7 +1186,7 @@ function sideLegend(x, y, w, kinds){
     row(`<circle cx="${cx}" cy="${yy}" r="${r}" fill="#fff" stroke="#111" stroke-width="1.6"/><path d="M${cx - k} ${yy - k} L${cx + k} ${yy + k} M${cx - k} ${yy + k} L${cx + k} ${yy - k}" stroke="#111" stroke-width="1.4"/>`, 'Point lumineux (DCL)'); }
   if (doc.items.some(hasVoyant)){ const cx = x + 38, k = 3;
     row(`<rect x="${cx - 11}" y="${yy - 11}" width="22" height="22" fill="#fff" stroke="#111" stroke-width="1.6"/><circle cx="${cx + 4}" cy="${yy - 4}" r="4.3" fill="#fff" stroke="#111" stroke-width="1.1"/><path d="M${cx + 4 - k} ${yy - 4 - k} L${cx + 4 + k} ${yy - 4 + k} M${cx + 4 - k} ${yy - 4 + k} L${cx + 4 + k} ${yy - 4 - k}" stroke="#111" stroke-width=".9"/>`, 'Interrupteur à voyant'); }
-  if (isEnc() && doc.items.some(i => isRound(i) && i.type !== 'dcl' && i.type !== 'trou'))
+  if (doc.items.some(i => isEnc(i) && isRound(i) && i.type !== 'dcl' && i.type !== 'trou'))
     row(`<circle cx="${x + 38}" cy="${yy}" r="10" fill="#fff" stroke="#111" stroke-width="1.6"/><circle cx="${x + 38}" cy="${yy}" r="7" fill="none" stroke="#111" stroke-width=".6"/>`, 'Boîte d\'encastrement équipée');
   if (has('trou')) row(`<circle cx="${x + 38}" cy="${yy}" r="10" fill="#f4f4f4" stroke="#111" stroke-width="1.4" stroke-dasharray="4 2.5"/>`, 'Boîte d\'encastrement vide');
   if (doc.showPose !== false) for (const [k, po] of Object.entries(POSES)) if (doc.items.some(i => poseOf(i) && i.pose === k))
@@ -1962,12 +1981,15 @@ async function downloadPages(){
 
 /* ---------- Panneau de propriétés ---------- */
 function field(label, f, val, attrs=''){ return `<label class="field">${label}<input data-f="${f}" value="${esc(val)}" ${attrs}></label>`; }
+function posesHtml(){                                   // pose (apparente / encastrée) de chaque mur
+  return '<h2>Pose de chaque mur</h2>' + doc.board.pans.map((p, i) => selectField(p.nom, 'board.pose' + i, [['apparent', 'Apparente'], ['encastre', 'Encastrée']], p.mode)).join('');
+}
 function boxFields(){                                   // dimensions du box selon sa forme
   const B = doc.board, t = B.type || 'mur', d = 'inputmode="decimal"', f = (l, k) => field(l, 'board.' + k, B[k], d);
   if (t === 'mur') return `<div class="row2">${f('Largeur (cm)', 'w')}${f('Hauteur (cm)', 'h')}</div>`;
-  if (t === '2') return `<div class="row2">${f('Mur 1 (cm)', 'l1')}${f('Mur 2 (cm)', 'l2')}</div>${f('Hauteur des murs (cm)', 'hauteur')}`;
+  if (t === '2') return `<div class="row2">${f('Mur 1 (cm)', 'l1')}${f('Mur 2 (cm)', 'l2')}</div>${f('Hauteur des murs (cm)', 'hauteur')}${posesHtml()}`;
   return `<div class="row2">${f('Mur gauche (cm)', 'l1')}${f('Mur du fond (cm)', 'l2')}</div><div class="row2">${f('Mur droit (cm)', 'l3')}${f('Hauteur des murs (cm)', 'hauteur')}</div>` +
-    (t === '3p' ? f('Plafond : profondeur (cm)', 'prof') : '') + '<p class="help" style="font-size:12px;color:var(--muted);margin:2px 0 6px">Plan développé : les murs sont dépliés côte à côte' + (t === '3p' ? ', le plafond au-dessus du mur du fond' : '') + '. Une liaison peut passer d’un pan à l’autre.</p>';
+    (t === '3p' ? f('Plafond : profondeur (cm)', 'prof') : '') + posesHtml() + '<p class="help" style="font-size:12px;color:var(--muted);margin:2px 0 6px">Plan développé : les murs sont dépliés côte à côte' + (t === '3p' ? ', le plafond au-dessus du mur du fond' : '') + '. Une liaison peut passer d’un pan à l’autre.</p>';
 }
 function selectField(label, f, opts, val){
   return `<label class="field">${label}<select data-f="${f}">${opts.map(([v,t]) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
@@ -2074,7 +2096,7 @@ function renderProps(){
       <h2>Répartir</h2>
       <div class="btns"><button class="btn" data-ma="dx">Espacer régulièrement ↔</button><button class="btn" data-ma="dy">Espacer régulièrement ↕</button></div>
       <h2>Groupe</h2>
-      ${!isEnc() && [...multi].some(id => POSE_TYPES.includes(byId(id)?.type)) ? `<label class="field">Pose / gamme des appareils sélectionnés<select data-mpose="1"><option value="*">— choisir —</option>${POSE_OPTS.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('')}</select></label>` : ''}
+      ${[...multi].some(id => { const q = byId(id); return q && !isEnc(q) && POSE_TYPES.includes(q.type); }) ? `<label class="field">Pose / gamme des appareils sélectionnés<select data-mpose="1"><option value="*">— choisir —</option>${POSE_OPTS.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('')}</select></label>` : ''}
       <div class="btns"><button class="btn" data-ma="dup">Dupliquer</button><button class="btn" data-ma="copy">Copier</button><button class="btn danger" data-ma="del">Supprimer</button></div>
       <ul class="help"><li><kbd>Maj</kbd> + clic : ajouter ou retirer un élément. Glisser dans le vide : cadre de sélection.</li>
         <li><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> : copier / coller (avec les liaisons entre eux). Flèches : déplacer.</li></ul>`;
@@ -2090,7 +2112,7 @@ function renderProps(){
       ${boxFields()}
       ${selectField('Pas de la grille d\'accroche','grid',SNAPS.map(v => [String(v), fmt(v) + ' cm']),String(doc.grid))}
       ${field('Réserve de fil à chaque bout (cm)','reserve',doc.reserve ?? 15,'inputmode="decimal"')}
-      ${isEnc() ? '' : `<h2>Pose de l'appareillage</h2>
+      ${!hasApparent() ? '' : `<h2>Pose de l'appareillage</h2>
       ${selectField('Pose des nouveaux appareils','poseDef',POSE_OPTS,doc.poseDef || '')}
       <label class="check"><input type="checkbox" data-f="showPose" ${doc.showPose !== false ? 'checked' : ''}> Afficher le code de pose sur le schéma (S, IP, G, B)</label>`}
       <h2>Mode d'emploi</h2>
@@ -2111,7 +2133,7 @@ function renderProps(){
     P.innerHTML = `<h2>Appareil</h2>
       ${selectField('Type','type',Object.entries(TYPES).map(([v,t]) => [v,t.nom]),o.type)}
       ${field('Repère (texte affiché)','label',o.label)}
-      ${!isEnc() && POSE_TYPES.includes(o.type) ? selectField('Pose / gamme','pose',POSE_OPTS,o.pose || '') : ''}
+      ${!isEnc(o) && POSE_TYPES.includes(o.type) ? selectField('Pose / gamme','pose',POSE_OPTS,o.pose || '') : ''}
       ${o.type !== 'trou' ? field('Référence (facultatif, ex. Legrand 069730)','ref',o.ref || '') : ''}
       ${mountProps(o)}
       ${inCircuit(o) ? circuitField(o) : ''}
@@ -2207,7 +2229,16 @@ function applyField(el, isChange){
   if (!sel){
     const [a, b] = f.split('.');
     if (a === 'meta') doc.meta[b] = v;
-    else if (a === 'board' && b === 'type'){ if (isChange){ pushHist(); setBoxType(v); commit(); renderProps(); } return; }
+    else if (a === 'board' && b === 'type'){ if (isChange){ pushHist(); setBoxType(v); buildPalette(); setTool(tool); commit(); renderProps(); } return; }
+    else if (a === 'board' && /^pose\d+$/.test(b)){
+      if (isChange){
+        const B = doc.board, i = +b.slice(4); pushHist(); B.poses = B.pans.map(p => p.mode); B.poses[i] = v; applyBox(B); syncMode();
+        for (const it of doc.items) if (ENC_TYPES.includes(it.type)) Object.assign(it, sizeFor(it.type, it));
+        if (isEnc()){ if (tool.startsWith('link:') && tool !== 'link:icta') tool = 'select'; linkKind = 'icta'; fillDefDim(); }
+        buildPalette(); setTool(tool); commit(); renderProps();
+      }
+      return;
+    }
     else if (a === 'board'){ const n = num(v); if (n >= 10 && n <= 1000){ const f0 = fondX(doc.board); doc.board[b] = n; applyBox(doc.board); if (doc.board.pans) shiftAll(fondX(doc.board) - f0, 0); if (isChange) for (const i of doc.items){ const c = clampB(i.x, i.y); i.x = c.x; i.y = c.y; } } }
     else if (a === 'grid') doc.grid = num(v);
     else if (a === 'reserve'){ const n = num(v); if (n >= 0) doc.reserve = n; }
@@ -2227,7 +2258,7 @@ function applyField(el, isChange){
     save(); render(); renderInfo(); renderProps(); return;
   }
   else if (f === 'type'){
-    o.type = v; Object.assign(o, sizeFor(v)); if (v === 'trou') o.label = '';
+    o.type = v; Object.assign(o, sizeFor(v, o)); if (v === 'trou') o.label = '';
     if (isChange){ save(); render(); renderInfo(); renderProps(); return; }
   } else if (f === 'pose'){
     setPose(o, v); commit(); renderProps(); return;
@@ -2432,7 +2463,7 @@ svg.addEventListener('pointerdown', e => {
   }
   if (tool.startsWith('place:')){
     const type = tool.slice(6); pushHist();
-    const it = {id:newId(), type, label:type === 'trou' ? '' : nextLabel(type), x:sc.x, y:sc.y, ...sizeFor(type), cote:true};
+    const it = {id:newId(), type, label:type === 'trou' ? '' : nextLabel(type), x:sc.x, y:sc.y, ...sizeFor(type, sc), cote:true};
     if (doc.poseDef && POSE_TYPES.includes(type)) it.pose = doc.poseDef;
     // rejoint le premier circuit du même genre (éclairage, prises…) s'il en existe un
     const fc = doc.tab?.circuits.find(c => c.fam && c.fam === familyOf(type)); if (fc) it.circ = fc.id;
@@ -2488,7 +2519,7 @@ svg.addEventListener('pointermove', e => {
   if (pendingDim && e.shiftKey) hover = ortho(hover, pendingDim.a);
   if (drag){
     if (drag.t === 'move'){
-      if (!drag.h){ pushHist(); drag.h = true; if (MOUNTABLE(drag.o) && !drag.o.mount && !isEnc()) detachGoulotteEnd(drag.o); }
+      if (!drag.h){ pushHist(); drag.h = true; if (MOUNTABLE(drag.o) && !drag.o.mount && !isEnc(drag.o)) detachGoulotteEnd(drag.o); }
       Object.assign(drag.o, clampB(snap(c.x - drag.dx), snap(c.y - drag.dy)));
     } else if (drag.t === 'group'){
       if (!drag.h){ pushHist(); drag.h = true; }
@@ -2532,14 +2563,14 @@ svg.addEventListener('pointerup', e => {
     const d = drag, wasEnd = d.t === 'end' || d.t === 'labang'; drag = null;
     // Appareil lâché contre une goulotte : il s'y accole (il glissera ensuite le long)
     let fixed = null;
-    if (d.t === 'move' && d.h && d.o.x !== undefined && !d.o.mount && MOUNTABLE(d.o) && !isEnc()){
+    if (d.t === 'move' && d.h && d.o.x !== undefined && !d.o.mount && MOUNTABLE(d.o) && !isEnc(d.o)){
       fixed = goulotteAt(d.o, d.o, 0.5);
       if (fixed){ mountOn(d.o, fixed, d.o); render(); renderProps(); }
     }
     save(); renderInfo();
     if (wasEnd || (sel && kindOf(byId(sel)) !== 'link')) renderProps();
     // Pose encastrée : un simple clic sur une boîte (sans la déplacer) ouvre le choix de l'appareillage
-    if (d.t === 'move' && !d.h && isEnc() && isRound(d.o) && d.o.type !== 'dcl') openHoleMenu(d.o, e.clientX, e.clientY);
+    if (d.t === 'move' && !d.h && isEnc(d.o) && isRound(d.o) && d.o.type !== 'dcl') openHoleMenu(d.o, e.clientX, e.clientY);
   }
 });
 
@@ -2563,7 +2594,7 @@ holeMenu.addEventListener('click', e => {
   if (!o || o.type === k) return;
   pushHist();
   o.type = k; o.label = k === 'trou' ? '' : nextLabel(k);
-  Object.assign(o, k === 'dcl' ? {w:6.7, h:6.7} : sizeFor(k));
+  Object.assign(o, k === 'dcl' ? {w:6.7, h:6.7} : sizeFor(k, o));
   if (!isSwitch(o)){ delete o.voyant; delete o.voyant2; delete o.controls; delete o.controls2; }
   if (o.type !== 'da' && o.type !== 'dvv'){ delete o.voyant2; delete o.controls2; }
   commit(); renderProps();
@@ -2823,6 +2854,15 @@ function setZoom(dir){
   showSheet();
 }
 function setVersion(eleve){ doc.view.eleve = eleve; sel = null; syncView(); commit(); renderProps(); showSheet(); }
+document.getElementById('b3d').onclick = async () => {              // vue 3D : chargée à la demande (three.js + appareillage modélisé sous Blender)
+  const b = document.getElementById('b3d'); b.disabled = true; const t0 = b.textContent; b.textContent = 'Chargement…';
+  try {
+    if (!window.Vue3DBox) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'schemas-maquettes-3d.js'; s.onload = ok; s.onerror = () => ko(new Error('fichier de la vue 3D introuvable')); document.head.appendChild(s); });
+    computeGeoms();
+    await Vue3DBox.ouvrir({doc, chemin: l => geom(l)?.P});
+  } catch (e) { alert('Vue 3D impossible : ' + e.message); }
+  b.disabled = false; b.textContent = t0;
+};
 document.getElementById('bPreview').onclick = () => { dlg.showModal(); pvZoom = 0; showSheet(); };
 document.getElementById('pvProf').onclick = () => setVersion(false);
 document.getElementById('pvEleve').onclick = () => setVersion(true);
@@ -2892,7 +2932,7 @@ function normalize(d){
   const b = exampleDoc();
   d.meta = {...b.meta, ...d.meta}; d.view = {...b.view, ...d.view};
   d.grid ||= 1; d.dims ||= []; d.texts ||= []; d.links ||= []; d.mode ||= 'apparent';
-  if (d.board && d.board.type && d.board.type !== 'mur')applyBox(d.board);   // box à plusieurs pans : recalcule la taille d'ensemble
+  if (d.board && d.board.type && d.board.type !== 'mur'){ applyBox(d.board); d.mode = d.board.pans[Math.min(d.board.actif || 0, d.board.pans.length - 1)].mode; }   // box à plusieurs pans : recalcule la taille d'ensemble
   for (const l of d.links) if (!l.wires){ l.wires = l.kind === 'cable' ? [] : parseCond(l.cond); delete l.cond; }
   d.next ||= 1 + Math.max(0, ...[...d.items, ...d.links, ...d.dims, ...d.texts].map(o => parseInt(String(o.id).slice(1)) || 0));
   return d;
@@ -2918,19 +2958,34 @@ function buildPalette(){
     `<button class="tool${k === 'trou' ? ' wide' : ''}" data-tool="place:${k}" title="${t.nom}">${miniIcon(k)}<span>${k === 'trou' ? 'Boîte d\'encastrement (trou)' : t.nom.replace('Interrupteur ','Inter. ').replace(' (DCL)','').replace('Prise de courant','Prise')}</span></button>`).join('');
   document.getElementById('linkTools').innerHTML = Object.entries(KINDS).filter(([k]) => !enc || k === 'icta').map(([k,t]) =>
     `<button class="tool" data-tool="link:${k}">${linkIcon(k)}<span>${t.nom}</span></button>`).join('');
+  const P = doc.board.pans, ma = document.getElementById('murActif');
+  document.getElementById('murActifBox').hidden = !P;
+  if (P) ma.innerHTML = P.map((p, i) => `<option value="${i}" ${i === (doc.board.actif || 0) ? 'selected' : ''}>${esc(p.nom)} — ${p.mode === 'encastre' ? 'encastré' : 'apparent'}</option>`).join('');
   for (const b of document.querySelectorAll('[data-mode]')) b.classList.toggle('on', b.dataset.mode === (doc.mode || 'apparent'));
   document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
 }
+document.getElementById('murActif').addEventListener('change', e => {            // choix du mur actif : la palette suit le mode de pose de ce mur
+  doc.board.actif = +e.target.value; syncMode();
+  if (isEnc()){ if (tool.startsWith('link:') && tool !== 'link:icta') tool = 'select'; linkKind = 'icta'; fillDefDim(); }
+  buildPalette(); setTool(tool); save(); renderProps();
+});
 document.querySelector('.palette').addEventListener('click', e => {
   const b = e.target.closest('.tool'); if (b) return setTool(b.dataset.tool);
   const m = e.target.closest('[data-mode]'); if (m) setMode(m.dataset.mode);
 });
 // Taille d'un appareil qu'on pose : rond Ø 6,7 cm (boîte d'encastrement) en pose encastrée
-const sizeFor = type => isEnc() && (ENC_TYPES.includes(type) || type === 'trou') ? {w:6.7, h:6.7} : {w:TYPES[type].w, h:TYPES[type].h};
-function setMode(m){
-  if ((doc.mode || 'apparent') === m) return;
-  pushHist(); doc.mode = m;
-  for (const it of doc.items) if (ENC_TYPES.includes(it.type)) Object.assign(it, sizeFor(it.type));
+const sizeFor = (type, at) => isEnc(at) && (ENC_TYPES.includes(type) || type === 'trou') ? {w:6.7, h:6.7} : {w:TYPES[type].w, h:TYPES[type].h};
+function setMode(m){                                    // pose du mur actif (ou de la maquette si le box n'a qu'un mur)
+  const B = doc.board;
+  if (B.pans){
+    if (B.pans[B.actif || 0].mode === m) return;
+    pushHist(); B.poses = B.pans.map(p => p.mode); B.poses[B.actif || 0] = m; applyBox(B); syncMode();
+    for (const it of doc.items) if (ENC_TYPES.includes(it.type)) Object.assign(it, sizeFor(it.type, it));
+  } else {
+    if ((doc.mode || 'apparent') === m) return;
+    pushHist(); doc.mode = m;
+    for (const it of doc.items) if (ENC_TYPES.includes(it.type)) Object.assign(it, sizeFor(it.type, it));
+  }
   if (m === 'encastre' && tool.startsWith('link:') && tool !== 'link:icta') tool = 'select';
   if (m === 'encastre'){ linkKind = 'icta'; fillDefDim(); }
   buildPalette(); setTool(tool); commit(); renderProps();

@@ -1,0 +1,185 @@
+/* =====================================================================
+   Vue 3D du box de « Schémas de maquettes » (three.js r128).
+   Le dessin à plat (plan développé : murs côte à côte, plafond au-dessus du mur du fond) est replié en 3D :
+   murs en apparent (planche) ou encastrés (cloison), appareillage (modèles Blender, appareillage.glb), gaines, goulottes et tubes.
+   Usage : Vue3DBox.ouvrir({ doc, chemin: l => [{x, y}…], enc: item => bool })
+   Unité de la scène : 1 = 1 cm. Repère : x droite, y haut, z vers l'observateur (mur du fond en z = 0).
+   ===================================================================== */
+(function (global) {
+  'use strict';
+  let T = null, pret = null, modeles = null, dlg = null, ctl = null;
+
+  const charger = src => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('Chargement impossible : ' + src)); document.head.appendChild(s); });
+  function init() {
+    if (!pret) pret = charger('vendor/three.min.js').then(() => charger('vendor/OrbitControls.js')).then(() => {
+      T = global.THREE;
+      const g = global.LecteurGLB.lire(global.APPAREILLAGE_GLB, T, {});
+      modeles = {}; g.traverse(o => { if (o.name && o.name.startsWith('d_') && !modeles[o.name]) modeles[o.name] = o; });
+    });
+    return pret;
+  }
+
+  // appareil -> [modèle, largeur et hauteur du modèle (cm), monté directement (sans boîtier de saillie)]
+  const MODELE = {
+    pc: ['d_prise', 8, 8], ps: ['d_prise', 8, 8], pcc: ['d_prise', 8, 8], sa: ['d_inter', 8, 8], va: ['d_inter', 8, 8], da: ['d_inter', 8, 8], dvv: ['d_inter', 8, 8], pm: ['d_inter', 8, 8], pm6: ['d_inter', 8, 8], ivr: ['d_inter', 8, 8],
+    bp: ['d_bp', 8, 8], rj: ['d_rj', 8, 8], dcl: ['d_dcl', 7, 7, 1], det: ['d_det', 8, 8, 1], bd: ['d_bd', 8, 8, 1], tableau: ['d_tableau', 24, 30, 1], tl: ['d_modul', 6, 9, 1], mn: ['d_modul', 6, 9, 1], pcm: ['d_modul', 6, 9, 1],
+    son: ['d_boite', 10, 8, 1], vmc: ['d_boite', 10, 8, 1], vr: ['d_boite', 10, 8, 1], autre: ['d_boite', 10, 8, 1],
+  };
+  const V = (x, y, z) => new T.Vector3(x, y, z);
+
+  // repère de chaque pan dans la scène : O = position 3D du coin (x, y) du pan à plat ; ex, ey = sens du dessin ; n = normale vers l'intérieur du box
+  function reperes(b) {
+    const t = b.type || 'mur';
+    if (t === 'mur') return [{ O: V(0, 0, 0), ex: V(1, 0, 0), ey: V(0, 1, 0), n: V(0, 0, 1) }];
+    if (t === '2') return [{ O: V(0, 0, 0), ex: V(1, 0, 0), ey: V(0, 1, 0), n: V(0, 0, 1) }, { O: V(b.l1, 0, 0), ex: V(0, 0, 1), ey: V(0, 1, 0), n: V(-1, 0, 0) }];
+    const r = [{ O: V(0, 0, b.l1), ex: V(0, 0, -1), ey: V(0, 1, 0), n: V(1, 0, 0) }, { O: V(0, 0, 0), ex: V(1, 0, 0), ey: V(0, 1, 0), n: V(0, 0, 1) }, { O: V(b.l2, 0, 0), ex: V(0, 0, 1), ey: V(0, 1, 0), n: V(-1, 0, 0) }];
+    if (t === '3p') r.push({ O: V(0, b.hauteur, 0), ex: V(1, 0, 0), ey: V(0, 0, 1), n: V(0, -1, 0) });
+    return r;
+  }
+
+  function etiquette(texte) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(2, 8, 124, 48); g.strokeStyle = '#222'; g.lineWidth = 3; g.strokeRect(2, 8, 124, 48);
+    g.fillStyle = '#111'; g.font = 'bold 30px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(texte, 64, 33);
+    const m = new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false, transparent: true });
+    const s = new T.Sprite(m); s.scale.set(9, 4.5, 1); s.renderOrder = 10; return s;
+  }
+
+  function construire(ctx) {
+    const doc = ctx.doc, B = doc.board, pans = B.pans || [{ nom: 'Mur', x: 0, y: 0, w: B.w, h: B.h, mode: doc.mode }], rep = reperes(B);
+    const scene = new T.Scene(), racine = new T.Group(); scene.add(racine);
+    const to3 = (p, i) => { const r = rep[i], q = pans[i]; return r.O.clone().addScaledVector(r.ex, p.x - q.x).addScaledVector(r.ey, p.y - q.y); };
+    const panAt = (x, y) => {
+      let best = 0, bd = Infinity;
+      pans.forEach((q, i) => { const cx = Math.max(q.x, Math.min(q.x + q.w, x)), cy = Math.max(q.y, Math.min(q.y + q.h, y)), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = i; } });
+      return best;
+    };
+    const base = (i, pos) => new T.Matrix4().makeBasis(rep[i].ex, rep[i].ey, rep[i].n).setPosition(pos);
+    const mat = (c, rug = .6, extra) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: rug, metalness: 0 }, extra || {}));
+    const MAT_APP = mat(0xc9a26a, .85), MAT_ENC = mat(0xe8e5de, .9), MAT_TRANCHE = mat(0x8c7a5a, .9);
+    const groupeLiaisons = new T.Group(), groupeRepères = new T.Group(), groupePlafond = new T.Group();
+    racine.add(groupeLiaisons, groupeRepères);
+
+    // murs : planche (apparent) ou cloison (encastré)
+    const bbox = new T.Box3();
+    pans.forEach((q, i) => {
+      const enc = q.mode === 'encastre', ep = enc ? 8 : 1.8, r = rep[i];
+      const m = new T.Mesh(new T.BoxGeometry(q.w, q.h, ep), enc ? MAT_ENC : MAT_APP);
+      m.applyMatrix4(base(i, r.O.clone().addScaledVector(r.ex, q.w / 2).addScaledVector(r.ey, q.h / 2).addScaledVector(r.n, -ep / 2)));
+      (q.nom === 'Plafond' ? groupePlafond : racine).add(m); bbox.expandByObject(m);
+      // petit repère du nom du mur, collé en haut du pan
+      const e = etiquette(q.nom.replace('Mur ', '')); e.scale.set(14, 7, 1); e.position.copy(r.O).addScaledVector(r.ex, q.w / 2).addScaledVector(r.ey, q.h - 4).addScaledVector(r.n, 1.5); (q.nom === 'Plafond' ? groupePlafond : groupeRepères).add(e);
+    });
+    racine.add(groupePlafond);
+    // sol
+    const lo = bbox.min, hi = bbox.max, sol = new T.Mesh(new T.PlaneGeometry(hi.x - lo.x + 20, hi.z - lo.z + 20), mat(0x3a424b, 1, { transparent: true, opacity: .55, side: T.DoubleSide }));
+    sol.rotation.x = -Math.PI / 2; sol.position.set((lo.x + hi.x) / 2, -.2, (lo.z + hi.z) / 2); racine.add(sol);
+    const grille = new T.GridHelper(Math.max(hi.x - lo.x, hi.z - lo.z) + 20, Math.round((Math.max(hi.x - lo.x, hi.z - lo.z) + 20) / 10), 0x667788, 0x4a5560); grille.position.set((lo.x + hi.x) / 2, 0, (lo.z + hi.z) / 2); racine.add(grille);
+
+    // appareillage
+    for (const it of doc.items) {
+      if (it.type === 'te' || it.type === 'fin') continue;
+      const i = panAt(it.x, it.y), enc = pans[i].mode === 'encastre', g = new T.Group();
+      g.applyMatrix4(base(i, to3({ x: it.x, y: it.y }, i)));
+      let lift = 0;
+      if (it.type === 'trou') {
+        const d = new T.Mesh(new T.CircleGeometry(3.35, 28), mat(0x15181c, 1)); d.position.z = .08; g.add(d);
+        const an = new T.Mesh(new T.RingGeometry(3.35, 3.9, 28), mat(0xcfcfcf, .5)); an.position.z = .1; g.add(an);
+      } else if (it.type === 'sortie') {
+        const b = new T.Mesh(new T.BoxGeometry(it.w || 4.6, it.h || 4.6, 3), mat(0xf4f4f4, .5)); b.position.z = 1.5; g.add(b);
+      } else {
+        const m = MODELE[it.type] || MODELE.autre, mod = modeles[m[0]]; if (!mod) continue;
+        const dev = mod.clone(true); dev.scale.set((it.w || m[1]) / m[1], (it.h || m[2]) / m[2], 1);
+        if (!enc && !m[3]) { const bt = modeles.d_boitier.clone(true); bt.scale.set((it.w || m[1]) / 8.6 * 1.0, (it.h || m[2]) / 8.6 * 1.0, 1); g.add(bt); lift = 3.2; }
+        dev.position.z = lift; g.add(dev);
+      }
+      racine.add(g);
+      if (it.label) { const e = etiquette(it.label); e.position.copy(to3({ x: it.x, y: it.y + (it.h || 8) / 2 + 3.5 }, i)).addScaledVector(rep[i].n, lift + 3.5); groupeRepères.add(e); }
+    }
+
+    // liaisons : tubes (IRL, ICTA, câble) ou goulottes, suivant le tracé du dessin ; l'ICTA encastré est montré à plat sur le mur (gaine dans la cloison)
+    const COUL = { irl: 0x7d8793, icta: 0xe8742a, cable: 0x1d1d1d, goulotte: 0xf4f4f4 };
+    for (const l of doc.links) {
+      const P = ctx.chemin(l); if (!P || P.length < 2) continue;
+      const pts = [];
+      for (let k = 0; k < P.length; k++) {
+        const a = P[k], ia = panAt(a.x, a.y);
+        if (k > 0) {
+          const b0 = P[k - 1], ib = panAt(b0.x, b0.y);
+          if (ib !== ia) {                                         // le tracé change de mur : points intermédiaires pour passer l'angle
+            const N = Math.max(2, Math.ceil(Math.hypot(a.x - b0.x, a.y - b0.y)));
+            let prev = ib;
+            for (let s = 1; s < N; s++) {
+              const x = b0.x + (a.x - b0.x) * s / N, y = b0.y + (a.y - b0.y) * s / N, is = panAt(x, y);
+              if (is !== prev) { pts.push({ p: to3({ x: Math.max(pans[prev].x, Math.min(pans[prev].x + pans[prev].w, x)), y: Math.max(pans[prev].y, Math.min(pans[prev].y + pans[prev].h, y)) }, prev), i: prev }); prev = is; pts.push({ p: to3({ x: Math.max(pans[is].x, Math.min(pans[is].x + pans[is].w, x)), y: Math.max(pans[is].y, Math.min(pans[is].y + pans[is].h, y)) }, is), i: is }); }
+            }
+          }
+        }
+        pts.push({ p: to3({ x: Math.max(pans[ia].x, Math.min(pans[ia].x + pans[ia].w, a.x)), y: Math.max(pans[ia].y, Math.min(pans[ia].y + pans[ia].h, a.y)) }, ia), i: ia });
+      }
+      const kind = l.kind || 'irl', dim = String(l.dim || '20'), couleur = COUL[kind] || 0x888888;
+      for (let k = 1; k < pts.length; k++) {
+        const A = pts[k - 1], Bp = pts[k], i = Bp.i, enc = pans[i].mode === 'encastre', n = rep[i].n;
+        const dir = Bp.p.clone().sub(A.p); const len = dir.length(); if (len < .05) continue; dir.normalize();
+        let ep = 1, wd = 2;                                         // épaisseur (cm), largeur (cm)
+        if (kind === 'goulotte') { const m = dim.match(/(\d+)\s*[x×]\s*(\d+)/); wd = m ? +m[1] / 10 : 4; ep = m ? +m[2] / 10 : 1.6; } else { wd = ep = Math.max(.5, (parseFloat(dim.replace(',', '.')) || 20) / 10); if (kind === 'cable') wd = ep = .6; }
+        const mt = enc ? mat(couleur, .5, { transparent: true, opacity: .55 }) : mat(couleur, .55);
+        if (kind === 'goulotte') {
+          const bx = new T.Mesh(new T.BoxGeometry(len, wd, ep), mt), side = n.clone().cross(dir).normalize();
+          bx.applyMatrix4(new T.Matrix4().makeBasis(dir, side, n).setPosition(A.p.clone().add(Bp.p).multiplyScalar(.5).addScaledVector(n, ep / 2)));
+          groupeLiaisons.add(bx);
+        } else {
+          const r = enc ? .35 : ep / 2, c = new T.Mesh(new T.CylinderGeometry(r, r, len, 10), mt);
+          c.quaternion.setFromUnitVectors(V(0, 1, 0), dir); c.position.copy(A.p).add(Bp.p).multiplyScalar(.5).addScaledVector(n, enc ? .2 : r);
+          groupeLiaisons.add(c);
+          const s = new T.Mesh(new T.SphereGeometry(r, 10, 8), mt); s.position.copy(A.p).addScaledVector(n, enc ? .2 : r); groupeLiaisons.add(s);
+        }
+      }
+    }
+    // éclairage
+    scene.add(new T.AmbientLight(0xffffff, .5));
+    const sun = new T.DirectionalLight(0xffffff, .6); sun.position.set(hi.x * .3, hi.y * 2 + 200, hi.z * 3 + 300); scene.add(sun);
+    const fill = new T.DirectionalLight(0xbfd4ff, .3); fill.position.set(-300, 150, 200); scene.add(fill);
+    scene.background = new T.Color(0x1a2028);
+    return { scene, centre: V((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2), taille: Math.max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z, 80), groupePlafond, groupeRepères, groupeLiaisons };
+  }
+
+  async function ouvrir(ctx) {
+    await init();
+    if (!dlg) {
+      dlg = document.createElement('dialog'); dlg.className = 'preview'; dlg.id = 'dlg3d';
+      dlg.innerHTML = `<div class="pv-bar"><b>Vue 3D du box</b>
+        <div class="seg" role="group" aria-label="Point de vue"><button data-v="coin">Coin</button><button data-v="face">Face</button><button data-v="dessus">Dessus</button></div>
+        <label class="toggle"><input type="checkbox" id="v3Liaisons" checked> Liaisons</label><label class="toggle"><input type="checkbox" id="v3Reperes" checked> Repères</label><label class="toggle" id="v3PlafL"><input type="checkbox" id="v3Plafond" checked> Plafond</label>
+        <span class="pv-msg" id="v3Msg"></span><span class="pv-spacer"></span><button class="btn" id="v3Fermer">Fermer</button></div>
+        <div class="pv-body" id="pv3d" style="padding:0;position:relative"></div>`;
+      document.body.appendChild(dlg);
+      dlg.querySelector('#v3Fermer').onclick = () => dlg.close();
+      dlg.addEventListener('close', () => { if (ctl) { cancelAnimationFrame(ctl.raf); ctl.rendu.dispose(); ctl.zone.innerHTML = ''; ctl = null; } });
+    }
+    const zone = dlg.querySelector('#pv3d'); zone.innerHTML = '';
+    dlg.showModal();
+    const S = construire(ctx), w = () => zone.clientWidth || 800, h = () => zone.clientHeight || 600;
+    const rendu = new T.WebGLRenderer({ antialias: true }); rendu.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); rendu.setSize(w(), h()); zone.appendChild(rendu.domElement); rendu.domElement.style.cssText = 'display:block;width:100%;height:100%';
+    const cam = new T.PerspectiveCamera(40, w() / h(), 1, 5000), orb = new T.OrbitControls(cam, rendu.domElement); orb.enableDamping = true; orb.target.copy(S.centre);
+    const vue = nom => {
+      const d = S.taille, c = S.centre;
+      const p = { coin: V(c.x + d * .9, c.y + d * .55, c.z + d * 1.7), face: V(c.x, c.y, c.z + d * 2.1), dessus: V(c.x, c.y + d * 2.4, c.z + d * .3) }[nom];
+      cam.position.copy(p); orb.target.copy(c); orb.update();
+    };
+    vue('coin');
+    dlg.querySelectorAll('[data-v]').forEach(b => b.onclick = () => vue(b.dataset.v));
+    const tog = (id, g) => { const e = dlg.querySelector(id); e.onchange = () => { g.visible = e.checked; }; g.visible = e.checked; };
+    tog('#v3Liaisons', S.groupeLiaisons); tog('#v3Reperes', S.groupeRepères); tog('#v3Plafond', S.groupePlafond);
+    dlg.querySelector('#v3PlafL').style.display = ctx.doc.board.type === '3p' ? '' : 'none';
+    dlg.querySelector('#v3Msg').textContent = 'Glisser : tourner · molette : zoom · clic droit : déplacer · murs en apparent = bois, murs encastrés = cloison blanche';
+    const c = { zone, rendu, raf: 0, S }; ctl = c;
+    const boucle = () => {
+      c.raf = requestAnimationFrame(boucle);
+      if (zone.clientWidth && (rendu.domElement.width !== Math.round(zone.clientWidth * rendu.getPixelRatio()) || rendu.domElement.height !== Math.round(zone.clientHeight * rendu.getPixelRatio()))) { rendu.setSize(zone.clientWidth, zone.clientHeight); cam.aspect = zone.clientWidth / zone.clientHeight; cam.updateProjectionMatrix(); }
+      orb.update(); rendu.render(S.scene, cam);
+    };
+    boucle();
+  }
+  global.Vue3DBox = { ouvrir, debug: () => ctl && ctl.S };
+})(window);
