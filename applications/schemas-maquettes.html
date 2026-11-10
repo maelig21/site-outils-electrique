@@ -325,7 +325,57 @@ const Y = y => M.t + (doc.board.h - y) * S;
 const toCm = p => ({x:(p.x - M.l) / S, y:doc.board.h - (p.y - M.t) / S});
 const snap = v => Math.round(v / doc.grid) * doc.grid;
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
-const snapPt = c => ({x:clamp(snap(c.x), 0, doc.board.w), y:clamp(snap(c.y), 0, doc.board.h)});
+const snapPt = c => clampB(snap(c.x), snap(c.y));
+
+/* ---------- Box : un mur seul ou plusieurs pans (plan développé : murs côte à côte, plafond au-dessus du mur du fond) ---------- */
+const BOX_TYPES = [['mur', 'Mur seul'], ['2', '2 pans de mur'], ['3', '3 pans de mur'], ['3p', '3 pans de mur + plafond']];
+function boxPans(b){
+  const H = b.hauteur, t = b.type;
+  if (t === '2') return [{nom:'Mur 1', x:0, y:0, w:b.l1, h:H}, {nom:'Mur 2', x:b.l1, y:0, w:b.l2, h:H}];
+  const m = [{nom:'Mur gauche', x:0, y:0, w:b.l1, h:H}, {nom:'Mur du fond', x:b.l1, y:0, w:b.l2, h:H}, {nom:'Mur droit', x:b.l1 + b.l2, y:0, w:b.l3, h:H}];
+  if (t === '3p') m.push({nom:'Plafond', x:b.l1, y:H, w:b.l2, h:b.prof});
+  return m;
+}
+const fondX = b => (b.type === '3' || b.type === '3p') ? b.l1 : 0;      // abscisse du mur « principal » (celui qui porte la maquette d'origine)
+function applyBox(b){
+  if (!b.type || b.type === 'mur'){ b.type = 'mur'; delete b.pans; return; }
+  b.pans = boxPans(b);
+  b.w = Math.max(...b.pans.map(p => p.x + p.w)); b.h = Math.max(...b.pans.map(p => p.y + p.h));
+}
+function clampB(x, y){                                  // ramène un point dans la maquette (dans un pan si le box en a plusieurs)
+  const B = doc.board;
+  if (!B.pans) return {x:clamp(x, 0, B.w), y:clamp(y, 0, B.h)};
+  let best = null, bd = Infinity;
+  for (const p of B.pans){
+    const cx = clamp(x, p.x, p.x + p.w), cy = clamp(y, p.y, p.y + p.h), d = Math.hypot(cx - x, cy - y);
+    if (d < bd){ bd = d; best = {x:cx, y:cy}; }
+  }
+  return best;
+}
+function boxDesc(){
+  const B = doc.board;
+  return B.pans ? B.pans.map(p => `${p.nom} ${fmt(p.w)} × ${fmt(p.h)}`).join(' · ') + ' cm' : `${fmt(B.w)} × ${fmt(B.h)} cm`;
+}
+function shiftAll(dx, dy){
+  for (const i of doc.items){ i.x += dx; i.y += dy; }
+  for (const l of doc.links) for (const p of l.pts || []){ p.x += dx; p.y += dy; }
+  for (const d of doc.dims) for (const k of ['a', 'b']) if (d[k]){ d[k].x += dx; d[k].y += dy; }
+  for (const t of doc.texts){ t.x += dx; t.y += dy; }
+}
+function setBoxType(t){
+  const b = doc.board, ancien = b.type || 'mur';
+  if (ancien === t) return;
+  const old = fondX(b), mainW = ancien === '2' ? b.l1 : (ancien === '3' || ancien === '3p') ? b.l2 : b.w;   // largeur du mur d'origine (celui qui porte le dessin)
+  const etait3 = ancien === '3' || ancien === '3p', est3 = t === '3' || t === '3p';
+  b.hauteur ??= b.h; b.prof ??= 60;
+  b.type = t;
+  if (t === 'mur'){ b.w = mainW; b.h = b.hauteur; }
+  else if (t === '2'){ b.l1 = mainW; b.l2 = 60; }                       // le mur d'origine devient « Mur 1 », un 2e pan s'ajoute à droite
+  else if (est3 && !etait3){ b.l2 = mainW; b.l1 = 60; b.l3 = 60; }      // le mur d'origine devient le mur du fond, entre deux murs latéraux
+  applyBox(b);
+  shiftAll(fondX(b) - old, 0);                                          // le dessin suit son mur
+  for (const i of doc.items){ const c = clampB(i.x, i.y); i.x = c.x; i.y = c.y; }
+}
 const all = () => [...doc.items, ...doc.links, ...doc.dims, ...doc.texts];
 const byId = id => all().find(o => o.id === id);
 const newId = () => 'o' + (doc.next++);
@@ -899,7 +949,15 @@ function render(){
     for (let y = 5; y < B.h; y += 5) s += `<line x1="${X(0)}" y1="${Y(y)}" x2="${X(B.w)}" y2="${Y(y)}" stroke="${y % 10 ? '#eeeeee' : '#dddddd'}" stroke-width=".7"/>`;
     s += '</g>';
   }
-  s += `<rect x="${X(0)}" y="${Y(B.h)}" width="${B.w * S}" height="${B.h * S}" fill="none" stroke="#111" stroke-width="2" pointer-events="none"/>`;
+  if (B.pans){
+    // plan développé : les zones hors des pans sont grisées, chaque pan est cerclé et nommé
+    const R = (x, y, w, h) => `M${X(x)} ${Y(y + h)}h${w * S}v${h * S}h${-w * S}z`;
+    s += `<path d="${R(0, 0, B.w, B.h)} ${B.pans.map(p => R(p.x, p.y, p.w, p.h)).join(' ')}" fill="#e6e9ee" fill-rule="evenodd" pointer-events="none"/>`;
+    for (const p of B.pans){
+      s += `<rect x="${X(p.x)}" y="${Y(p.y + p.h)}" width="${p.w * S}" height="${p.h * S}" fill="none" stroke="#111" stroke-width="2" pointer-events="none"/>`;
+      s += `<text x="${X(p.x) + 6}" y="${Y(p.y + p.h) + 14}" font-size="11" font-weight="bold" fill="#8a93a3" pointer-events="none">${esc(p.nom)} · ${fmt(p.w)} × ${fmt(p.h)} cm</text>`;
+    }
+  } else s += `<rect x="${X(0)}" y="${Y(B.h)}" width="${B.w * S}" height="${B.h * S}" fill="none" stroke="#111" stroke-width="2" pointer-events="none"/>`;
   if (doc.view.cotes && !cotesCrop) s += cotesSvg();
   const showLinks = true;
   if (showLinks){
@@ -1034,7 +1092,7 @@ function infoData(){
   D.cotesNote = 'Cotes en cm, origine : coin bas gauche de la maquette. Hauteurs mesurées depuis le bas.';
   const m = doc.meta;
   D.titre = m.titre;
-  D.cart = [['Élève', m.eleve], ['Classe', m.classe], ['Formateur', m.formateur], ['Date', m.date], ['Maquette', `${fmt(doc.board.w)} × ${fmt(doc.board.h)} cm`]];
+  D.cart = [['Élève', m.eleve], ['Classe', m.classe], ['Formateur', m.formateur], ['Date', m.date], ['Maquette', boxDesc()]];
   return D;
 }
 
@@ -1904,6 +1962,13 @@ async function downloadPages(){
 
 /* ---------- Panneau de propriétés ---------- */
 function field(label, f, val, attrs=''){ return `<label class="field">${label}<input data-f="${f}" value="${esc(val)}" ${attrs}></label>`; }
+function boxFields(){                                   // dimensions du box selon sa forme
+  const B = doc.board, t = B.type || 'mur', d = 'inputmode="decimal"', f = (l, k) => field(l, 'board.' + k, B[k], d);
+  if (t === 'mur') return `<div class="row2">${f('Largeur (cm)', 'w')}${f('Hauteur (cm)', 'h')}</div>`;
+  if (t === '2') return `<div class="row2">${f('Mur 1 (cm)', 'l1')}${f('Mur 2 (cm)', 'l2')}</div>${f('Hauteur des murs (cm)', 'hauteur')}`;
+  return `<div class="row2">${f('Mur gauche (cm)', 'l1')}${f('Mur du fond (cm)', 'l2')}</div><div class="row2">${f('Mur droit (cm)', 'l3')}${f('Hauteur des murs (cm)', 'hauteur')}</div>` +
+    (t === '3p' ? f('Plafond : profondeur (cm)', 'prof') : '') + '<p class="help" style="font-size:12px;color:var(--muted);margin:2px 0 6px">Plan développé : les murs sont dépliés côte à côte' + (t === '3p' ? ', le plafond au-dessus du mur du fond' : '') + '. Une liaison peut passer d’un pan à l’autre.</p>';
+}
 function selectField(label, f, opts, val){
   return `<label class="field">${label}<select data-f="${f}">${opts.map(([v,t]) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
 }
@@ -2021,7 +2086,8 @@ function renderProps(){
       ${field('Titre','meta.titre',m.titre)}${field('Élève','meta.eleve',m.eleve)}${field('Classe','meta.classe',m.classe)}
       <div class="row2">${field('Formateur','meta.formateur',m.formateur)}${field('Date','meta.date',m.date)}</div>
       <h2>Maquette</h2>
-      <div class="row2">${field('Largeur (cm)','board.w',doc.board.w,'inputmode="decimal"')}${field('Hauteur (cm)','board.h',doc.board.h,'inputmode="decimal"')}</div>
+      ${selectField('Forme du box','board.type',BOX_TYPES,doc.board.type || 'mur')}
+      ${boxFields()}
       ${selectField('Pas de la grille d\'accroche','grid',SNAPS.map(v => [String(v), fmt(v) + ' cm']),String(doc.grid))}
       ${field('Réserve de fil à chaque bout (cm)','reserve',doc.reserve ?? 15,'inputmode="decimal"')}
       ${isEnc() ? '' : `<h2>Pose de l'appareillage</h2>
@@ -2141,7 +2207,8 @@ function applyField(el, isChange){
   if (!sel){
     const [a, b] = f.split('.');
     if (a === 'meta') doc.meta[b] = v;
-    else if (a === 'board'){ const n = num(v); if (n >= 10 && n <= 1000) doc.board[b] = n; }
+    else if (a === 'board' && b === 'type'){ if (isChange){ pushHist(); setBoxType(v); commit(); renderProps(); } return; }
+    else if (a === 'board'){ const n = num(v); if (n >= 10 && n <= 1000){ const f0 = fondX(doc.board); doc.board[b] = n; applyBox(doc.board); if (doc.board.pans) shiftAll(fondX(doc.board) - f0, 0); if (isChange) for (const i of doc.items){ const c = clampB(i.x, i.y); i.x = c.x; i.y = c.y; } } }
     else if (a === 'grid') doc.grid = num(v);
     else if (a === 'reserve'){ const n = num(v); if (n >= 0) doc.reserve = n; }
     else if (a === 'poseDef') doc.poseDef = v;
@@ -2249,7 +2316,7 @@ function copySel(){
 function pasteClip(){
   if (!clip) return;
   pushHist(); clip.n++;
-  const d = 5 * clip.n, map = {}, B = doc.board, mv = o => { o.x = clamp(o.x + d, 0, B.w); o.y = clamp(o.y - d, 0, B.h); };
+  const d = 5 * clip.n, map = {}, mv = o => Object.assign(o, clampB(o.x + d, o.y - d));
   const items = clip.items.map(o => { const c = JSON.parse(JSON.stringify(o)); map[o.id] = c.id = newId(); mv(c);
     if (c.type !== 'trou') c.label = nextLabel(c.type); doc.items.push(c); return c; });
   // Les commandes vers des appareils copiés pointent vers leurs copies
@@ -2422,12 +2489,11 @@ svg.addEventListener('pointermove', e => {
   if (drag){
     if (drag.t === 'move'){
       if (!drag.h){ pushHist(); drag.h = true; if (MOUNTABLE(drag.o) && !drag.o.mount && !isEnc()) detachGoulotteEnd(drag.o); }
-      drag.o.x = clamp(snap(c.x - drag.dx), 0, doc.board.w);
-      drag.o.y = clamp(snap(c.y - drag.dy), 0, doc.board.h);
+      Object.assign(drag.o, clampB(snap(c.x - drag.dx), snap(c.y - drag.dy)));
     } else if (drag.t === 'group'){
       if (!drag.h){ pushHist(); drag.h = true; }
       const dx = snap(c.x - drag.sx), dy = snap(c.y - drag.sy);
-      for (const i of drag.ids){ const o = byId(i), p = drag.orig[i]; o.x = clamp(p.x + dx, 0, doc.board.w); o.y = clamp(p.y + dy, 0, doc.board.h); }
+      for (const i of drag.ids){ const o = byId(i), p = drag.orig[i]; Object.assign(o, clampB(p.x + dx, p.y + dy)); }
       for (const {l, pts} of drag.inner) l.pts = pts.map(p => ({x:p.x + dx, y:p.y + dy}));
     } else if (drag.t === 'box'){
       drag.x1 = c.x; drag.y1 = c.y;
@@ -2826,6 +2892,7 @@ function normalize(d){
   const b = exampleDoc();
   d.meta = {...b.meta, ...d.meta}; d.view = {...b.view, ...d.view};
   d.grid ||= 1; d.dims ||= []; d.texts ||= []; d.links ||= []; d.mode ||= 'apparent';
+  if (d.board && d.board.type && d.board.type !== 'mur')applyBox(d.board);   // box à plusieurs pans : recalcule la taille d'ensemble
   for (const l of d.links) if (!l.wires){ l.wires = l.kind === 'cable' ? [] : parseCond(l.cond); delete l.cond; }
   d.next ||= 1 + Math.max(0, ...[...d.items, ...d.links, ...d.dims, ...d.texts].map(o => parseInt(String(o.id).slice(1)) || 0));
   return d;
