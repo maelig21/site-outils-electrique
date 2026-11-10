@@ -183,9 +183,9 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
     });
     racine.add(groupePlafond);
     // sol
-    const lo = bbox.min, hi = bbox.max, sol = new T.Mesh(new T.PlaneGeometry(hi.x - lo.x + 20, hi.z - lo.z + 20), mat(0x3a424b, 1, { transparent: true, opacity: .55, side: T.DoubleSide }));
+    const lo = bbox.min, hi = bbox.max, sol = new T.Mesh(new T.PlaneGeometry(hi.x - lo.x + 20, hi.z - lo.z + 20), mat(ctx.impression ? 0xdfe3e8 : 0x3a424b, 1, { transparent: true, opacity: .55, side: T.DoubleSide }));
     sol.rotation.x = -Math.PI / 2; sol.position.set((lo.x + hi.x) / 2, -.2, (lo.z + hi.z) / 2); racine.add(sol);
-    const grille = new T.GridHelper(Math.max(hi.x - lo.x, hi.z - lo.z) + 20, Math.round((Math.max(hi.x - lo.x, hi.z - lo.z) + 20) / 10), 0x667788, 0x4a5560); grille.position.set((lo.x + hi.x) / 2, 0, (lo.z + hi.z) / 2); racine.add(grille);
+    const grille = new T.GridHelper(Math.max(hi.x - lo.x, hi.z - lo.z) + 20, Math.round((Math.max(hi.x - lo.x, hi.z - lo.z) + 20) / 10), ctx.impression ? 0xb8c0c8 : 0x667788, ctx.impression ? 0xd5dae0 : 0x4a5560); grille.position.set((lo.x + hi.x) / 2, 0, (lo.z + hi.z) / 2); racine.add(grille);
 
     // appareillage
     for (const it of doc.items) {
@@ -251,7 +251,7 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
     scene.add(new T.AmbientLight(0xffffff, .5));
     const sun = new T.DirectionalLight(0xffffff, .6); sun.position.set(hi.x * .3, hi.y * 2 + 200, hi.z * 3 + 300); scene.add(sun);
     const fill = new T.DirectionalLight(0xbfd4ff, .3); fill.position.set(-300, 150, 200); scene.add(fill);
-    scene.background = new T.Color(0x1a2028);
+    scene.background = new T.Color(ctx.impression ? 0xffffff : 0x1a2028);
     return { scene, centre: V((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2), taille: Math.max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z, 80), groupePlafond, groupeRepères, groupeLiaisons };
   }
 
@@ -292,5 +292,16 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
     };
     boucle();
   }
-  global.Vue3DBox = { ouvrir, debug: () => ctl && ctl.S };
+  // image du box (vue de coin, fond blanc, format 3:2) pour la feuille imprimée ; renvoie { url (PNG), w, h }
+  async function image(ctx, largeur) {
+    await init();
+    const w = largeur || 1200, h = Math.round(w * 2 / 3), S = construire(Object.assign({}, ctx, { impression: true }));
+    const rendu = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rendu.setPixelRatio(1); rendu.setSize(w, h, false);
+    const cam = new T.PerspectiveCamera(40, w / h, 1, 5000), d = S.taille, c = S.centre;
+    cam.position.set(c.x + d * .85, c.y + d * .55, c.z + d * 1.6); cam.lookAt(c);
+    rendu.render(S.scene, cam);
+    const url = rendu.domElement.toDataURL('image/png'); rendu.dispose();
+    return { url, w, h };
+  }
+  global.Vue3DBox = { ouvrir, image, debug: () => ctl && ctl.S };
 })(window);
