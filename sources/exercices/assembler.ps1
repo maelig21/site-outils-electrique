@@ -8,6 +8,7 @@ $html = [IO.File]::ReadAllText("$d\exercices-modele.html", $enc)
 $morceaux = [ordered]@{
   '/*POLICES*/' = "$d\..\accueil\polices-barlow.css"
   '/*ESPACEFICHIERS*/' = "$d\..\commun\espace-fichiers.js"
+  '/*SUIVI*/' = "$d\..\commun\suivi.js"
   '/*DONNEES*/' = "$d\donnees.js"
   '/*SCHEMAS*/' = "$d\schemas.js"
   '/*PROGRAMMES*/' = "$d\programmes.js"

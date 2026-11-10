@@ -52,8 +52,23 @@
   /* ---- feuille d'exercice (aperçu et impression) */
   .feuille { font-family: Arial, Helvetica, sans-serif; color: #000; background: #fff; padding: 14px 18px; border-radius: 8px; }
   .feuille h2 { font-size: 20px; margin: 0 0 6px; }
-  .feuille h4 { font-size: 15px; margin: 14px 0 4px; border-bottom: 2px solid var(--c, #000); padding-bottom: 2px; text-transform: uppercase; letter-spacing: .02em; }
-  .feuille .entete { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; font-size: 13px; margin-bottom: 8px; }
+  .feuille h4 { font-size: 15px; margin: 14px 0 4px; border-bottom: 2px solid #000; padding-bottom: 2px; text-transform: uppercase; letter-spacing: .02em; }
+  .feuille .entete { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; font-size: 13px; margin: 0 0 8px; padding: 6px 8px; border: 1px solid #000; }
+  .feuille .entete .large { grid-column: 1 / 3; }
+  .feuille .cadre-note { float: right; border: 1px solid #000; width: 110px; height: 44px; margin: 0 0 6px 10px; font-size: 12px; padding: 2px 5px; }
+  .feuille .eval-bandeau { border: 1px solid #000; padding: 3px 8px; font-size: 13px; font-weight: 700; margin: 0 0 6px; }
+  .champ-impr { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+  .champ-impr label { min-width: 190px; display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
+  .champ-impr input[type=text] { flex: 1; font: inherit; padding: 4px 7px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  table.suivi { border-collapse: collapse; font-size: 13.5px; }
+  table.suivi th, table.suivi td { border: 1px solid var(--line); padding: 5px 8px; text-align: center; vertical-align: top; }
+  table.suivi th:first-child, table.suivi td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); }
+  table.suivi td.cell { cursor: pointer; min-width: 92px; }
+  table.suivi td.cell:hover { background: var(--bg); }
+  .pastille { display: inline-block; border-radius: 6px; padding: 0 6px; font-size: 12px; font-weight: 700; margin: 1px; }
+  .pastille.ok { background: #1E7D3A; color: #fff; } .pastille.moy { background: #E8A317; color: #1C2226; } .pastille.ko { background: #B3261E; color: #fff; } .pastille.nul { background: var(--line); color: var(--text-2); }
+  .pastille.ev { outline: 2px solid var(--text); }
+  .badge-eval { background: #1C2226; color: #fff; border-radius: 6px; padding: 1px 8px; font-weight: 700; font-size: 12px; }
   .feuille .ident { display: flex; gap: 14px; font-size: 14px; margin: 8px 0; }
   .feuille .ident span { flex: 1; border-bottom: 1px solid #000; }
   .feuille table { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 4px 0 8px; }
@@ -89,12 +104,14 @@
   <div class="onglets" role="tablist">
     <button role="tab" id="t-biblio" aria-selected="true">Bibliothèque</button>
     <button role="tab" id="t-donnes" aria-selected="false"></button>
+    <button role="tab" id="t-suivi" aria-selected="false" hidden>Suivi des apprenants</button>
   </div>
   <div id="vue-biblio">
     <div class="barre" id="filtres"></div>
     <div class="grille" id="grille"></div>
   </div>
   <div id="vue-donnes" hidden></div>
+  <div id="vue-suivi" hidden></div>
 </div>
 
 <div class="bandeau" id="bandeau" hidden>
@@ -111,6 +128,8 @@
     <strong id="dt-titre" style="flex:1"></strong>
     <label class="note" id="dt-l-corrige"><input type="checkbox" id="dt-corrige"> corrigé</label>
     <label class="note"><input type="checkbox" id="dt-aide"> coups de pouce</label>
+    <span class="badge-eval" id="dt-eval" hidden>Évaluation : sans aide</span>
+    <button class="btn petit" id="dt-fait" hidden>✔ J'ai terminé</button>
     <button class="btn petit" id="dt-imprimer">🖨 Imprimer</button>
     <button class="btn petit" id="dt-donner">👥 Donner…</button>
     <button class="btn petit" id="dt-fermer">Fermer</button>
@@ -123,16 +142,32 @@
   <p class="note" id="dn-liste"></p>
   <label for="dn-groupe">Groupe</label>
   <select id="dn-groupe"></select>
+  <label for="dn-mode">Mode</label>
+  <select id="dn-mode"><option value="entrainement">Entraînement (l'apprenant peut voir les coups de pouce)</option><option value="evaluation">Évaluation (sans aide, travail à rendre)</option></select>
   <label for="dn-note">Message pour les apprentis (facultatif)</label>
   <textarea id="dn-note" rows="2" placeholder="Ex. : à rendre vendredi"></textarea>
   <p class="note" id="dn-etat" style="min-height:1.3em"></p>
   <div style="text-align:right"><button class="btn" id="dn-annuler">Annuler</button> <button class="btn pri" id="dn-ok">Donner</button></div>
 </dialog>
 
+<dialog id="fen-impr" class="petite-fen" style="width:min(620px,95vw)">
+  <h3>Imprimer / PDF</h3>
+  <p class="note">Cochez ce qui s'affiche dans l'en-tête de la feuille (mise en page sobre, noir et blanc). Vos choix sont mémorisés sur cet ordinateur.</p>
+  <div id="impr-champs"></div>
+  <p style="margin:10px 0 4px"><b>Contenu</b></p>
+  <label class="champ-impr"><span style="display:inline-flex;gap:7px;align-items:center"><input type="checkbox" id="impr-aide"> Coups de pouce</span></label>
+  <label class="champ-impr" id="impr-l-corrige"><span style="display:inline-flex;gap:7px;align-items:center"><input type="checkbox" id="impr-corrige"> Corrigé (réservé au formateur)</span></label>
+  <p class="note" id="impr-n" style="margin-top:8px"></p>
+  <div style="text-align:right"><button class="btn" id="impr-annuler">Annuler</button> <button class="btn pri" id="impr-ok">🖨 Imprimer / PDF</button></div>
+</dialog>
+
 <div id="impression"></div>
 
 <script>
 /*ESPACEFICHIERS*/
+</script>
+<script>
+/*SUIVI*/
 </script>
 <script>
 /*DONNEES*/
@@ -212,23 +247,30 @@ document.addEventListener('click', e => {
 function feuille(ex, opt) {
   const [nomT, , couleur] = TECHNOS[ex.techno];
   const logiciel = ex.techno === 'knx' ? 'ETS5' : ex.techno === 'logo' ? 'LOGO!Soft Comfort' : 'Zelio Soft';
-  let h = `<div class="feuille" style="--c:${couleur}">
+  const H = opt.entete || { show: { diplome: 1, logiciel: 1, type: 1, niveau: 1, duree: 1, comp: 1, obj: 1, ident: 1 }, val: {} };   // aperçu écran : en-tête par défaut
+  const v = k => esc((H.val && H.val[k]) || '');
+  const ligne = (k, lib, txt, large) => H.show[k] ? `<div${large ? ' class="large"' : ''}><b>${lib} :</b> ${txt}</div>` : '';
+  const lignes = ligne('diplome', 'Diplôme', v('diplome') || 'CAP Électricien(ne)') + ligne('matiere', 'Matière', v('matiere')) + ligne('annee', 'Année de formation', v('annee')) +
+    ligne('logiciel', 'Logiciel', `${esc(logiciel)} (${esc(nomT)})`) + ligne('type', 'Type', TYPES[ex.type]) +
+    ligne('niveau', 'Niveau', niveauTxt(ex.niveau)) + ligne('duree', 'Durée', esc(ex.duree)) +
+    ligne('formateur', 'Formateur', v('formateur')) + ligne('maj', 'Mise à jour le', v('maj')) + ligne('version', 'Version', v('version')) +
+    ligne('comp', 'Compétences', esc(ex.comp), 1) + ligne('obj', 'Objectifs', esc(ex.objectifs.join(' · ')), 1);
+  let h = `<div class="feuille" style="--c:#000">
+    ${H.show.note ? '<div class="cadre-note">Note :<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/ 20</div>' : ''}
     <h2>${esc(ex.titre)}</h2>
-    <div class="entete"><div><b>Diplôme :</b> CAP Électricien(ne)</div><div><b>Logiciel :</b> ${esc(logiciel)} (${esc(nomT)})</div>
-      <div><b>Type :</b> ${TYPES[ex.type]}</div><div><b>Niveau :</b> ${niveauTxt(ex.niveau)} · <b>Durée :</b> ${esc(ex.duree)}</div>
-      <div style="grid-column:1/3"><b>Compétences :</b> ${esc(ex.comp)}</div>
-      <div style="grid-column:1/3"><b>Objectifs :</b> ${esc(ex.objectifs.join(' · '))}</div></div>
-    <div class="ident"><div style="flex:2">Nom, prénom : <span style="display:inline-block;width:60%">&nbsp;</span></div><div>Date : <span style="display:inline-block;width:55%">&nbsp;</span></div></div>
+    ${opt.eval ? '<div class="eval-bandeau">ÉVALUATION</div>' : ''}
+    ${lignes ? `<div class="entete">${lignes}</div>` : ''}
+    ${H.show.ident ? '<div class="ident"><div style="flex:2">Nom, prénom : <span style="display:inline-block;width:60%">&nbsp;</span></div><div>Date : <span style="display:inline-block;width:55%">&nbsp;</span></div></div>' : ''}
     <h4>Situation</h4><p style="font-size:14.5px;margin:4px 0">${fmt(ex.contexte)}</p>
     ${ex.tableaux.map(tableau).join('')}${schemaCablage(ex)}
     <h4>À faire</h4><ol>${ex.consignes.map(c => `<li>${fmt(c)}</li>`).join('')}</ol>
     <h4>Critères de réussite</h4><ul class="cases">${ex.criteres.map(c => `<li>☐ ${fmt(c)}</li>`).join('')}</ul>`;
   if (ex.type === 'corriger') h += `<h4>Mes réponses</h4><div class="cadre">Erreur 1 :<br><br>Erreur 2 :<br><br>(autres erreurs, corrections)</div>`;
-  if (opt.aide && ex.aide && ex.aide.length) h += `<h4>Coups de pouce</h4><ul>${ex.aide.map(a => `<li>${fmt(a)}</li>`).join('')}</ul>`;
-  if (opt.corrige && peutCorrige) {
+  if (opt.aide && !opt.eval && ex.aide && ex.aide.length) h += `<h4>Coups de pouce</h4><ul>${ex.aide.map(a => `<li>${fmt(a)}</li>`).join('')}</ul>`;
+  if (opt.corrige && peutCorrige && !opt.eval) {
     h += `<div class="corrige"><h3>Corrigé – réservé au formateur</h3>${dessinProgramme(ex)}<ul>${ex.corrige.map(c => `<li>${fmt(c)}</li>`).join('')}</ul>${(ex.corrigeTableaux || []).map(tableau).join('')}</div>`;
   }
-  return h + `<div class="pied">Exercice « ${esc(ex.id)} » · site MEV</div></div>`;
+  return h + `<div class="pied">Exercice « ${esc(ex.id)} »</div></div>`;
 }
 
 // ---- bibliothèque
@@ -261,20 +303,74 @@ $('#vider-sel').addEventListener('click', () => { selection.clear(); dessinerGri
 
 // ---- aperçu
 let ouvert = null;
+const modes = {};                       // exercice -> 'evaluation' | 'entrainement' (exercices donnés au groupe de l'apprenant)
+const enEval = id => estApprenant && modes[id] === 'evaluation';
+const termines = {};                    // exercice -> résultats de l'apprenant connecté
+async function chargerMesResultats() {
+  if (!connecte) return;
+  try { for (const r of await EspaceFichiers.api('/rest/v1/resultats?select=exercice_id,mode,reussi,score,total') || []) termines[r.exercice_id + '|' + r.mode] = r; } catch (e) { /* table absente : suivi non disponible */ }
+}
 function voir(id) {
   ouvert = EX.find(e => e.id === id); if (!ouvert) return;
+  const ev = enEval(id);
   $('#dt-titre').textContent = ouvert.titre;
-  $('#dt-l-corrige').hidden = !peutCorrige; $('#dt-donner').hidden = !peutDonner;
+  $('#dt-l-corrige').hidden = !peutCorrige || ev; $('#dt-donner').hidden = !peutDonner;
+  $('#dt-aide').parentElement.hidden = ev; if (ev) { $('#dt-aide').checked = false; $('#dt-corrige').checked = false; }
+  $('#dt-eval').hidden = !ev;
+  const donne = estApprenant && connecte && modes[id];                 // bouton « J'ai terminé » : exercice donné par le formateur
+  $('#dt-fait').hidden = !donne; majBoutonFait();
   majApercu(); $('#fen-detail').showModal();
 }
-function majApercu() { $('#dt-corps').innerHTML = feuille(ouvert, { corrige: $('#dt-corrige').checked, aide: $('#dt-aide').checked }); }
+function majBoutonFait() {
+  if (!ouvert) return; const mode = modes[ouvert.id] || 'entrainement', r = termines[ouvert.id + '|' + mode];
+  $('#dt-fait').textContent = mode === 'evaluation' ? (r ? '✔ Rendu (cliquer pour rendre à nouveau)' : '📤 Rendre mon travail') : (r && r.reussi ? '✔ Terminé' : '✔ J\'ai terminé');
+}
+$('#dt-fait').addEventListener('click', async () => {
+  const mode = modes[ouvert.id] || 'entrainement';
+  if (mode === 'evaluation' && !confirm('Rendre ton travail ? Ton formateur sera prévenu.')) return;
+  const r = await Suivi.enregistrer(ouvert.id, { mode, reussi: true });
+  if (!r.ok) { alert('Enregistrement impossible : ' + (/relation|resultats|schema cache|404/.test(r.raison) ? 'la base n\'est pas à jour (table « resultats » à créer, voir supabase/schema.sql).' : r.raison)); return; }
+  termines[ouvert.id + '|' + mode] = { reussi: true }; majBoutonFait();
+});
+function majApercu() { $('#dt-corps').innerHTML = feuille(ouvert, { corrige: $('#dt-corrige').checked, aide: $('#dt-aide').checked, eval: enEval(ouvert.id) }); }
 $('#grille').addEventListener('click', e => { const b = e.target.closest('[data-voir]'); if (b) voir(b.dataset.voir); });
 $('#dt-corrige').addEventListener('change', majApercu); $('#dt-aide').addEventListener('change', majApercu);
 $('#dt-fermer').addEventListener('click', () => $('#fen-detail').close());
-$('#dt-imprimer').addEventListener('click', () => imprimer([ouvert], { corrige: $('#dt-corrige').checked, aide: $('#dt-aide').checked }));
+$('#dt-imprimer').addEventListener('click', () => ouvrirImpression([ouvert], { corrige: $('#dt-corrige').checked, aide: $('#dt-aide').checked }));
 $('#dt-donner').addEventListener('click', () => ouvrirDonner([ouvert.id]));
 
-// ---- impression (une feuille par page, tout le reste est masqué)
+// ---- impression (une feuille par page, tout le reste est masqué) : l'en-tête se compose à la demande, mise en page sobre sans charte
+const CHAMPS_IMPR = [   // [clé, libellé, texte modifiable ?, coché par défaut, valeur par défaut]
+  ['diplome', 'Diplôme', true, 1, 'CAP Électricien(ne)'], ['matiere', 'Matière', true, 0, ''], ['annee', 'Année de formation', true, 0, ''],
+  ['logiciel', 'Logiciel', false, 1], ['type', 'Type (à programmer / à corriger)', false, 1], ['niveau', 'Niveau', false, 1], ['duree', 'Durée', false, 1],
+  ['comp', 'Compétences', false, 1], ['obj', 'Objectifs', false, 1],
+  ['formateur', 'Nom du formateur', true, 0, ''], ['maj', 'Date de mise à jour', true, 0, ''], ['version', 'Numéro de version', true, 0, ''],
+  ['ident', 'Lignes « Nom, prénom » et « Date »', false, 1], ['note', 'Cadre « Note / 20 »', false, 0]];
+const REGLAGES_CLE = 'exercices:impression';
+function lireReglages() {
+  let r = null; try { r = JSON.parse(localStorage.getItem(REGLAGES_CLE)); } catch (e) { /* aucun réglage mémorisé */ }
+  r = r || {}; r.show = r.show || {}; r.val = r.val || {};
+  for (const [k, , , def, val] of CHAMPS_IMPR) { if (!(k in r.show)) r.show[k] = def; if (val != null && !(k in r.val)) r.val[k] = val; }
+  if (!r.val.maj) r.val.maj = new Date().toLocaleDateString('fr-FR');
+  return r;
+}
+let aImprimer = [];
+function ouvrirImpression(liste, opt) {
+  aImprimer = liste; const r = lireReglages();
+  $('#impr-champs').innerHTML = CHAMPS_IMPR.map(([k, lib, modif]) => `<div class="champ-impr"><label><input type="checkbox" data-k="${k}"${r.show[k] ? ' checked' : ''}> ${esc(lib)}</label>${modif ? `<input type="text" data-v="${k}" value="${esc(r.val[k] || '')}" placeholder="à saisir">` : ''}</div>`).join('');
+  $('#impr-aide').checked = !!opt.aide; $('#impr-corrige').checked = !!opt.corrige; $('#impr-l-corrige').hidden = !peutCorrige;
+  $('#impr-n').textContent = liste.length + (liste.length > 1 ? ' exercices, une feuille par page.' : ' exercice.');
+  $('#fen-impr').showModal();
+}
+$('#impr-annuler').addEventListener('click', () => $('#fen-impr').close());
+$('#impr-ok').addEventListener('click', () => {
+  const r = { show: {}, val: {} };
+  document.querySelectorAll('#impr-champs [data-k]').forEach(c => { r.show[c.dataset.k] = c.checked; });
+  document.querySelectorAll('#impr-champs [data-v]').forEach(c => { r.val[c.dataset.v] = c.value.trim(); });
+  try { localStorage.setItem(REGLAGES_CLE, JSON.stringify(r)); } catch (e) { /* stockage indisponible */ }
+  $('#fen-impr').close();
+  imprimer(aImprimer, { corrige: $('#impr-corrige').checked, aide: $('#impr-aide').checked, entete: r });
+});
 function imprimer(liste, opt) {
   $('#impression').innerHTML = liste.map(e => feuille(e, opt)).join('');
   document.body.classList.add('impression');
@@ -282,7 +378,7 @@ function imprimer(liste, opt) {
   window.addEventListener('afterprint', fin);
   setTimeout(() => window.print(), 50);
 }
-$('#imprimer-sel').addEventListener('click', () => imprimer(EX.filter(e => selection.has(e.id)), { corrige: $('#opt-corrige').checked, aide: $('#opt-aide').checked }));
+$('#imprimer-sel').addEventListener('click', () => ouvrirImpression(EX.filter(e => selection.has(e.id)), { corrige: $('#opt-corrige').checked, aide: $('#opt-aide').checked }));
 
 // ---- donner à un groupe (formateur) / mes exercices (apprenant)
 let aDonner = [];
@@ -304,11 +400,11 @@ $('#dn-ok').addEventListener('click', async () => {
     $('#dn-etat').textContent = 'Envoi…'; $('#dn-etat').className = 'note';
     const note = $('#dn-note').value.trim() || null;
     await EspaceFichiers.api('/rest/v1/exercices_assignes?on_conflict=groupe_id,exercice_id', { methode: 'POST', entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-      corps: aDonner.map(id => ({ groupe_id: g, exercice_id: id, note })) });
+      corps: aDonner.map(id => ({ groupe_id: g, exercice_id: id, note, mode: $('#dn-mode').value })) });
     $('#fen-donner').close(); assignes = null; selection.clear(); dessinerGrille();
     $('#t-donnes').click();
   } catch (e) {
-    const m = /relation|exercices_assignes|schema cache|404/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase (SQL Editor) les requêtes « exercices_assignes » à la fin de supabase/schema.sql.' : e.message;
+    const m = /relation|exercices_assignes|schema cache|404|mode/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase (SQL Editor) les requêtes ajoutées à la fin de supabase/schema.sql (colonne « mode » et table « resultats »).' : e.message;
     $('#dn-etat').textContent = m; $('#dn-etat').className = 'note erreur';
   }
 });
@@ -318,11 +414,14 @@ $('#t-donnes').hidden = !connecte;
 async function dessinerDonnes() {
   const z = $('#vue-donnes'); z.innerHTML = '<p class="note">Chargement…</p>';
   try {
-    assignes = await EspaceFichiers.api('/rest/v1/exercices_assignes?select=id,exercice_id,groupe_id,note,cree_le,groupes(nom)&order=cree_le.desc');
+    assignes = await EspaceFichiers.api('/rest/v1/exercices_assignes?select=id,exercice_id,groupe_id,note,mode,cree_le,groupes(nom)&order=cree_le.desc');
+    for (const a of assignes) modes[a.exercice_id] = a.mode || 'entrainement';
+    if (estApprenant) await chargerMesResultats();
     const lignes = assignes.filter(a => EX.some(e => e.id === a.exercice_id));
     if (!lignes.length) { z.innerHTML = '<p class="note">' + (estApprenant ? 'Ton formateur ne t\'a pas encore donné d\'exercice.' : 'Aucun exercice donné pour l\'instant. Choisissez des exercices dans la bibliothèque puis « Donner à un groupe ».') + '</p>'; return; }
     z.innerHTML = lignes.map(a => { const e = EX.find(x => x.id === a.exercice_id);
-      return `<div class="rangee"><div><b>${esc(e.titre)}</b> <span class="badge" style="background:${TECHNOS[e.techno][2]};color:#fff;border-radius:6px;padding:1px 7px;font-size:12px">${TECHNOS[e.techno][0]}</span>
+      const fait = estApprenant && termines[e.id + '|' + (a.mode || 'entrainement')];
+      return `<div class="rangee"><div><b>${esc(e.titre)}</b> <span class="badge" style="background:${TECHNOS[e.techno][2]};color:#fff;border-radius:6px;padding:1px 7px;font-size:12px">${TECHNOS[e.techno][0]}</span>${a.mode === 'evaluation' ? ' <span class="badge-eval">Évaluation</span>' : ''}${fait ? ' <span class="pastille ok">✔ ' + (a.mode === 'evaluation' ? 'rendu' : 'terminé') + '</span>' : ''}
         <div class="note">${estApprenant ? '' : 'Groupe ' + esc(a.groupes ? a.groupes.nom : '') + ' · '}donné le ${new Date(a.cree_le).toLocaleDateString('fr-FR')}${a.note ? ' · ' + esc(a.note) : ''}</div></div>
         <div><button class="btn petit" data-voir2="${esc(e.id)}">Ouvrir</button>${estApprenant ? '' : ` <button class="btn petit" data-retirer="${esc(a.id)}">Retirer</button>`}</div></div>`; }).join('');
   } catch (e) {
@@ -334,13 +433,70 @@ $('#vue-donnes').addEventListener('click', async e => {
   if (o) voir(o.dataset.voir2);
   if (r && confirm('Retirer cet exercice du groupe ?')) { try { await EspaceFichiers.api('/rest/v1/exercices_assignes?id=eq.' + encodeURIComponent(r.dataset.retirer), { methode: 'DELETE' }); dessinerDonnes(); } catch (err) { alert(err.message); } }
 });
-function onglet(donnes) {
-  $('#t-biblio').setAttribute('aria-selected', !donnes); $('#t-donnes').setAttribute('aria-selected', donnes);
-  $('#vue-biblio').hidden = donnes; $('#vue-donnes').hidden = !donnes;
-  if (donnes) dessinerDonnes();
+// ---- suivi des apprenants (formateur) : tableau apprenants x exercices, avec les résultats enregistrés par les exercices
+const libelleExo = id => {
+  const e = EX.find(x => x.id === id); if (e) return e.titre;
+  const m = /^alarmes:(incendie|intrusion):(.+)$/.exec(id);
+  return m ? 'Alarmes ' + m[1] + ' · ' + ({ boucle: 'boucle de détection', diffuseurs: 'diffuseurs', alim: 'alimentation', zone: 'zone + autoprotection', ir: 'détecteur IR', sirene: 'sirène', implantation: 'implantation' }[m[2]] || m[2]) : id;
+};
+let groupeSuivi = '', resSuivi = [];
+$('#vue-suivi').addEventListener('click', async ev => {
+  const c = ev.target.closest('td.cell'); if (!c) return;
+  const rs = resSuivi.filter(r => r.apprenant_id === c.dataset.a && r.exercice_id === c.dataset.e); if (!rs.length) { alert('Aucun résultat à commenter pour cette case.'); return; }
+  const cible = rs.find(r => r.mode === 'evaluation') || rs[0];
+  const t = prompt('Remarque ou note pour ' + (cible.mode === 'evaluation' ? 'l\'évaluation' : 'cet exercice') + ' (laisser vide pour effacer) :', cible.note_formateur || ''); if (t === null) return;
+  try { await EspaceFichiers.api('/rest/v1/resultats?id=eq.' + encodeURIComponent(cible.id), { methode: 'PATCH', entetes: { Prefer: 'return=minimal' }, corps: { note_formateur: t.trim() || null } }); dessinerSuivi(); } catch (e) { alert(e.message); }
+});
+async function dessinerSuivi() {
+  const z = $('#vue-suivi'); z.innerHTML = '<p class="note">Chargement…</p>';
+  try {
+    const groupes = await EspaceFichiers.api('/rest/v1/groupes?select=id,nom&order=nom');
+    if (!groupes.length) { z.innerHTML = '<p class="note">Aucun groupe : créez-en un dans « Mon espace ».</p>'; return; }
+    if (!groupes.some(g => g.id === groupeSuivi)) groupeSuivi = groupes[0].id;
+    const [appr, donnes] = await Promise.all([
+      EspaceFichiers.api('/rest/v1/profils?select=id,nom_affiche&role=eq.apprenant&groupe_id=eq.' + encodeURIComponent(groupeSuivi) + '&order=nom_affiche'),
+      EspaceFichiers.api('/rest/v1/exercices_assignes?select=exercice_id,mode&groupe_id=eq.' + encodeURIComponent(groupeSuivi) + '&order=cree_le')]);
+    const res = appr.length ? await EspaceFichiers.api('/rest/v1/resultats?select=id,apprenant_id,exercice_id,mode,score,total,reussi,tentatives,note_formateur,maj&apprenant_id=in.(' + appr.map(a => a.id).join(',') + ')') : [];
+    const cols = []; for (const d of donnes) if (!cols.includes(d.exercice_id)) cols.push(d.exercice_id);
+    for (const r of res) if (!cols.includes(r.exercice_id)) cols.push(r.exercice_id);
+    const modeDe = id => (donnes.find(d => d.exercice_id === id) || {}).mode;
+    const pastille = r => {
+      if (!r) return '';
+      const ev = r.mode === 'evaluation', pc = r.total ? r.score / r.total : (r.reussi ? 1 : null);
+      const cl = pc == null ? 'nul' : pc >= .8 ? 'ok' : pc >= .5 ? 'moy' : 'ko';
+      return `<span class="pastille ${cl}${ev ? ' ev' : ''}" title="${ev ? 'Évaluation' : 'Entraînement'} · ${r.tentatives} essai(s)">${ev ? 'Éval ' : ''}${r.total ? r.score + '/' + r.total : '✔'}</span>`;
+    };
+    z.innerHTML = `<div class="barre"><label>Groupe <select id="su-groupe">${groupes.map(g => `<option value="${esc(g.id)}"${g.id === groupeSuivi ? ' selected' : ''}>${esc(g.nom)}</option>`).join('')}</select></label>
+      <span class="sep"></span><button class="btn petit" id="su-csv">⬇ Exporter (CSV)</button></div>
+      <p class="note">Les résultats s'enregistrent automatiquement quand un apprenant vérifie un câblage ou une implantation (page Alarmes), ou clique « J'ai terminé » / « Rendre » sur une feuille d'exercice. Cliquez sur une case pour ajouter une remarque ou une note.</p>
+      ${!appr.length ? '<p class="note">Aucun apprenant dans ce groupe.</p>' : !cols.length ? '<p class="note">Aucun résultat pour l\'instant.</p>' : `<div style="overflow:auto"><table class="suivi"><thead><tr><th>Apprenant</th>${cols.map(c => `<th style="max-width:160px">${esc(libelleExo(c))}${modeDe(c) === 'evaluation' ? '<br><span class="badge-eval">Évaluation</span>' : ''}</th>`).join('')}<th>Fait</th></tr></thead><tbody>${appr.map(a => {
+        const mes = res.filter(r => r.apprenant_id === a.id);
+        const faits = cols.filter(c => mes.some(r => r.exercice_id === c && (r.reussi || (r.total && r.score >= r.total)))).length;
+        return `<tr><td>${esc(a.nom_affiche)}</td>${cols.map(c => { const rs = mes.filter(r => r.exercice_id === c); const rem = rs.find(r => r.note_formateur);
+          return `<td class="cell" data-a="${esc(a.id)}" data-e="${esc(c)}">${rs.map(pastille).join('') || '—'}${rem ? ' <span title="' + esc(rem.note_formateur) + '">💬</span>' : ''}</td>`; }).join('')}<td><b>${faits}/${cols.length}</b></td></tr>`; }).join('')}</tbody></table></div>`}`;
+    z.querySelector('#su-groupe').addEventListener('change', ev => { groupeSuivi = ev.target.value; dessinerSuivi(); });
+    const csv = z.querySelector('#su-csv'); if (csv) csv.addEventListener('click', () => {
+      const L = [['Apprenant'].concat(cols.map(libelleExo))];
+      for (const a of appr) L.push([a.nom_affiche].concat(cols.map(c => res.filter(r => r.apprenant_id === a.id && r.exercice_id === c).map(r => (r.mode === 'evaluation' ? 'Eval ' : '') + (r.total ? r.score + '/' + r.total : 'fait') + (r.note_formateur ? ' (' + r.note_formateur + ')' : '')).join(' ; '))));
+      const t = L.map(l => l.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+      const lien = document.createElement('a'); lien.href = URL.createObjectURL(new Blob(['﻿' + t], { type: 'text/csv' })); lien.download = 'suivi.csv'; lien.click(); setTimeout(() => URL.revokeObjectURL(lien.href), 2000);
+    });
+    resSuivi = res;
+  } catch (e) {
+    z.innerHTML = '<p class="note erreur">' + esc(/relation|resultats|schema cache|404/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase (SQL Editor) les requêtes « résultats » ajoutées à la fin de supabase/schema.sql.' : e.message) + '</p>';
+  }
 }
-$('#t-biblio').addEventListener('click', () => onglet(false));
-$('#t-donnes').addEventListener('click', () => onglet(true));
+function onglet(quel) {              // 'biblio' | 'donnes' | 'suivi' (ou false / true : anciens appels)
+  quel = quel === true ? 'donnes' : quel === false ? 'biblio' : quel;
+  $('#t-biblio').setAttribute('aria-selected', quel === 'biblio'); $('#t-donnes').setAttribute('aria-selected', quel === 'donnes'); $('#t-suivi').setAttribute('aria-selected', quel === 'suivi');
+  $('#vue-biblio').hidden = quel !== 'biblio'; $('#vue-donnes').hidden = quel !== 'donnes'; $('#vue-suivi').hidden = quel !== 'suivi';
+  if (quel === 'donnes') dessinerDonnes();
+  if (quel === 'suivi') dessinerSuivi();
+}
+$('#t-suivi').hidden = !peutDonner;
+$('#t-biblio').addEventListener('click', () => onglet('biblio'));
+$('#t-donnes').addEventListener('click', () => onglet('donnes'));
+$('#t-suivi').addEventListener('click', () => onglet('suivi'));
 
 dessinerFiltres(); dessinerGrille();
 if (estApprenant && connecte) onglet(true);        // un apprenant arrive directement sur ses exercices

@@ -111,10 +111,90 @@
   <button class="btn" id="mode-comprendre" aria-pressed="true">1 · Comprendre</button>
   <button class="btn" id="mode-implanter" aria-pressed="false">2 · Implanter</button>
   <button class="btn" id="mode-cabler" aria-pressed="false">3 · Câbler</button>
+  <span class="sep"></span>
+  <button class="btn" id="mode-eval" aria-pressed="false" title="Sans solution ni détail des erreurs ; le score est enregistré pour votre formateur">📝 Évaluation</button>
 </header>
 <div class="esquisse"><b>Esquisse.</b> Premier jet pédagogique : les textes, repères de bornes et règles de pose sont génériques (« à valider ») et seront remplacés par le contenu exact du cours.</div>
 <main class="principal" id="principal"></main>
 
+<script>
+// Fichiers en ligne (« Mon espace », Supabase) pour les applications du site.
+// Utilise la session ouverte sur la page d'accueil (localStorage « mev:session ») : pas de nouvelle connexion.
+// Les applications l'utilisent ainsi : EspaceFichiers.connecte(), .lister(dossier), .envoyer(dossier, nom, texte), .lire(dossier, nom), .supprimer(dossier, nom).
+(function (global) {
+  'use strict';
+  const SB = 'https://rbawulhabkujhwqysfwl.supabase.co';
+  const CLE = 'sb_publishable_TBUdFKEK5qe0HuHnG1GKYg_og0lVqqV';       // clé publique
+  const CLEF = 'mev:session';
+
+  const lire = () => { try { return JSON.parse(localStorage.getItem(CLEF)); } catch (e) { return null; } };
+  const nomSur = nom => String(nom).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'fichier';
+  const seg = encodeURIComponent;
+
+  async function jeton() {
+    const s = lire(); if (!s) return null;
+    if (s.expires_at * 1000 - Date.now() > 60000) return s.access_token;
+    const r = await fetch(SB + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: CLE, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    try { localStorage.setItem(CLEF, JSON.stringify({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, user: j.user })); } catch (e) { /* stockage bloqué */ }
+    return j.access_token;
+  }
+  async function appel(chemin, { methode = 'GET', corps, entetes, texte } = {}) {
+    const t = await jeton(); if (!t) throw new Error('Connectez-vous dans « Mon espace » pour utiliser l\'enregistrement en ligne.');
+    const h = Object.assign({ apikey: CLE, Authorization: 'Bearer ' + t }, entetes);
+    if (corps !== undefined && typeof corps !== 'string') { h['Content-Type'] = 'application/json'; corps = JSON.stringify(corps); }
+    const r = await fetch(SB + chemin, { method: methode, headers: h, body: corps });
+    const rep = await r.text();
+    if (!r.ok) { let m = ''; try { const j = JSON.parse(rep); m = j.message || j.error || j.msg || ''; } catch (e) { /* non JSON */ } throw new Error(m || 'erreur ' + r.status); }
+    if (texte) return rep;
+    try { return rep ? JSON.parse(rep) : null; } catch (e) { return rep; }
+  }
+  const uid = () => { const s = lire(); if (!s || !s.user) throw new Error('Connectez-vous dans « Mon espace ».'); return s.user.id; };
+
+  global.EspaceFichiers = {
+    nomSur, api: appel,
+    connecte: () => { const s = lire(); return !!(s && s.access_token && s.user); },
+    lister: async dossier => (await appel('/storage/v1/object/list/fichiers', { methode: 'POST', corps: { prefix: uid() + '/' + dossier, limit: 500, sortBy: { column: 'updated_at', order: 'desc' } } }))
+      .filter(o => o.name && o.id).map(o => ({ nom: o.name, taille: (o.metadata && o.metadata.size) || 0, date: o.updated_at || o.created_at })),
+    envoyer: (dossier, nom, contenu) => appel('/storage/v1/object/fichiers/' + uid() + '/' + dossier + '/' + seg(nomSur(nom)), { methode: 'POST', corps: contenu, entetes: { 'x-upsert': 'true', 'Content-Type': 'application/json' } }),
+    lire: (dossier, nom) => appel('/storage/v1/object/authenticated/fichiers/' + uid() + '/' + dossier + '/' + seg(nom), { texte: true }),
+    supprimer: (dossier, nom) => appel('/storage/v1/object/fichiers', { methode: 'DELETE', corps: { prefixes: [uid() + '/' + dossier + '/' + nom] } })
+  };
+})(window);
+
+</script>
+<script>
+// Suivi des apprenants : enregistre le résultat d'un exercice dans la table « resultats » (Supabase), pour le formateur.
+// Dépend de espace-fichiers.js (EspaceFichiers). Sans compte connecté, ne fait rien (l'exercice reste utilisable).
+// Suivi.enregistrer(idExercice, { mode: 'entrainement' | 'evaluation', score, total, reussi }) -> garde le meilleur score et compte les essais.
+(function (global) {
+  'use strict';
+  const session = () => { try { return JSON.parse(localStorage.getItem('mev:session')); } catch (e) { return null; } };
+  const seg = encodeURIComponent;
+
+  async function enregistrer(exercice, r) {
+    if (typeof EspaceFichiers === 'undefined' || !EspaceFichiers.connecte()) return { ok: false, raison: 'hors-connexion' };
+    const s = session(), moi = s && s.user && s.user.id; if (!moi) return { ok: false, raison: 'hors-connexion' };
+    const mode = r.mode === 'evaluation' ? 'evaluation' : 'entrainement';
+    try {
+      const filtre = `apprenant_id=eq.${seg(moi)}&exercice_id=eq.${seg(exercice)}&mode=eq.${mode}`;
+      const avant = (await EspaceFichiers.api('/rest/v1/resultats?select=score,total,reussi,tentatives&' + filtre) || [])[0];
+      const meilleur = avant && avant.score != null && (r.score == null || avant.score > r.score) ? avant.score : r.score;
+      // en évaluation, on garde le dernier résultat rendu (pas le meilleur) : un seul rendu fait foi
+      const score = mode === 'evaluation' ? r.score : meilleur;
+      await EspaceFichiers.api('/rest/v1/resultats?on_conflict=apprenant_id,exercice_id,mode', {
+        methode: 'POST', entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        corps: { apprenant_id: moi, exercice_id: exercice, mode, score: score == null ? null : score, total: r.total == null ? null : r.total,
+          reussi: !!r.reussi || !!(avant && avant.reussi), tentatives: (avant ? avant.tentatives : 0) + 1, maj: new Date().toISOString() }
+      });
+      return { ok: true };
+    } catch (e) { return { ok: false, raison: e.message }; }
+  }
+  global.Suivi = { enregistrer };
+})(window);
+
+</script>
 <script>
 // ======================================================================================================================
 // CONTENU PÉDAGOGIQUE : tout ce qui est propre au cours est ici. Les textes marqués v: true s'affichent avec « à valider ».
@@ -284,13 +364,20 @@ const mem = {
   lire(k, d) { try { const v = JSON.parse(localStorage.getItem('alarmes:' + k)); return v === null ? d : v; } catch (e) { return d; } },
   ecrire(k, v) { try { localStorage.setItem('alarmes:' + k, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } },
 };
-const etat = { sys: mem.lire('sys', 'incendie'), mode: mem.lire('mode', 'comprendre') };
+const etat = { sys: mem.lire('sys', 'incendie'), mode: mem.lire('mode', 'comprendre'), eval: false };
+// Suivi : le résultat est envoyé au formateur si l'apprenant est connecté (sans effet sinon)
+async function rendre(id, score, total, reussi) {
+  if (typeof Suivi === 'undefined') return '';
+  const r = await Suivi.enregistrer(id, { mode: etat.eval ? 'evaluation' : 'entrainement', score, total, reussi });
+  return r.ok ? ' · résultat enregistré pour votre formateur' : '';
+}
 const aValider = v => v ? '<span class="valider" title="Texte générique, à remplacer par le cours">à valider</span>' : '';
 
 function appliquerSysteme() {
   document.documentElement.style.setProperty('--sys', CONTENU[etat.sys].couleur);
   $('#sys-incendie').setAttribute('aria-pressed', etat.sys === 'incendie'); $('#sys-intrusion').setAttribute('aria-pressed', etat.sys === 'intrusion');
   for (const m of ['comprendre', 'implanter', 'cabler']) $('#mode-' + m).setAttribute('aria-pressed', etat.mode === m);
+  $('#mode-eval').setAttribute('aria-pressed', etat.eval);
   mem.ecrire('sys', etat.sys); mem.ecrire('mode', etat.mode);
   ({ comprendre, implanter, cabler })[etat.mode]();
 }
@@ -394,12 +481,18 @@ function implanter() {
     $('#verifier').addEventListener('click', verifier);
     $('#vider').addEventListener('click', () => { poses = []; mem.ecrire(cle, poses); dessiner(null); majResultat(null); });
   };
-  const verifier = () => {
+  const verifier = async () => {
     const p = compter(), liste = S.plan.regles.map(r => ({ txt: r.txt, ok: !!r.test(p) }));
     const salles = {};
     for (const r of S.plan.regles) if (r.salles) for (const sa of B.salles) { const ap = r.salles(sa.id); if (ap) salles[sa.id] = (salles[sa.id] !== false) && p.nb(ap, [sa.id]) >= 1; }
-    const v = { liste, ok: liste.every(r => r.ok), salles };
-    dessiner(v); majResultat(v);
+    const nbOk = liste.filter(r => r.ok).length, ok = nbOk === liste.length;
+    if (etat.eval) {                                                  // évaluation : seulement le score, ni règles ni salles en rouge
+      droite.innerHTML = `<h2>Résultat</h2><p><b>Score : ${nbOk} / ${liste.length}</b>${ok ? ' · 🎉 implantation correcte' : ''}</p><p class="note" id="enreg"></p>
+        <button class="btn" id="verifier">✔ Vérifier à nouveau</button> <button class="btn" id="vider">🗑 Tout effacer</button>`;
+      $('#verifier').addEventListener('click', verifier); $('#vider').addEventListener('click', () => { poses = []; mem.ecrire(cle, poses); dessiner(null); majResultat(null); });
+    } else { const v = { liste, ok, salles }; dessiner(v); majResultat(v); }
+    const suite = await rendre('alarmes:' + etat.sys + ':implantation', nbOk, liste.length, ok);
+    const z = $('#enreg') || droite; z.insertAdjacentHTML('beforeend', suite ? `<p class="note">${suite.slice(3)}</p>` : '');
   };
   dessiner(null); majResultat(null);
 }
@@ -468,17 +561,25 @@ function cabler() {
   }
   const sauver = () => mem.ecrire('fils:' + etat.sys + ':' + sc.id, fils);
   const nom = ref => { const [b, n] = trouver(ref); return sc.boites.find(x => x.id === b).nom + ' · ' + n[1]; };
-  bV.addEventListener('click', () => {
+  if (etat.eval) bS.style.display = 'none';
+  bV.addEventListener('click', async () => {
     const egal = (a, z, p, q) => (a === p && z === q) || (a === q && z === p);
     const manque = sc.attendus.filter(([p, q]) => !fils.some(([a, z]) => egal(a, z, p, q)));
     const faux = fils.filter(([a, z]) => !sc.attendus.some(([p, q]) => egal(a, z, p, q)));
-    const bons = sc.attendus.length - manque.length;
-    let h = `<p><b>${bons} / ${sc.attendus.length}</b> liaison(s) correcte(s).</p><ul class="liste-m">`;
-    for (const [a, z] of faux) h += `<li class="ko">✖ Fil en trop : ${echap(nom(a))} → ${echap(nom(z))}</li>`;
-    for (const [a, z] of manque) h += `<li class="ko">✖ Liaison manquante : ${echap(nom(a))} ↔ ${echap(nom(z))}</li>`;
-    h += '</ul>';
-    if (!manque.length && !faux.length) h = '<p class="ok"><b>🎉 Câblage correct.</b></p>';
+    const bons = sc.attendus.length - manque.length, total = sc.attendus.length, juste = !manque.length && !faux.length;
+    const score = Math.max(0, bons - faux.length);                    // chaque fil en trop retire un point
+    let h;
+    if (etat.eval) h = `<p><b>Score : ${score} / ${total}</b>${juste ? ' · 🎉 câblage correct' : ''}</p>`;
+    else {
+      h = `<p><b>${bons} / ${total}</b> liaison(s) correcte(s).</p><ul class="liste-m">`;
+      for (const [a, z] of faux) h += `<li class="ko">✖ Fil en trop : ${echap(nom(a))} → ${echap(nom(z))}</li>`;
+      for (const [a, z] of manque) h += `<li class="ko">✖ Liaison manquante : ${echap(nom(a))} ↔ ${echap(nom(z))}</li>`;
+      h += '</ul>';
+      if (juste) h = '<p class="ok"><b>🎉 Câblage correct.</b></p>';
+    }
     msg.innerHTML = h;
+    const suite = await rendre('alarmes:' + etat.sys + ':' + sc.id, score, total, juste);
+    if (suite) msg.insertAdjacentHTML('beforeend', `<p class="note">${suite.slice(3)}</p>`);
   });
   bE.addEventListener('click', () => { fils = []; sauver(); choix = null; msg.innerHTML = ''; dessiner(); });
   bS.addEventListener('click', () => { solution = !solution; bS.setAttribute('aria-pressed', solution); dessiner(); });
@@ -486,6 +587,10 @@ function cabler() {
   charger(sc);
 }
 
+$('#mode-eval').addEventListener('click', () => {
+  if (!etat.eval && !confirm('Passer en mode évaluation ?\n\nPas de solution ni de détail des erreurs : seul le score est donné, et il est enregistré pour votre formateur.')) return;
+  etat.eval = !etat.eval; appliquerSysteme();
+});
 $('#sys-incendie').addEventListener('click', () => { etat.sys = 'incendie'; appliquerSysteme(); });
 $('#sys-intrusion').addEventListener('click', () => { etat.sys = 'intrusion'; appliquerSysteme(); });
 for (const m of ['comprendre', 'implanter', 'cabler']) $('#mode-' + m).addEventListener('click', () => { etat.mode = m; appliquerSysteme(); });

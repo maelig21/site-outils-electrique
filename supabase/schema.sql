@@ -117,3 +117,36 @@ update public.groupes set applications = array_append(applications, 'exercices')
 alter table public.groupes alter column applications set default '{knx,logo,zelio,automatisme,maquettes,electriques,etiquettes,exercices,alarmes}';
 -- Pour l'activer dans les groupes déjà créés :
 -- update public.groupes set applications = array_append(applications, 'alarmes') where not ('alarmes' = any(applications));
+
+-- ------------------------------------------------------------------ suivi des apprenants (résultats des exercices) et mode évaluation
+-- Mode d'un exercice donné : 'entrainement' (corrigé et coups de pouce possibles) ou 'evaluation' (sans aide, avec score à rendre).
+alter table public.exercices_assignes add column if not exists mode text not null default 'entrainement' check (mode in ('entrainement', 'evaluation'));
+
+-- Un résultat par apprenant, par exercice et par mode : meilleur score, nombre d'essais, remarque du formateur.
+create table if not exists public.resultats (
+  id uuid primary key default gen_random_uuid(),
+  apprenant_id uuid not null references auth.users on delete cascade,
+  exercice_id text not null,
+  mode text not null default 'entrainement' check (mode in ('entrainement', 'evaluation')),
+  score integer,
+  total integer,
+  reussi boolean not null default false,
+  tentatives integer not null default 1,
+  note_formateur text,
+  maj timestamptz not null default now(),
+  unique (apprenant_id, exercice_id, mode)
+);
+alter table public.resultats enable row level security;
+
+drop policy if exists "resultats : les miens" on public.resultats;
+create policy "resultats : les miens" on public.resultats for all to authenticated
+  using (apprenant_id = auth.uid()) with check (apprenant_id = auth.uid());
+
+drop policy if exists "resultats : ceux de mes apprenants (lecture)" on public.resultats;
+create policy "resultats : ceux de mes apprenants (lecture)" on public.resultats for select to authenticated
+  using (public.est_mon_apprenant(apprenant_id));
+
+drop policy if exists "resultats : remarque du formateur" on public.resultats;
+create policy "resultats : remarque du formateur" on public.resultats for all to authenticated
+  using (public.est_formateur() and public.est_mon_apprenant(apprenant_id))
+  with check (public.est_formateur() and public.est_mon_apprenant(apprenant_id));

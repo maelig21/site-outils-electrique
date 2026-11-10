@@ -106,10 +106,18 @@
   <button class="btn" id="mode-comprendre" aria-pressed="true">1 · Comprendre</button>
   <button class="btn" id="mode-implanter" aria-pressed="false">2 · Implanter</button>
   <button class="btn" id="mode-cabler" aria-pressed="false">3 · Câbler</button>
+  <span class="sep"></span>
+  <button class="btn" id="mode-eval" aria-pressed="false" title="Sans solution ni détail des erreurs ; le score est enregistré pour votre formateur">📝 Évaluation</button>
 </header>
 <div class="esquisse"><b>Esquisse.</b> Premier jet pédagogique : les textes, repères de bornes et règles de pose sont génériques (« à valider ») et seront remplacés par le contenu exact du cours.</div>
 <main class="principal" id="principal"></main>
 
+<script>
+/*ESPACEFICHIERS*/
+</script>
+<script>
+/*SUIVI*/
+</script>
 <script>
 // ======================================================================================================================
 // CONTENU PÉDAGOGIQUE : tout ce qui est propre au cours est ici. Les textes marqués v: true s'affichent avec « à valider ».
@@ -279,13 +287,20 @@ const mem = {
   lire(k, d) { try { const v = JSON.parse(localStorage.getItem('alarmes:' + k)); return v === null ? d : v; } catch (e) { return d; } },
   ecrire(k, v) { try { localStorage.setItem('alarmes:' + k, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } },
 };
-const etat = { sys: mem.lire('sys', 'incendie'), mode: mem.lire('mode', 'comprendre') };
+const etat = { sys: mem.lire('sys', 'incendie'), mode: mem.lire('mode', 'comprendre'), eval: false };
+// Suivi : le résultat est envoyé au formateur si l'apprenant est connecté (sans effet sinon)
+async function rendre(id, score, total, reussi) {
+  if (typeof Suivi === 'undefined') return '';
+  const r = await Suivi.enregistrer(id, { mode: etat.eval ? 'evaluation' : 'entrainement', score, total, reussi });
+  return r.ok ? ' · résultat enregistré pour votre formateur' : '';
+}
 const aValider = v => v ? '<span class="valider" title="Texte générique, à remplacer par le cours">à valider</span>' : '';
 
 function appliquerSysteme() {
   document.documentElement.style.setProperty('--sys', CONTENU[etat.sys].couleur);
   $('#sys-incendie').setAttribute('aria-pressed', etat.sys === 'incendie'); $('#sys-intrusion').setAttribute('aria-pressed', etat.sys === 'intrusion');
   for (const m of ['comprendre', 'implanter', 'cabler']) $('#mode-' + m).setAttribute('aria-pressed', etat.mode === m);
+  $('#mode-eval').setAttribute('aria-pressed', etat.eval);
   mem.ecrire('sys', etat.sys); mem.ecrire('mode', etat.mode);
   ({ comprendre, implanter, cabler })[etat.mode]();
 }
@@ -389,12 +404,18 @@ function implanter() {
     $('#verifier').addEventListener('click', verifier);
     $('#vider').addEventListener('click', () => { poses = []; mem.ecrire(cle, poses); dessiner(null); majResultat(null); });
   };
-  const verifier = () => {
+  const verifier = async () => {
     const p = compter(), liste = S.plan.regles.map(r => ({ txt: r.txt, ok: !!r.test(p) }));
     const salles = {};
     for (const r of S.plan.regles) if (r.salles) for (const sa of B.salles) { const ap = r.salles(sa.id); if (ap) salles[sa.id] = (salles[sa.id] !== false) && p.nb(ap, [sa.id]) >= 1; }
-    const v = { liste, ok: liste.every(r => r.ok), salles };
-    dessiner(v); majResultat(v);
+    const nbOk = liste.filter(r => r.ok).length, ok = nbOk === liste.length;
+    if (etat.eval) {                                                  // évaluation : seulement le score, ni règles ni salles en rouge
+      droite.innerHTML = `<h2>Résultat</h2><p><b>Score : ${nbOk} / ${liste.length}</b>${ok ? ' · 🎉 implantation correcte' : ''}</p><p class="note" id="enreg"></p>
+        <button class="btn" id="verifier">✔ Vérifier à nouveau</button> <button class="btn" id="vider">🗑 Tout effacer</button>`;
+      $('#verifier').addEventListener('click', verifier); $('#vider').addEventListener('click', () => { poses = []; mem.ecrire(cle, poses); dessiner(null); majResultat(null); });
+    } else { const v = { liste, ok, salles }; dessiner(v); majResultat(v); }
+    const suite = await rendre('alarmes:' + etat.sys + ':implantation', nbOk, liste.length, ok);
+    const z = $('#enreg') || droite; z.insertAdjacentHTML('beforeend', suite ? `<p class="note">${suite.slice(3)}</p>` : '');
   };
   dessiner(null); majResultat(null);
 }
@@ -463,17 +484,25 @@ function cabler() {
   }
   const sauver = () => mem.ecrire('fils:' + etat.sys + ':' + sc.id, fils);
   const nom = ref => { const [b, n] = trouver(ref); return sc.boites.find(x => x.id === b).nom + ' · ' + n[1]; };
-  bV.addEventListener('click', () => {
+  if (etat.eval) bS.style.display = 'none';
+  bV.addEventListener('click', async () => {
     const egal = (a, z, p, q) => (a === p && z === q) || (a === q && z === p);
     const manque = sc.attendus.filter(([p, q]) => !fils.some(([a, z]) => egal(a, z, p, q)));
     const faux = fils.filter(([a, z]) => !sc.attendus.some(([p, q]) => egal(a, z, p, q)));
-    const bons = sc.attendus.length - manque.length;
-    let h = `<p><b>${bons} / ${sc.attendus.length}</b> liaison(s) correcte(s).</p><ul class="liste-m">`;
-    for (const [a, z] of faux) h += `<li class="ko">✖ Fil en trop : ${echap(nom(a))} → ${echap(nom(z))}</li>`;
-    for (const [a, z] of manque) h += `<li class="ko">✖ Liaison manquante : ${echap(nom(a))} ↔ ${echap(nom(z))}</li>`;
-    h += '</ul>';
-    if (!manque.length && !faux.length) h = '<p class="ok"><b>🎉 Câblage correct.</b></p>';
+    const bons = sc.attendus.length - manque.length, total = sc.attendus.length, juste = !manque.length && !faux.length;
+    const score = Math.max(0, bons - faux.length);                    // chaque fil en trop retire un point
+    let h;
+    if (etat.eval) h = `<p><b>Score : ${score} / ${total}</b>${juste ? ' · 🎉 câblage correct' : ''}</p>`;
+    else {
+      h = `<p><b>${bons} / ${total}</b> liaison(s) correcte(s).</p><ul class="liste-m">`;
+      for (const [a, z] of faux) h += `<li class="ko">✖ Fil en trop : ${echap(nom(a))} → ${echap(nom(z))}</li>`;
+      for (const [a, z] of manque) h += `<li class="ko">✖ Liaison manquante : ${echap(nom(a))} ↔ ${echap(nom(z))}</li>`;
+      h += '</ul>';
+      if (juste) h = '<p class="ok"><b>🎉 Câblage correct.</b></p>';
+    }
     msg.innerHTML = h;
+    const suite = await rendre('alarmes:' + etat.sys + ':' + sc.id, score, total, juste);
+    if (suite) msg.insertAdjacentHTML('beforeend', `<p class="note">${suite.slice(3)}</p>`);
   });
   bE.addEventListener('click', () => { fils = []; sauver(); choix = null; msg.innerHTML = ''; dessiner(); });
   bS.addEventListener('click', () => { solution = !solution; bS.setAttribute('aria-pressed', solution); dessiner(); });
@@ -481,6 +510,10 @@ function cabler() {
   charger(sc);
 }
 
+$('#mode-eval').addEventListener('click', () => {
+  if (!etat.eval && !confirm('Passer en mode évaluation ?\n\nPas de solution ni de détail des erreurs : seul le score est donné, et il est enregistré pour votre formateur.')) return;
+  etat.eval = !etat.eval; appliquerSysteme();
+});
 $('#sys-incendie').addEventListener('click', () => { etat.sys = 'incendie'; appliquerSysteme(); });
 $('#sys-intrusion').addEventListener('click', () => { etat.sys = 'intrusion'; appliquerSysteme(); });
 for (const m of ['comprendre', 'implanter', 'cabler']) $('#mode-' + m).addEventListener('click', () => { etat.mode = m; appliquerSysteme(); });
