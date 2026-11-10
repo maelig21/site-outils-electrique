@@ -209,7 +209,7 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
     }
 
     // liaisons : tubes (IRL, ICTA, câble) ou goulottes, suivant le tracé du dessin ; l'ICTA encastré est montré à plat sur le mur (gaine dans la cloison)
-    const COUL = { irl: 0x7d8793, icta: 0xe8742a, cable: 0x1d1d1d, goulotte: 0xf4f4f4 };
+    const COUL = { irl: 0x7d8793, icta: 0xe8742a, cable: 0x1d1d1d, goulotte: 0xf4f4f4, cdc: 0xb9c0c7 };
     for (const l of doc.links) {
       const P = ctx.chemin(l); if (!P || P.length < 2) continue;
       const pts = [];
@@ -233,9 +233,15 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
         const A = pts[k - 1], Bp = pts[k], i = Bp.i, enc = pans[i].mode === 'encastre', n = rep[i].n;
         const dir = Bp.p.clone().sub(A.p); const len = dir.length(); if (len < .05) continue; dir.normalize();
         let ep = 1, wd = 2;                                         // épaisseur (cm), largeur (cm)
-        if (kind === 'goulotte') { const m = dim.match(/(\d+)\s*[x×]\s*(\d+)/); wd = m ? +m[1] / 10 : 4; ep = m ? +m[2] / 10 : 1.6; } else { wd = ep = Math.max(.5, (parseFloat(dim.replace(',', '.')) || 20) / 10); if (kind === 'cable') wd = ep = .6; }
+        if (kind === 'goulotte' || kind === 'cdc') { const m = dim.match(/(\d+)\s*[x×]\s*(\d+)/); wd = m ? +m[1] / 10 : 4; ep = m ? +m[2] / 10 : 1.6; } else { wd = ep = Math.max(.5, (parseFloat(dim.replace(',', '.')) || 20) / 10); if (kind === 'cable') wd = ep = .6; }
         const mt = enc ? mat(couleur, .5, { transparent: true, opacity: .55 }) : mat(couleur, .55);
-        if (kind === 'goulotte') {
+        if (kind === 'cdc') {                                       // chemin de câbles : fond ajouré (plaque fine) et deux rails, tenu à 2 cm du mur
+          const side = n.clone().cross(dir).normalize(), mid = A.p.clone().add(Bp.p).multiplyScalar(.5).addScaledVector(n, 2), M4 = new T.Matrix4().makeBasis(dir, side, n);
+          const fond = new T.Mesh(new T.BoxGeometry(len, wd, .25), mat(couleur, .4, { transparent: true, opacity: .6 })); fond.applyMatrix4(M4.clone().setPosition(mid)); groupeLiaisons.add(fond);
+          for (const sg of [-1, 1]) {
+            const rail = new T.Mesh(new T.BoxGeometry(len, .35, ep), mat(couleur, .35)); rail.applyMatrix4(M4.clone().setPosition(mid.clone().addScaledVector(side, sg * (wd / 2 - .17)).addScaledVector(n, ep / 2))); groupeLiaisons.add(rail);
+          }
+        } else if (kind === 'goulotte') {
           const bx = new T.Mesh(new T.BoxGeometry(len, wd, ep), mt), side = n.clone().cross(dir).normalize();
           bx.applyMatrix4(new T.Matrix4().makeBasis(dir, side, n).setPosition(A.p.clone().add(Bp.p).multiplyScalar(.5).addScaledVector(n, ep / 2)));
           groupeLiaisons.add(bx);

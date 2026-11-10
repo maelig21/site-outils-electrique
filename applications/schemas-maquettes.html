@@ -249,15 +249,17 @@ const TYPES = {
   autre:{nom:'Autre appareil', pre:'A', w:10, h:8},
   te:{nom:'Raccord en T (dérivation)', pre:'T', w:2.4, h:2.4, hidden:true},
   trou:{nom:"Boîte d'encastrement vide", pre:'B', w:6.7, h:6.7, hidden:true},
-  sortie:{nom:'Sortie de goulotte (dérivation)', pre:'SG', w:4.6, h:4.6, hidden:true},
+  sortie:{nom:'Sortie de goulotte / chemin de câbles (dérivation)', pre:'SG', w:4.6, h:4.6, hidden:true},
   fin:{nom:'Embout de goulotte', pre:'EB', w:4, h:4, hidden:true},
 };
 const KINDS = {
   irl:{nom:'Tube IRL', short:'IRL', dims:['16','20','25','32'], def:'20'},
   icta:{nom:'Gaine ICTA', short:'ICTA', dims:['16','20','25','32'], def:'20'},
   goulotte:{nom:'Goulotte', short:'Goulotte', dims:['40x16','60x40','80x40','100x50'], def:'40x16'},
+  cdc:{nom:'Chemin de câbles', short:'Chemin de câbles', dims:['100x50','200x50','300x50','400x50'], def:'100x50'},
   cable:{nom:'Câble apparent', short:'Câble', dims:['U1000R2V','H07RN-F'], def:'U1000R2V'},
 };
+const GLT = k => k === 'goulotte' || k === 'cdc';      // liaisons « porteuses » : on y fixe des appareils et on en repart avec une autre liaison
 const S = 6;                                   // pixels par cm
 const M = {l:88, r:26, t:22, b:82};            // marges pour les cotes
 const STORE = 'schemas-maquettes-v1';
@@ -268,7 +270,7 @@ let doc, sel = null, tool = 'select', linkKind = 'irl', pending = null, pendingD
     drag = null, hover = null, hist = [], lastDown = {t:0, key:''};
 // Sélection multiple (appareils et textes), coude de liaison sélectionné, presse-papiers
 let multi = new Set(), selPt = null, clip = null;
-const defaults = {dim:{irl:'20',icta:'20',goulotte:'40x16',cable:'U1000R2V'}};
+const defaults = {dim:{irl:'20',icta:'20',goulotte:'40x16',cdc:'100x50',cable:'U1000R2V'}};
 const SECTIONS = ['1,5', '2,5', '4', '6', '10', 'Cat.6'];
 const W = (n, s) => [{n, s}];
 function wiresText(l){
@@ -403,6 +405,7 @@ const num = v => parseFloat(String(v).replace(',', '.'));
 function dimLabel(l){
   if (l.kind === 'irl' || l.kind === 'icta') return `${KINDS[l.kind].short} Ø${l.dim}`;
   if (l.kind === 'goulotte') return `Goulotte ${l.dim.replace('x','×')}`;
+  if (l.kind === 'cdc') return `Chemin de câbles ${l.dim.replace('x','×')}`;
   return `Câble ${l.dim}`;
 }
 function widthPx(l){
@@ -444,7 +447,7 @@ function smooth(P, t0, t1){
   return out;
 }
 /* Rayon de courbure par défaut (cm) : l'IRL se cintre, la goulotte reste à angles vifs */
-const DEF_R = {irl:10, icta:0, goulotte:0, cable:4};
+const DEF_R = {irl:10, icta:0, goulotte:0, cdc:0, cable:4};
 const STUB = 5;                                 // sortie perpendiculaire à l'appareil (cm)
 const radiusOf = l => l.r ?? DEF_R[l.kind];
 
@@ -549,7 +552,7 @@ let GEOM = new Map();
 const HOP_KINDS = ['irl', 'icta', 'cable'];
 const geom = l => GEOM.get(l.id) || baseGeom(l);
 function drawOrder(){
-  const order = {goulotte:0, irl:1, icta:1, cable:2};
+  const order = {goulotte:0, cdc:0, irl:1, icta:1, cable:2};
   return doc.links.map((l, i) => [l, i]).sort((a, b) => order[a[0].kind] - order[b[0].kind] || a[1] - b[1]).map(x => x[0]);
 }
 function crossings(A, B){
@@ -646,6 +649,9 @@ function conduitBody(kind, d, w){
   if (kind === 'goulotte'){ const lid = w * 0.45;
     return `<path d="${d}" fill="none" stroke="#111" stroke-width="${w + 3}" stroke-linejoin="miter"/><path d="${d}" fill="none" stroke="#d9d9d9" stroke-width="${w}" stroke-linejoin="miter"/>
     <path d="${d}" fill="none" stroke="#111" stroke-width="${lid + 1.4}" stroke-linejoin="miter"/><path d="${d}" fill="none" stroke="#fff" stroke-width="${lid}" stroke-linejoin="miter"/>`; }
+  if (kind === 'cdc')       // chemin de câbles : échelle (deux rails et des barreaux réguliers)
+    return `<path d="${d}" fill="none" stroke="#111" stroke-width="${w + 3}" stroke-linejoin="miter"/><path d="${d}" fill="none" stroke="#fff" stroke-width="${Math.max(2, w - 5)}" stroke-linejoin="miter"/>
+    <path d="${d}" fill="none" stroke="#111" stroke-width="${Math.max(2, w - 4)}" stroke-linejoin="miter" stroke-dasharray="1.6 7"/>`;
   return `<path d="${d}" fill="none" stroke="#111" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
 }
 
@@ -740,7 +746,7 @@ function projOnLink(l, c){
   }
   return {...best, g};
 }
-const canMountOn = (it, l) => l?.kind === 'goulotte' && l.from !== it.id && l.to !== it.id;
+const canMountOn = (it, l) => GLT(l?.kind) && l.from !== it.id && l.to !== it.id;
 const mountedOn = l => doc.items.filter(i => i.mount?.link === l.id);
 // Clipsé sur la goulotte (pose « Sur goulotte », sortie de goulotte) : centré dessus. Sinon : accolé contre un côté.
 const onTop = it => it.type === 'sortie' || it.pose === 'goulotte';
@@ -791,7 +797,7 @@ function mountOn(it, l, c){
 function goulotteAt(c, it, extra = 0){
   let best = null;
   const reach = it ? Math.max(it.w, it.h) / 2 : 0;
-  for (const l of doc.links) if (l.kind === 'goulotte' && (!it || canMountOn(it, l))){
+  for (const l of doc.links) if (GLT(l.kind) && (!it || canMountOn(it, l))){
     const p = projOnLink(l, c);
     if (p && p.d <= widthPx(l) / S / 2 + reach + extra && (!best || p.d < best.d)) best = {l, d:p.d};
   }
@@ -800,7 +806,7 @@ function goulotteAt(c, it, extra = 0){
 /* Appareil au bout d'une goulotte qu'on déplace : la goulotte ne doit pas le suivre.
    Elle se termine alors par un embout, et l'appareil est accolé contre elle. */
 function detachGoulotteEnd(it){
-  const ends = doc.links.filter(l => l.kind === 'goulotte' && (l.from === it.id || l.to === it.id));
+  const ends = doc.links.filter(l => GLT(l.kind) && (l.from === it.id || l.to === it.id));
   if (ends.length !== 1) return false;
   const l = ends[0], g = baseGeom(l); if (!g) return false;
   const atEnd = l.to === it.id, k = atEnd ? 'a2' : 'a1', P = atEnd ? g.P.at(-1) : g.P[0];
@@ -1030,7 +1036,7 @@ function legendSvg(kinds){
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 ${kinds.length * 26 + 4}" width="100%" style="max-width:240px;display:block" font-family="Arial, Helvetica, sans-serif">
   <defs><pattern id="hatchL" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#111" stroke-width="1.3"/></pattern></defs>`;
   kinds.forEach((k, i) => {
-    const y = 14 + i * 26, d = `M4 ${y} L70 ${y}`, w = k === 'cable' ? 2.4 : k === 'goulotte' ? 16 : 11;
+    const y = 14 + i * 26, d = `M4 ${y} L70 ${y}`, w = k === 'cable' ? 2.4 : GLT(k) ? 16 : 11;
     s += conduitBody(k, d, w).replaceAll('url(#hatch)', 'url(#hatchL)');
     s += `<text x="80" y="${y + 4}" font-size="11" fill="#111">${KINDS[k].nom}</text>`;
   });
@@ -1178,7 +1184,7 @@ function sideLegend(x, y, w, kinds){
   let s = '', yy = y + 34;
   const row = (sym, label) => { s += sym + `<text x="${x + 76}" y="${yy + 4}" font-size="11" fill="#111">${esc(label)}</text>`; yy += 26; };
   for (const k of kinds){
-    const wpx = k === 'cable' ? 2.4 : k === 'goulotte' ? 14 : 10;
+    const wpx = k === 'cable' ? 2.4 : GLT(k) ? 14 : 10;
     row(conduitBody(k, `M${x + 12} ${yy} L${x + 64} ${yy}`, wpx), KINDS[k].nom);
   }
   const has = t => doc.items.some(i => i.type === t);
@@ -2143,7 +2149,7 @@ function renderProps(){
       <h2>Mode d'emploi</h2>
       <ul class="help">
         <li>Choisissez un appareil à gauche puis cliquez sur la maquette (plusieurs fois si besoin).</li>
-        <li>Choisissez IRL, ICTA, goulotte ou câble, puis cliquez départ → points de passage → arrivée.</li>
+        <li>Choisissez IRL, ICTA, goulotte, chemin de câbles ou câble, puis cliquez départ → points de passage → arrivée.</li>
         <li>Cliquez une liaison pour la modifier : glissez les ronds, tirez les petits carrés pour ajouter un coude, double-clic sur un rond pour le supprimer.</li>
         <li><kbd>Suppr</kbd> efface (aussi un coude de liaison cliqué), <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> copier-coller, <kbd>Ctrl</kbd>+<kbd>D</kbd> duplique, flèches = déplacement fin, <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule.</li>
         <li>Plusieurs éléments : <kbd>Maj</kbd> + clic, ou glisser un cadre dans le vide. Le panneau propose alors d'aligner et de répartir.</li>
@@ -2175,7 +2181,7 @@ function renderProps(){
     const a = byId(o.from), b = byId(o.to);
     P.innerHTML = `<h2>Liaison ${esc(a?.label)} → ${esc(b?.label)}</h2>
       ${selectField('Type','kind',Object.entries(KINDS).map(([v,t]) => [v,t.nom]),o.kind)}
-      ${selectField(o.kind === 'goulotte' ? 'Dimensions (mm)' : o.kind === 'cable' ? 'Référence' : 'Diamètre (mm)','dim',KINDS[o.kind].dims.map(v => [v,v]),o.dim)}
+      ${selectField(GLT(o.kind) ? 'Dimensions (mm)' : o.kind === 'cable' ? 'Référence' : 'Diamètre (mm)','dim',KINDS[o.kind].dims.map(v => [v,v]),o.dim)}
       <h2>Conducteurs</h2>
       <div class="row2" style="font-size:12px;color:var(--muted);margin-bottom:3px"><span>Nombre</span><span>Section</span></div>
       ${(o.wires || []).map((w, i) => `<div class="row2" style="margin-bottom:6px;grid-template-columns:1fr 1.4fr auto;align-items:center">
@@ -2495,7 +2501,7 @@ svg.addEventListener('pointerdown', e => {
     doc.items.push(it);
     // Posé sur une goulotte : il y est fixé et pourra glisser le long
     const gl = kind === 'link' && MOUNTABLE(it) ? byId(id) : null;
-    if (gl?.kind === 'goulotte') mountOn(it, gl, c);
+    if (GLT(gl?.kind)) mountOn(it, gl, c);
     sel = it.id; commit(); renderProps(); return;
   }
   if (tool.startsWith('link:')){
@@ -2503,7 +2509,7 @@ svg.addEventListener('pointerdown', e => {
     let tId = kind === 'item' ? id : null;
     if (kind === 'link'){
       const target = byId(id);
-      if (target.kind === 'goulotte' && linkKind !== 'goulotte'){
+      if (GLT(target.kind) && !GLT(linkKind)){
         // On repart de la goulotte avec une autre liaison : sortie de goulotte, sans couper la goulotte
         pushHist(); tId = addSortie(target, c).id; commit();
       } else if (target.kind !== linkKind){
@@ -2972,7 +2978,7 @@ function miniIcon(type){
 }
 function linkIcon(k){
   const d = 'M1 9 L27 9';
-  const w = k === 'cable' ? 1.8 : k === 'goulotte' ? 9 : 6;
+  const w = k === 'cable' ? 1.8 : GLT(k) ? 9 : 6;
   return `<svg width="28" height="18" viewBox="0 0 28 18"><defs><pattern id="hp${k}" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(45)"><rect width="4" height="4" fill="#fff"/><line x1="0" y1="0" x2="0" y2="4" stroke="#111" stroke-width="1"/></pattern></defs>${conduitBody(k, d, w).replaceAll('url(#hatch)', `url(#hp${k})`).replaceAll(`stroke-width="${w + 3}"`, `stroke-width="${w + 2}"`)}</svg>`;
 }
 /* Palette : en pose encastrée, on place d'abord les boîtes (trous), et les liaisons ne sont que de la gaine ICTA */
