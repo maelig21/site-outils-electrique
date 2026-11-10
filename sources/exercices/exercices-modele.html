@@ -436,8 +436,8 @@ $('#vue-donnes').addEventListener('click', async e => {
 // ---- suivi des apprenants (formateur) : tableau apprenants x exercices, avec les résultats enregistrés par les exercices
 const libelleExo = id => {
   const e = EX.find(x => x.id === id); if (e) return e.titre;
-  const m = /^alarmes:(incendie|intrusion):(.+)$/.exec(id);
-  return m ? 'Alarmes ' + m[1] + ' · ' + ({ boucle: 'boucle de détection', diffuseurs: 'diffuseurs', alim: 'alimentation', zone: 'zone + autoprotection', ir: 'détecteur IR', sirene: 'sirène', implantation: 'implantation' }[m[2]] || m[2]) : id;
+  const m = /^alarmes:incendie:(.+)$/.exec(id);
+  return m ? 'Alarme incendie · ' + ({ choix: 'choisir le type', questions: 'questions de cours', implantation: 'implantation', 'cablage-type1': 'câblage EA 1', 'cablage-type2a': 'câblage EA 2a', 'cablage-type2b': 'câblage EA 2b', 'cablage-type3': 'câblage EA 3' }[m[1]] || m[1]) : id;
 };
 let groupeSuivi = '', resSuivi = [];
 $('#vue-suivi').addEventListener('click', async ev => {

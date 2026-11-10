@@ -122,7 +122,7 @@
   async function action(f) { occupe(true); signaler(''); try { await f(); } catch (e) { signaler(e.message, true); } occupe(false); }
 
   // ------------------------------------------------------------------ accès aux applications (choisi par le formateur pour chaque groupe)
-  const APPS = [['knx', 'Maquette KNX'], ['logo', 'Maquette LOGO!'], ['zelio', 'Maquette Zelio'], ['automatisme', 'Schémas d\'automatisme'], ['maquettes', 'Schémas de maquettes'], ['electriques', 'Schémas électriques'], ['etiquettes', 'Étiquettes de tableau'], ['alarmes', 'Alarmes incendie et intrusion'], ['exercices', 'Exercices']];
+  const APPS = [['knx', 'Maquette KNX'], ['logo', 'Maquette LOGO!'], ['zelio', 'Maquette Zelio'], ['automatisme', 'Schémas d\'automatisme'], ['maquettes', 'Schémas de maquettes'], ['electriques', 'Schémas électriques'], ['etiquettes', 'Étiquettes de tableau'], ['alarmes', 'Alarme incendie'], ['exercices', 'Exercices']];
   // Mur de connexion : sans compte, seule la page « Mon espace » (connexion) est accessible.
   // Un apprenant connecté ne voit que les applications de son groupe ; les formateurs voient tout.
   // (Protection de l'affichage seulement : les fichiers du site restent atteignables par leur adresse directe.)

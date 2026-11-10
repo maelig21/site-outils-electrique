@@ -217,9 +217,9 @@
         </article>
         <article class="carte" style="--c:var(--c-ala)">
           <div class="ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 17V11a6 6 0 0112 0v6l2 2H4z"/><path d="M10 21h4"/></svg></div>
-          <h2>Alarmes incendie et intrusion</h2>
-          <p>Comprendre le rôle de chaque appareil, le placer au bon endroit sur le plan d'un bâtiment et le câbler à la centrale. <b>Esquisse</b> : le contenu sera remplacé par le cours.</p>
-          <ul><li>Alarme incendie : centrale, détecteurs, déclencheurs, diffuseurs</li><li>Alarme intrusion : centrale, clavier, contacts, détecteurs, sirènes</li><li>Implantation sur plan et câblage des bornes, avec vérification</li></ul>
+          <h2>Alarme incendie</h2>
+          <p>Le cours de R. Genç sur les systèmes de sécurité incendie, avec des exercices : choisir le type d'alarme, questions de cours, implantation sur plan et câblage.</p>
+          <ul><li>SSI, équipements d'alarme (types 1, 2a, 2b, 3, 4) et normes</li><li>Choix du type d'alarme selon le bâtiment</li><li>Implantation des DM, diffuseurs et BAES, câblage, avec vérification</li></ul>
           <button class="bouton" data-aller="alarmes">Ouvrir les alarmes</button>
         </article>
         <article class="carte" style="--c:var(--c-exo)">
@@ -265,7 +265,7 @@
   <section class="vue" id="maquettes"data-src="applications/schemas-maquettes.html" data-titre="Schémas de maquettes"></section>
   <section class="vue" id="electriques" data-src="applications/schemas-electriques.html" data-titre="Schémas électriques"></section>
   <section class="vue" id="etiquettes" data-src="applications/etiquettes-tableau.html" data-titre="Étiquettes de tableau"></section>
-  <section class="vue" id="alarmes" data-src="applications/alarmes.html" data-titre="Alarmes incendie et intrusion"></section>
+  <section class="vue" id="alarmes" data-src="applications/alarmes.html" data-titre="Alarme incendie"></section>
   <section class="vue" id="exercices" data-src="applications/exercices.html" data-titre="Exercices"></section>
   <section class="vue" id="espace" data-titre="Mon espace"><div class="page"><div id="espace-page"><p class="intro">Chargement…</p></div></div></section>
 </main>
@@ -395,7 +395,7 @@
   async function action(f) { occupe(true); signaler(''); try { await f(); } catch (e) { signaler(e.message, true); } occupe(false); }
 
   // ------------------------------------------------------------------ accès aux applications (choisi par le formateur pour chaque groupe)
-  const APPS = [['knx', 'Maquette KNX'], ['logo', 'Maquette LOGO!'], ['zelio', 'Maquette Zelio'], ['automatisme', 'Schémas d\'automatisme'], ['maquettes', 'Schémas de maquettes'], ['electriques', 'Schémas électriques'], ['etiquettes', 'Étiquettes de tableau'], ['alarmes', 'Alarmes incendie et intrusion'], ['exercices', 'Exercices']];
+  const APPS = [['knx', 'Maquette KNX'], ['logo', 'Maquette LOGO!'], ['zelio', 'Maquette Zelio'], ['automatisme', 'Schémas d\'automatisme'], ['maquettes', 'Schémas de maquettes'], ['electriques', 'Schémas électriques'], ['etiquettes', 'Étiquettes de tableau'], ['alarmes', 'Alarme incendie'], ['exercices', 'Exercices']];
   // Mur de connexion : sans compte, seule la page « Mon espace » (connexion) est accessible.
   // Un apprenant connecté ne voit que les applications de son groupe ; les formateurs voient tout.
   // (Protection de l'affichage seulement : les fichiers du site restent atteignables par leur adresse directe.)
