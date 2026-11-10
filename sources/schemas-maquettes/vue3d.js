@@ -170,7 +170,7 @@
     dlg.showModal();
     const S = construire(ctx), w = () => zone.clientWidth || 800, h = () => zone.clientHeight || 600;
     const rendu = new T.WebGLRenderer({ antialias: true }); rendu.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); rendu.setSize(w(), h()); zone.appendChild(rendu.domElement); rendu.domElement.style.cssText = 'display:block;width:100%;height:100%';
-    const cam = new T.PerspectiveCamera(40, w() / h(), 1, 5000), orb = new T.OrbitControls(cam, rendu.domElement); orb.enableDamping = true; orb.target.copy(S.centre);
+    const cam = new T.PerspectiveCamera(40, w() / h(), 1, 5000), orb = new T.OrbitControls(cam, rendu.domElement); orb.enableDamping = true; orb.mouseButtons.MIDDLE = T.MOUSE.PAN; orb.target.copy(S.centre);   // clic molette = déplacer, comme sur les autres vues 3D du site
     const vue = nom => {
       const d = S.taille, c = S.centre;
       const p = { coin: V(c.x + d * .9, c.y + d * .55, c.z + d * 1.7), face: V(c.x, c.y, c.z + d * 2.1), dessus: V(c.x, c.y + d * 2.4, c.z + d * .3) }[nom];
@@ -181,7 +181,7 @@
     const tog = (id, g) => { const e = dlg.querySelector(id); e.onchange = () => { g.visible = e.checked; }; g.visible = e.checked; };
     tog('#v3Liaisons', S.groupeLiaisons); tog('#v3Reperes', S.groupeRepères); tog('#v3Plafond', S.groupePlafond);
     dlg.querySelector('#v3PlafL').style.display = ctx.doc.board.type === '3p' ? '' : 'none';
-    dlg.querySelector('#v3Msg').textContent = 'Glisser : tourner · molette : zoom · clic droit : déplacer · murs en apparent = bois, murs encastrés = cloison blanche';
+    dlg.querySelector('#v3Msg').textContent = 'Glisser : tourner · molette : zoom · clic molette ou clic droit : déplacer · murs en apparent = bois, murs encastrés = cloison blanche';
     const c = { zone, rendu, raf: 0, S }; ctl = c;
     const boucle = () => {
       c.raf = requestAnimationFrame(boucle);
