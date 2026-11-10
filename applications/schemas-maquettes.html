@@ -256,7 +256,7 @@ const KINDS = {
   irl:{nom:'Tube IRL', short:'IRL', dims:['16','20','25','32'], def:'20'},
   icta:{nom:'Gaine ICTA', short:'ICTA', dims:['16','20','25','32'], def:'20'},
   goulotte:{nom:'Goulotte', short:'Goulotte', dims:['40x16','60x40','80x40','100x50'], def:'40x16'},
-  cdc:{nom:'Chemin de câbles', short:'Chemin de câbles', dims:['100x50','200x50','300x50','400x50'], def:'100x50'},
+  cdc:{nom:'Chemin de câbles', short:'Chemin de câbles', dims:['50x30','100x30','150x30','200x30'], def:'50x30'},
   cable:{nom:'Câble apparent', short:'Câble', dims:['U1000R2V','H07RN-F'], def:'U1000R2V'},
 };
 const GLT = k => k === 'goulotte' || k === 'cdc';      // liaisons « porteuses » : on y fixe des appareils et on en repart avec une autre liaison
@@ -270,7 +270,7 @@ let doc, sel = null, tool = 'select', linkKind = 'irl', pending = null, pendingD
     drag = null, hover = null, hist = [], lastDown = {t:0, key:''};
 // Sélection multiple (appareils et textes), coude de liaison sélectionné, presse-papiers
 let multi = new Set(), selPt = null, clip = null;
-const defaults = {dim:{irl:'20',icta:'20',goulotte:'40x16',cdc:'100x50',cable:'U1000R2V'}};
+const defaults = {dim:{irl:'20',icta:'20',goulotte:'40x16',cdc:'50x30',cable:'U1000R2V'}};
 const SECTIONS = ['1,5', '2,5', '4', '6', '10', 'Cat.6'];
 const W = (n, s) => [{n, s}];
 function wiresText(l){
@@ -649,9 +649,9 @@ function conduitBody(kind, d, w){
   if (kind === 'goulotte'){ const lid = w * 0.45;
     return `<path d="${d}" fill="none" stroke="#111" stroke-width="${w + 3}" stroke-linejoin="miter"/><path d="${d}" fill="none" stroke="#d9d9d9" stroke-width="${w}" stroke-linejoin="miter"/>
     <path d="${d}" fill="none" stroke="#111" stroke-width="${lid + 1.4}" stroke-linejoin="miter"/><path d="${d}" fill="none" stroke="#fff" stroke-width="${lid}" stroke-linejoin="miter"/>`; }
-  if (kind === 'cdc')       // chemin de câbles : échelle (deux rails et des barreaux réguliers)
-    return `<path d="${d}" fill="none" stroke="#111" stroke-width="${w + 3}" stroke-linejoin="miter"/><path d="${d}" fill="none" stroke="#fff" stroke-width="${Math.max(2, w - 5)}" stroke-linejoin="miter"/>
-    <path d="${d}" fill="none" stroke="#111" stroke-width="${Math.max(2, w - 4)}" stroke-linejoin="miter" stroke-dasharray="1.6 7"/>`;
+  if (kind === 'cdc')       // chemin de câbles en fil : deux fils de rive fins, des fils transversaux fins et un fil longitudinal au centre
+    return `<path d="${d}" fill="none" stroke="#111" stroke-width="${w + 1.2}" stroke-linejoin="miter"/><path d="${d}" fill="none" stroke="#fff" stroke-width="${Math.max(1, w - 1.2)}" stroke-linejoin="miter"/>
+    <path d="${d}" fill="none" stroke="#333" stroke-width="${Math.max(1, w - 1.2)}" stroke-linejoin="miter" stroke-dasharray=".7 6"/><path d="${d}" fill="none" stroke="#555" stroke-width=".7" stroke-linejoin="miter"/>`;
   return `<path d="${d}" fill="none" stroke="#111" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
 }
 
