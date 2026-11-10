@@ -92,6 +92,9 @@
   .liste-m .ko { color: var(--err); } .liste-m .ok { color: var(--ok); }
   select { border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; background: var(--surface); }
   @media print { .barre, .esquisse { display: none; } .principal { overflow: visible; } }
+  .cabl .boite.sonne { stroke: var(--ok); stroke-width: 5; fill: var(--ok-bg); }
+  .cabl .boite.muet { stroke: var(--err); stroke-width: 5; fill: var(--err-bg); }
+  .cabl .icone { pointer-events: none; }
   /* cours et exercices ajoutés d'après le cours de R. Genç */
   .eval-info { background: var(--warn-bg); border-radius: 8px; padding: 6px 10px; margin: 8px 0; font-size: 14px; }
   .schema { max-width: 760px; margin: 8px auto; }
@@ -121,15 +124,12 @@
 <body>
 <header class="barre">
   <span class="titre">🔥 Alarme incendie</span>
-  <button class="btn" id="mode-cours" aria-pressed="true">Cours</button>
-  <button class="btn" id="mode-choisir" aria-pressed="false">Choisir le type</button>
-  <button class="btn" id="mode-questions" aria-pressed="false">Questions</button>
-  <button class="btn" id="mode-implanter" aria-pressed="false">Implanter</button>
-  <button class="btn" id="mode-cabler" aria-pressed="false">Câbler</button>
+  <button class="btn" id="mode-cabler" aria-pressed="true">Câblage virtuel</button>
+  <button class="btn" id="mode-cours" aria-pressed="false">Cours</button>
   <span class="sep"></span>
   <button class="btn" id="mode-eval" aria-pressed="false" title="Sans solution ni détail des erreurs ; le score est enregistré pour votre formateur">📝 Évaluation</button>
 </header>
-<div class="esquisse">Contenu d’après le cours de R. Genç (BP Électricien, 2ème année). Les éléments marqués « à valider » (situations, règles d’implantation, schémas de câblage) sont des propositions.</div>
+<div class="esquisse">Câblage d’après les schémas de principe du cours de R. Genç (BP Électricien, 2ème année). Les éléments marqués « à valider » sont des propositions.</div>
 <div class="esquisse" id="donnes" hidden style="background:var(--surface-2)"></div>
 <main class="principal" id="principal"></main>
 <dialog id="fen-donner" style="border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);width:min(460px,94vw)">

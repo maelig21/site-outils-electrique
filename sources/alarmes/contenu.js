@@ -60,90 +60,51 @@ const CONTENU = {
     recherche: ['Relever les obligations NF S 61-936 pour les diffuseurs', 'Identifier les annexes de la NF S 61-932 sur le désenfumage'],
   },
 
-  // ---- Exercice « Choisir le type d’alarme » : d’abord la correspondance catégorie de SSI -> EA (schéma du cours), puis des situations tirées du tableau des critères
-  choix: {
-    situations: [   // texte, types acceptés (tous ceux que donne le tableau du cours), réponse affichée
-      { q: 'Un établissement recevant du public (ERP) : quel niveau d’EA est obligatoire ?', ok: ['1', '2a', '2b'], rep: 'EA type 2 ou 1' },
-      { q: 'Un établissement dont l’effectif total est inférieur à 300 personnes.', ok: ['3', '4'], rep: 'EA 3 ou 4' },
-      { q: 'Un établissement dont l’effectif total dépasse 700 personnes.', ok: ['1'], rep: 'EA 1' },
-      { q: 'Une crèche, un hôpital ou un EHPAD (public vulnérable).', ok: ['1'], rep: 'EA type 1 (vocale)' },
-      { q: 'Un bâtiment à plusieurs niveaux (gestion par zones, pilotage centralisé).', ok: ['1', '2a'], rep: 'EA 1 ou 2a' },
-      { q: 'Des locaux techniques ou des ateliers (nature du risque incendie).', ok: ['1', '2a', '2b'], rep: 'EA 1 ou 2' },
-      { q: 'Un bâtiment équipé d’un SSI de catégorie A.', ok: ['1'], rep: 'SSI A → EA 1' },
-      { q: 'Une évacuation à gérer par zones (déclenchement centralisé).', ok: ['1', '2a'], rep: 'EA 1 ou 2a' }],
-    v: true,
-  },
-
-  // ---- Questions de cours (QCM) : toutes les réponses viennent du cours ; les mauvais choix sont proposés par nous
-  questions: [
-    { q: 'À quelle hauteur place-t-on les déclencheurs manuels (DM) ?', o: ['0,80 m ± 0,20 m du sol', '1,30 m ± 0,20 m du sol', '1,80 m ± 0,20 m du sol', '2,10 m ± 0,20 m du sol'], r: 1, e: 'DM à 1,30 m ± 0,20 m du sol, à proximité des issues, visibles et accessibles.' },
-    { q: 'Quel est le niveau sonore minimal d’un diffuseur sonore d’EA ?', o: ['45 dB(A)', '55 dB(A), quel que soit le bruit ambiant', '65 dB(A) et 5 dB au-dessus du bruit ambiant', '90 dB(A) à 1 mètre uniquement'], r: 2, e: 'Niveau minimal : 65 dB(A) ; 5 dB au-dessus du bruit ambiant.' },
-    { q: 'Quelle norme définit le signal sonore normalisé ?', o: ['NF S 32-001', 'NF S 61-932', 'NF S 61-970', 'NF C 15-100'], r: 0, e: 'Signal normalisé : NF S 32-001.' },
-    { q: 'Quelle norme traite de la conception des Équipements d’Alarme (EA) ?', o: ['NF S 61-932', 'NF S 61-936', 'NF S 61-970', 'NF S 61-933'], r: 1, e: 'NF S 61-936 : conception des EA (NF S 61-932 : installation des SMSI ; NF S 61-970 : installation des SDI).' },
-    { q: 'Quelle norme traite de l’installation des SDI (détection) ?', o: ['NF S 61-970', 'NF S 61-936', 'NF S 61-942', 'NF S 61-933'], r: 0, e: 'NF S 61-970 : installation des SDI.' },
-    { q: 'Quelle norme détaille la maintenance (vérifications mensuelles, trimestrielles, annuelles) ?', o: ['NF S 61-932', 'NF S 61-936', 'NF S 61-933', 'NF S 61-942'], r: 2, e: 'NF S 61-933 (et amendements jusqu’en 2025) : maintenance, registre de sécurité, signalisation des défauts.' },
-    { q: 'De quelle couleur sont les diffuseurs lumineux, obligatoires dans les locaux bruyants ?', o: ['Blanc', 'Vert', 'Rouge', 'Bleu'], r: 2, e: 'Diffuseurs lumineux : obligatoires pour locaux bruyants, de couleur rouge.' },
-    { q: 'Qu’est-ce qu’un BAAL ?', o: ['Un dispositif autonome qui produit une alarme sonore locale, sans centrale', 'Un centralisateur de mise en sécurité incendie', 'Un détecteur automatique de fumée', 'Un bloc autonome d’éclairage de sécurité'], r: 0, e: 'BAAL : dispositif autonome qui produit une alarme sonore locale ; il fonctionne seul et ne communique pas avec une centrale d’alarme.' },
-    { q: 'Que combine un BAAS de type MA/ME ?', o: ['Une alarme sonore et un message d’évacuation', 'Une alarme sonore et une alarme lumineuse', 'Un détecteur et un déclencheur manuel', 'Une centrale et un répétiteur'], r: 0, e: 'BAAS MA/ME : alarme sonore + message d’évacuation.' },
-    { q: 'Quel type de BAAS « sonne tout seul » ?', o: ['Le type MA', 'Le type SA', 'Le type MA/ME', 'Aucun : un BAAS est toujours commandé'], r: 1, e: 'BAAS type SA : autonome simple, il sonne tout seul (MA : commandé par une centrale ou un DM).' },
-    { q: 'Quel équipement d’alarme correspond à un SSI de catégorie A ?', o: ['Type 4', 'Type 3', 'Type 2b', 'Type 1'], r: 3, e: 'Catégorie E → type 4 ; D → 3 ; C → 2b ; B → 2a ; A → 1.' },
-    { q: 'Que doivent afficher, depuis le 1er janvier 2026, tous les ERP de 5ᵉ catégorie ?', o: ['Un plan d’intervention incendie visible à chaque accès', 'Le registre de sécurité à l’entrée', 'Le certificat de l’alarme au guichet', 'La liste des occupants par étage'], r: 0, e: 'Arrêté du 1er décembre 2025 : plan d’intervention incendie visible à chaque accès, pour faciliter l’action des secours.' },
-    { q: 'Les BAES font-ils partie du SSI ?', o: ['Oui, comme les diffuseurs', 'Oui, comme les DAS', 'Non, le SSI ne concerne pas les BAES', 'Seulement dans un ERP de 5ᵉ catégorie'], r: 2, e: 'Le SSI regroupe les matériels liés à la seule sécurité incendie (ceci ne concerne pas les BAES).' },
-    { q: 'Combien de déclencheurs manuels au maximum sur la ligne d’un BAAS maître (EA de type 3) ?', o: ['8', '16', '32', '200'], r: 2, e: 'Déclencheurs manuels (maximum : 32) — d’après le schéma d’application du cours.' },
-  ],
-
-  // ---- Implantation : le plan est celui d’un petit bâtiment de plain-pied (proposition, à valider)
-  batiment: {
-    salles: [
-      { id: 'bureau', nom: 'Bureau', x: 40, y: 40, w: 220, h: 190 }, { id: 'atelier', nom: 'Atelier (bruyant)', x: 260, y: 40, w: 260, h: 190 }, { id: 'stockage', nom: 'Stockage', x: 520, y: 40, w: 180, h: 190 },
-      { id: 'entree', nom: 'Entrée', x: 40, y: 230, w: 200, h: 160 }, { id: 'couloir', nom: 'Couloir', x: 240, y: 230, w: 270, h: 160 }, { id: 'technique', nom: 'Local technique', x: 510, y: 230, w: 190, h: 160 }],
-    portes: [[40, 310, 'v'], [700, 310, 'v'], [150, 230, 'h'], [330, 230, 'h'], [510, 310, 'v'], [620, 230, 'h']],
-    issues: [{ nom: 'la porte d’entrée', x: 40, y: 310 }, { nom: 'l’issue de secours', x: 700, y: 310 }],
-    fenetres: [[110, 40, 'h'], [370, 40, 'h'], [590, 40, 'h']],
-  },
-  implantation: {
-    appareils: [
-      { id: 'dm', nom: 'Déclencheur manuel (DM)', couleur: '#D0342C', forme: 'carre-petit' },
-      { id: 'sonore', nom: 'Diffuseur sonore', couleur: '#E8A317', forme: 'triangle' },
-      { id: 'lumineux', nom: 'Diffuseur lumineux', couleur: '#C4561F', forme: 'rond' },
-      { id: 'baes', nom: 'BAES (évacuation)', couleur: '#2E8B57', forme: 'carre' }],
-    regles: [
-      { txt: 'Un déclencheur manuel à proximité de chaque issue (porte d’entrée et issue de secours)', test: p => p.issues().every(i => p.pres('dm', i, 90) >= 1) },
-      { txt: 'Un diffuseur sonore dans chaque local et dans le couloir, pour être entendu en tout point du bâtiment', test: p => ['bureau', 'atelier', 'stockage', 'entree', 'couloir', 'technique'].every(s => p.nb('sonore', [s]) >= 1), salles: s => s !== '' && 'sonore' },
-      { txt: 'Un diffuseur lumineux dans l’atelier (local bruyant)', test: p => p.nb('lumineux', ['atelier']) >= 1, salles: s => s === 'atelier' && 'lumineux' },
-      { txt: 'Un BAES à proximité de chaque issue, pour l’évacuation', test: p => p.issues().every(i => p.pres('baes', i, 100) >= 1) }],
-    v: true,
-  },
-
-  // ---- Câblage : liaisons entre les équipements, d’après les schémas de principe du cours (les câbles sont ceux annotés sur ces schémas)
+  // ---- Câblage virtuel : liaisons entre les équipements, d’après les schémas de principe du cours (les câbles sont ceux annotés sur ces schémas).
+  // attendus : [borne A, borne B, câble] ; essais : ce qu’on peut tester une fois le câblage fait. Chaque effet (« box » = équipement qui réagit) dépend de liaisons précises (numéros de « attendus », à partir de 0).
   cablages: [
-    { id: 'type1', titre: 'EA type 1 : centrale ECS + CMSI', consigne: 'Reliez la centrale aux détecteurs et déclencheurs manuels (bus de détection), aux diffuseurs sonores et aux DAS.', v: true,
+    { id: 'type1', titre: 'EA type 1 : centrale ECS + CMSI', v: true,
+      consigne: 'Reliez la centrale ECS + CMSI aux détecteurs et déclencheurs manuels (bus de détection), aux diffuseurs sonores et aux DAS. Puis testez l’installation.',
       boites: [{ id: 'c', nom: 'ECS + CMSI', centrale: true, x: 30, y: 30, w: 170, bornes: [['bus', 'Bus de détection', 'r'], ['dif', 'Ligne diffuseurs', 'r'], ['das', 'Commande DAS', 'r']] },
         { id: 'det', nom: 'Détecteurs et DM', x: 400, y: 20, w: 170, bornes: [['bus', 'Bus', 'l']] }, { id: 'dif', nom: 'Diffuseurs sonores', x: 400, y: 120, w: 170, bornes: [['l', 'Ligne', 'l']] }, { id: 'das', nom: 'DAS', x: 400, y: 220, w: 170, bornes: [['cde', 'Commande', 'l']] }],
-      attendus: [['c.bus', 'det.bus', '1 paire 8/10 (type SYT)'], ['c.dif', 'dif.l', '2 × 1,5 mm² (type CR1)'], ['c.das', 'das.cde', '2 × 1,5 mm² (type CR1)']] },
-    { id: 'type2a', titre: 'EA type 2a : UGA + CMSI', consigne: 'Alimentez la centrale en 230 V, puis reliez-la aux déclencheurs manuels, aux diffuseurs sonores, aux DAS et au tableau de report.', v: true,
+      attendus: [['c.bus', 'det.bus', '1 paire 8/10 (type SYT)'], ['c.dif', 'dif.l', '2 × 1,5 mm² (type CR1)'], ['c.das', 'das.cde', '2 × 1,5 mm² (type CR1)']],
+      essais: [{ nom: '💨 Fumée sur un détecteur', effets: [{ box: 'dif', txt: 'Les diffuseurs sonores sonnent', besoin: [0, 1] }, { box: 'das', txt: 'Les DAS sont commandés (désenfumage, portes)', besoin: [0, 2] }] },
+        { nom: '🔴 Appui sur un déclencheur manuel', effets: [{ box: 'dif', txt: 'Les diffuseurs sonores sonnent', besoin: [0, 1] }, { box: 'das', txt: 'Les DAS sont commandés (désenfumage, portes)', besoin: [0, 2] }] }] },
+    { id: 'type2a', titre: 'EA type 2a : UGA + CMSI', v: true,
+      consigne: 'Alimentez la centrale en 230 V, puis reliez-la aux déclencheurs manuels, aux diffuseurs sonores, aux DAS et au tableau de report. Puis testez l’installation.',
       boites: [{ id: 'al', nom: 'Alimentation 230 V', x: 20, y: 20, w: 150, bornes: [['s', 'Sortie 230 V', 'r']] },
         { id: 'c', nom: 'UGA + CMSI', centrale: true, x: 270, y: 20, w: 170, bornes: [['alim', 'Alimentation', 'l'], ['dm', 'Ligne DM', 'r'], ['dif', 'Ligne diffuseurs', 'r'], ['das', 'Commande DAS', 'r'], ['rep', 'Report', 'r']] },
         { id: 'dm', nom: 'Déclencheurs manuels', x: 540, y: 10, w: 150, bornes: [['l', 'Ligne', 'l']] }, { id: 'dif', nom: 'Diffuseurs sonores', x: 540, y: 95, w: 150, bornes: [['l', 'Ligne', 'l']] },
         { id: 'das', nom: 'DAS', x: 540, y: 180, w: 150, bornes: [['cde', 'Commande', 'l']] }, { id: 'rep', nom: 'Tableau de report', x: 540, y: 265, w: 150, bornes: [['l', 'Liaison', 'l']] }],
-      attendus: [['al.s', 'c.alim', '230 V ~ 50/60 Hz'], ['c.dm', 'dm.l', '1 paire 8/10 ou 9/10 (CR1)'], ['c.dif', 'dif.l', '2 conducteurs (CR1), 2 × 1,5 mm² minimum'], ['c.das', 'das.cde', '2 conducteurs, 8/10 à 1,5 mm²'], ['c.rep', 'rep.l', '2 paires (CR1)']] },
-    { id: 'type2b', titre: 'EA type 2b : BAAS principal + boucles de DM', consigne: 'Alimentez le BAAS principal, reliez les deux boucles de déclencheurs manuels, la ligne de BAAS et le tableau de synthèse.', v: true,
+      attendus: [['al.s', 'c.alim', '230 V ~ 50/60 Hz'], ['c.dm', 'dm.l', '1 paire 8/10 ou 9/10 (CR1)'], ['c.dif', 'dif.l', '2 conducteurs (CR1), 2 × 1,5 mm² minimum'], ['c.das', 'das.cde', '2 conducteurs, 8/10 à 1,5 mm²'], ['c.rep', 'rep.l', '2 paires (CR1)']],
+      essais: [{ nom: '🔴 Appui sur un déclencheur manuel', effets: [{ box: 'dif', txt: 'Les diffuseurs sonores sonnent', besoin: [0, 1, 2] }, { box: 'das', txt: 'Les DAS sont commandés', besoin: [0, 1, 3] }, { box: 'rep', txt: 'Le tableau de report affiche l’alarme', besoin: [0, 1, 4] }] }] },
+    { id: 'type2b', titre: 'EA type 2b : BAAS principal + boucles de DM', v: true,
+      consigne: 'Alimentez le BAAS principal, reliez les deux boucles de déclencheurs manuels, la ligne de BAAS et le tableau de synthèse. Puis testez l’installation.',
       boites: [{ id: 'al', nom: 'Alimentation 230 V', x: 20, y: 20, w: 150, bornes: [['s', 'Sortie 230 V', 'r']] },
         { id: 'pr', nom: 'BAAS type Pr', centrale: true, x: 270, y: 20, w: 170, bornes: [['alim', 'Alimentation', 'l'], ['b1', 'Boucle DM 1', 'l'], ['b2', 'Boucle DM 2', 'l'], ['ligne', 'Ligne BAAS', 'r'], ['syn', 'Synthèse', 'r']] },
         { id: 'd1', nom: 'Boucle de DM 1', x: 20, y: 130, w: 150, bornes: [['s', 'Boucle', 'r']] }, { id: 'd2', nom: 'Boucle de DM 2', x: 20, y: 230, w: 150, bornes: [['s', 'Boucle', 'r']] },
         { id: 'baas', nom: 'BAAS', x: 540, y: 20, w: 150, bornes: [['l', 'Ligne', 'l']] }, { id: 'syn', nom: 'Tableau de synthèse', x: 540, y: 140, w: 150, bornes: [['l', 'Liaison', 'l']] }],
-      attendus: [['al.s', 'pr.alim', '2 × 1,5 mm² (type C2)'], ['d1.s', 'pr.b1', '1 paire 8/10 (type SYS)'], ['d2.s', 'pr.b2', '1 paire 8/10 (type SYS)'], ['pr.ligne', 'baas.l', '1 paire 8/10 (type SYS), 1000 m max'], ['pr.syn', 'syn.l', '1 paire 8/10 (type SYS)']] },
-    { id: 'type3', titre: 'EA type 3 : BAAS maître + BAAS satellite', consigne: 'Alimentez le BAAS maître et le satellite, reliez le bus de communication, les deux lignes de déclencheurs manuels et la commande du boîtier TLU.', v: true,
+      attendus: [['al.s', 'pr.alim', '2 × 1,5 mm² (type C2)'], ['d1.s', 'pr.b1', '1 paire 8/10 (type SYS)'], ['d2.s', 'pr.b2', '1 paire 8/10 (type SYS)'], ['pr.ligne', 'baas.l', '1 paire 8/10 (type SYS), 1000 m max'], ['pr.syn', 'syn.l', '1 paire 8/10 (type SYS)']],
+      essais: [{ nom: '🔴 Appui sur un DM de la boucle 1', effets: [{ box: 'baas', txt: 'Les BAAS sonnent', besoin: [0, 1, 3] }, { box: 'syn', txt: 'Le tableau de synthèse signale l’alarme', besoin: [0, 1, 4] }] },
+        { nom: '🔴 Appui sur un DM de la boucle 2', effets: [{ box: 'baas', txt: 'Les BAAS sonnent', besoin: [0, 2, 3] }, { box: 'syn', txt: 'Le tableau de synthèse signale l’alarme', besoin: [0, 2, 4] }] }] },
+    { id: 'type3', titre: 'EA type 3 : BAAS maître + BAAS satellite', v: true,
+      consigne: 'Alimentez le BAAS maître et le satellite, reliez le bus de communication, les deux lignes de déclencheurs manuels et la commande du boîtier TLU. Puis testez l’installation.',
       boites: [{ id: 'al', nom: 'Alimentation 230 V', x: 20, y: 20, w: 150, bornes: [['s1', 'Sortie 1', 'r'], ['s2', 'Sortie 2', 'r']] },
         { id: 'ma', nom: 'BAAS maître', centrale: true, x: 270, y: 20, w: 170, bornes: [['alim', 'Alimentation', 'l'], ['dm1', 'Ligne DM 1', 'l'], ['dm2', 'Ligne DM 2', 'l'], ['bus', 'Bus', 'r'], ['tlu', 'Sortie TLU', 'r']] },
         { id: 'd1', nom: 'DM ligne 1 (32 max)', x: 20, y: 150, w: 150, bornes: [['s', 'Ligne', 'r']] }, { id: 'd2', nom: 'DM ligne 2 (32 max)', x: 20, y: 250, w: 150, bornes: [['s', 'Ligne', 'r']] },
         { id: 'sat', nom: 'BAAS satellite', x: 540, y: 20, w: 150, bornes: [['alim', 'Alimentation', 'l'], ['bus', 'Bus', 'l']] }, { id: 'tlu', nom: 'Boîtier TLU', x: 540, y: 150, w: 150, bornes: [['cde', 'Commande', 'l']] }],
-      attendus: [['al.s1', 'ma.alim', '2 × 1,5 mm² (cat. C2)'], ['al.s2', 'sat.alim', '2 × 1,5 mm² (cat. C2)'], ['ma.bus', 'sat.bus', '1 paire 8/10 ou 9/10 (cat. C2, ex. SYT1)'], ['d1.s', 'ma.dm1', '1 paire 8/10 ou 9/10 (cat. C2)'], ['d2.s', 'ma.dm2', '1 paire 8/10 ou 9/10 (cat. C2)'], ['ma.tlu', 'tlu.cde', '1 paire 8/10 ou 9/10 (cat. C2, ex. SYT1)']] },
+      attendus: [['al.s1', 'ma.alim', '2 × 1,5 mm² (cat. C2)'], ['al.s2', 'sat.alim', '2 × 1,5 mm² (cat. C2)'], ['ma.bus', 'sat.bus', '1 paire 8/10 ou 9/10 (cat. C2, ex. SYT1)'], ['d1.s', 'ma.dm1', '1 paire 8/10 ou 9/10 (cat. C2)'], ['d2.s', 'ma.dm2', '1 paire 8/10 ou 9/10 (cat. C2)'], ['ma.tlu', 'tlu.cde', '1 paire 8/10 ou 9/10 (cat. C2, ex. SYT1)']],
+      essais: [{ nom: '🔴 Appui sur un DM de la ligne 1', effets: [{ box: 'ma', txt: 'Le BAAS maître sonne', besoin: [0, 3] }, { box: 'sat', txt: 'Le BAAS satellite sonne', besoin: [0, 1, 2, 3] }, { box: 'tlu', txt: 'Le TLU commande l’éclairage de sécurité', besoin: [0, 3, 5] }] },
+        { nom: '🔴 Appui sur un DM de la ligne 2', effets: [{ box: 'ma', txt: 'Le BAAS maître sonne', besoin: [0, 4] }, { box: 'sat', txt: 'Le BAAS satellite sonne', besoin: [0, 1, 2, 4] }, { box: 'tlu', txt: 'Le TLU commande l’éclairage de sécurité', besoin: [0, 4, 5] }] }] },
+    { id: 'type4', titre: 'EA type 4 : alarme autonome', v: true,
+      consigne: 'Le type 4 est un matériel autonome simple : alimentez-le, puis testez-le avec son déclencheur manuel intégré.',
+      boites: [{ id: 'al', nom: 'Alimentation 230 V', x: 40, y: 60, w: 160, bornes: [['s', 'Sortie 230 V', 'r']] }, { id: 'b', nom: 'Alarme de type 4', centrale: true, x: 400, y: 40, w: 190, bornes: [['alim', 'Alimentation', 'l']] }],
+      attendus: [['al.s', 'b.alim', '2 × 1,5 mm²']],
+      essais: [{ nom: '🔴 Appui sur le déclencheur manuel intégré', effets: [{ box: 'b', txt: 'L’alarme sonne', besoin: [0] }] }] },
   ],
 
   // exercices « donnables » (identifiants du suivi : alarmes:incendie:<id>)
   exos: [
-    { id: 'choix', mode: 'choisir', titre: 'Choisir le type d’alarme' }, { id: 'questions', mode: 'questions', titre: 'Questions de cours' }, { id: 'implantation', mode: 'implanter', titre: 'Implantation sur plan' },
     { id: 'cablage-type1', mode: 'cabler', cab: 'type1', titre: 'Câblage EA type 1' }, { id: 'cablage-type2a', mode: 'cabler', cab: 'type2a', titre: 'Câblage EA type 2a' },
-    { id: 'cablage-type2b', mode: 'cabler', cab: 'type2b', titre: 'Câblage EA type 2b' }, { id: 'cablage-type3', mode: 'cabler', cab: 'type3', titre: 'Câblage EA type 3' }],
+    { id: 'cablage-type2b', mode: 'cabler', cab: 'type2b', titre: 'Câblage EA type 2b' }, { id: 'cablage-type3', mode: 'cabler', cab: 'type3', titre: 'Câblage EA type 3' }, { id: 'cablage-type4', mode: 'cabler', cab: 'type4', titre: 'Câblage EA type 4' }],
 };
