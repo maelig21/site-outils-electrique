@@ -139,12 +139,28 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
   const V = (x, y, z) => new T.Vector3(x, y, z);
 
   // repère de chaque pan dans la scène : O = position 3D du coin (x, y) du pan à plat ; ex, ey = sens du dessin ; n = normale vers l'intérieur du box
+  // Angles entre murs : a1 (mur gauche / mur du fond, ou mur 1 / mur 2) et a2 (mur du fond / mur droit), en degrés, 90 par défaut.
+  // L'angle est celui de l'intérieur du box. Le plafond suit : ses côtés sont les sommets des murs, il est déformé pour les rejoindre.
   function reperes(b) {
-    const t = b.type || 'mur';
-    if (t === 'mur') return [{ O: V(0, 0, 0), ex: V(1, 0, 0), ey: V(0, 1, 0), n: V(0, 0, 1) }];
-    if (t === '2') return [{ O: V(0, 0, 0), ex: V(1, 0, 0), ey: V(0, 1, 0), n: V(0, 0, 1) }, { O: V(b.l1, 0, 0), ex: V(0, 0, 1), ey: V(0, 1, 0), n: V(-1, 0, 0) }];
-    const r = [{ O: V(0, 0, b.l1), ex: V(0, 0, -1), ey: V(0, 1, 0), n: V(1, 0, 0) }, { O: V(0, 0, 0), ex: V(1, 0, 0), ey: V(0, 1, 0), n: V(0, 0, 1) }, { O: V(b.l2, 0, 0), ex: V(0, 0, 1), ey: V(0, 1, 0), n: V(-1, 0, 0) }];
-    if (t === '3p') r.push({ O: V(0, b.hauteur, 0), ex: V(1, 0, 0), ey: V(0, 0, 1), n: V(0, -1, 0) });
+    const t = b.type || 'mur', rad = d => (d == null || isNaN(d) ? 90 : d) * Math.PI / 180, up = V(0, 1, 0);
+    const rigide = (O, ex) => ({ O, ex, ey: up.clone(), n: ex.clone().cross(up) });
+    if (t === 'mur') return [rigide(V(0, 0, 0), V(1, 0, 0))];
+    const a1 = rad(b.a1), a2 = rad(b.a2);
+    if (t === '2') return [rigide(V(0, 0, 0), V(1, 0, 0)), rigide(V(b.l1, 0, 0), V(-Math.cos(a1), 0, Math.sin(a1)))];
+    const dG = V(Math.cos(a1), 0, Math.sin(a1)), dD = V(-Math.cos(a2), 0, Math.sin(a2));           // direction des murs latéraux, depuis les coins du mur du fond
+    const r = [rigide(dG.clone().multiplyScalar(b.l1), dG.clone().negate()), rigide(V(0, 0, 0), V(1, 0, 0)), rigide(V(b.l2, 0, 0), dD)];
+    if (t === '3p') {
+      const H = b.hauteur, PG = dG.clone().multiplyScalar(b.l1), PD = V(b.l2, 0, 0).addScaledVector(dD, b.l3), n = V(0, -1, 0);
+      r.push({
+        pts: [V(0, H, 0), V(b.l2, H, 0), PD.clone().setY(H), PG.clone().setY(H)],                       // contour du plafond (vue de dessus, sens trigonométrique inversé)
+        map(u, v) {                                                                                         // (u, v) du plan à plat -> point du plafond (interpolation entre le bord du fond et le bord avant)
+          const s = b.l2 ? u / b.l2 : 0, t2 = b.prof ? v / b.prof : 0;
+          const B0 = V(u, H, 0), F0 = PG.clone().lerp(PD, s).setY(H), pos = B0.clone().lerp(F0, t2);
+          const ex = V(1, 0, 0).lerp(PD.clone().sub(PG).divideScalar(b.l2 || 1), t2).normalize(), ey = n.clone().cross(ex).normalize();
+          return { pos, ex, ey, n };
+        },
+      });
+    }
     return r;
   }
 
@@ -159,7 +175,12 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
   function construire(ctx) {
     const doc = ctx.doc, B = doc.board, pans = B.pans || [{ nom: 'Mur', x: 0, y: 0, w: B.w, h: B.h, mode: doc.mode }], rep = reperes(B);
     const scene = new T.Scene(), racine = new T.Group(); scene.add(racine);
-    const to3 = (p, i) => { const r = rep[i], q = pans[i]; return r.O.clone().addScaledVector(r.ex, p.x - q.x).addScaledVector(r.ey, p.y - q.y); };
+    const frame = (p, i) => {                                       // position 3D et repère local (ex, ey, n) d'un point du dessin à plat
+      const r = rep[i], q = pans[i];
+      if (r.map) return r.map(p.x - q.x, p.y - q.y);
+      return { pos: r.O.clone().addScaledVector(r.ex, p.x - q.x).addScaledVector(r.ey, p.y - q.y), ex: r.ex, ey: r.ey, n: r.n };
+    };
+    const to3 = (p, i) => frame(p, i).pos;
     const panAt = (x, y) => {
       let best = 0, bd = Infinity;
       pans.forEach((q, i) => { const cx = Math.max(q.x, Math.min(q.x + q.w, x)), cy = Math.max(q.y, Math.min(q.y + q.h, y)), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = i; } });
@@ -175,11 +196,20 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
     const bbox = new T.Box3();
     pans.forEach((q, i) => {
       const enc = q.mode === 'encastre', ep = enc ? 8 : 1.8, r = rep[i];
-      const m = new T.Mesh(new T.BoxGeometry(q.w, q.h, ep), enc ? MAT_ENC : MAT_APP);
-      m.applyMatrix4(base(i, r.O.clone().addScaledVector(r.ex, q.w / 2).addScaledVector(r.ey, q.h / 2).addScaledVector(r.n, -ep / 2)));
+      let m;
+      if (r.map) {                                                // plafond : dalle dont le contour rejoint les sommets des murs (même quand les angles ne sont pas droits)
+        const sh = new T.Shape(); r.pts.forEach((p, k) => k ? sh.lineTo(p.x, p.z) : sh.moveTo(p.x, p.z));
+        const geo = new T.ExtrudeGeometry(sh, { depth: ep, bevelEnabled: false }); geo.rotateX(Math.PI / 2);
+        m = new T.Mesh(geo, new T.MeshStandardMaterial({ color: enc ? 0xe8e5de : 0xc9a26a, roughness: .85, side: T.DoubleSide }));
+        m.position.y = r.pts[0].y + ep;                           // la dalle est au-dessus du haut des murs
+      } else {
+        m = new T.Mesh(new T.BoxGeometry(q.w, q.h, ep), enc ? MAT_ENC : MAT_APP);
+        m.applyMatrix4(base(i, r.O.clone().addScaledVector(r.ex, q.w / 2).addScaledVector(r.ey, q.h / 2).addScaledVector(r.n, -ep / 2)));
+      }
       (q.nom === 'Plafond' ? groupePlafond : racine).add(m); bbox.expandByObject(m);
       // petit repère du nom du mur, collé en haut du pan
-      const e = etiquette(q.nom.replace('Mur ', '')); e.scale.set(14, 7, 1); e.position.copy(r.O).addScaledVector(r.ex, q.w / 2).addScaledVector(r.ey, q.h - 4).addScaledVector(r.n, 1.5); (q.nom === 'Plafond' ? groupePlafond : groupeRepères).add(e);
+      const e = etiquette(q.nom.replace('Mur ', '')); e.scale.set(14, 7, 1);
+      const centre = frame({ x: q.x + q.w / 2, y: q.y + (r.map ? q.h / 2 : q.h - 4) }, i); e.position.copy(centre.pos).addScaledVector(centre.n, 1.5); (q.nom === 'Plafond' ? groupePlafond : groupeRepères).add(e);
     });
     racine.add(groupePlafond);
     // sol
@@ -191,7 +221,7 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
     for (const it of doc.items) {
       if (it.type === 'te' || it.type === 'fin') continue;
       const i = panAt(it.x, it.y), enc = pans[i].mode === 'encastre', g = new T.Group();
-      g.applyMatrix4(base(i, to3({ x: it.x, y: it.y }, i)));
+      const F = frame({ x: it.x, y: it.y }, i); g.applyMatrix4(new T.Matrix4().makeBasis(F.ex, F.ey, F.n).setPosition(F.pos));
       let lift = 0;
       if (it.type === 'trou') {
         const d = new T.Mesh(new T.CircleGeometry(3.35, 28), mat(0x15181c, 1)); d.position.z = .08; g.add(d);
@@ -205,7 +235,7 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
         dev.position.z = lift; g.add(dev);
       }
       racine.add(g);
-      if (it.label) { const e = etiquette(it.label); e.position.copy(to3({ x: it.x, y: it.y + (it.h || 8) / 2 + 3.5 }, i)).addScaledVector(rep[i].n, lift + 3.5); groupeRepères.add(e); }
+      if (it.label) { const e = etiquette(it.label); e.position.copy(to3({ x: it.x, y: it.y + (it.h || 8) / 2 + 3.5 }, i)).addScaledVector(F.n, lift + 3.5); groupeRepères.add(e); }
     }
 
     // liaisons : tubes (IRL, ICTA, câble) ou goulottes, suivant le tracé du dessin ; l'ICTA encastré est montré à plat sur le mur (gaine dans la cloison)
@@ -230,7 +260,7 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
       }
       const kind = l.kind || 'irl', dim = String(l.dim || '20'), couleur = COUL[kind] || 0x888888;
       for (let k = 1; k < pts.length; k++) {
-        const A = pts[k - 1], Bp = pts[k], i = Bp.i, enc = pans[i].mode === 'encastre', n = rep[i].n;
+        const A = pts[k - 1], Bp = pts[k], i = Bp.i, enc = pans[i].mode === 'encastre', n = rep[i].n || V(0, -1, 0);
         const dir = Bp.p.clone().sub(A.p); const len = dir.length(); if (len < .05) continue; dir.normalize();
         let ep = 1, wd = 2;                                         // épaisseur (cm), largeur (cm)
         if (kind === 'goulotte' || kind === 'cdc') { const m = dim.match(/(\d+)\s*[x×]\s*(\d+)/); wd = m ? +m[1] / 10 : 4; ep = m ? +m[2] / 10 : 1.6; } else { wd = ep = Math.max(.5, (parseFloat(dim.replace(',', '.')) || 20) / 10); if (kind === 'cable') wd = ep = .6; }

@@ -374,7 +374,8 @@ function clampB(x, y){                                  // ramène un point dans
 }
 function boxDesc(){
   const B = doc.board;
-  return B.pans ? B.pans.map(p => `${p.nom} ${fmt(p.w)} × ${fmt(p.h)}`).join(' · ') + ' cm' : `${fmt(B.w)} × ${fmt(B.h)} cm`;
+  const ang = [B.a1, B.a2].filter(a => a != null && a !== 90 && !isNaN(a)).length ? ' · angles ' + [B.a1 ?? 90, ...(B.type === '2' ? [] : [B.a2 ?? 90])].map(a => fmt(a) + '°').join(' / ') : '';
+  return (B.pans ? B.pans.map(p => `${p.nom} ${fmt(p.w)} × ${fmt(p.h)}`).join(' · ') + ' cm' : `${fmt(B.w)} × ${fmt(B.h)} cm`) + ang;
 }
 function shiftAll(dx, dy){
   for (const i of doc.items){ i.x += dx; i.y += dy; }
@@ -2016,11 +2017,11 @@ function posesHtml(){                                   // pose (apparente / enc
   return '<h2>Pose de chaque mur</h2>' + doc.board.pans.map((p, i) => selectField(p.nom, 'board.pose' + i, [['apparent', 'Apparente'], ['encastre', 'Encastrée']], p.mode)).join('');
 }
 function boxFields(){                                   // dimensions du box selon sa forme
-  const B = doc.board, t = B.type || 'mur', d = 'inputmode="decimal"', f = (l, k) => field(l, 'board.' + k, B[k], d);
+  const B = doc.board, t = B.type || 'mur', d = 'inputmode="decimal"', f = (l, k) => field(l, 'board.' + k, B[k], d), ang = (l, k) => field(l, 'board.' + k, B[k] ?? 90, d);
   if (t === 'mur') return `<div class="row2">${f('Largeur (cm)', 'w')}${f('Hauteur (cm)', 'h')}</div>`;
-  if (t === '2') return `<div class="row2">${f('Mur 1 (cm)', 'l1')}${f('Mur 2 (cm)', 'l2')}</div>${f('Hauteur des murs (cm)', 'hauteur')}${posesHtml()}`;
+  if (t === '2') return `<div class="row2">${f('Mur 1 (cm)', 'l1')}${f('Mur 2 (cm)', 'l2')}</div>${f('Hauteur des murs (cm)', 'hauteur')}${ang('Angle entre le mur 1 et le mur 2 (°)', 'a1')}${posesHtml()}`;
   return `<div class="row2">${f('Mur gauche (cm)', 'l1')}${f('Mur du fond (cm)', 'l2')}</div><div class="row2">${f('Mur droit (cm)', 'l3')}${f('Hauteur des murs (cm)', 'hauteur')}</div>` +
-    (t === '3p' ? f('Plafond : profondeur (cm)', 'prof') : '') + posesHtml() + '<p class="help" style="font-size:12px;color:var(--muted);margin:2px 0 6px">Plan développé : les murs sont dépliés côte à côte' + (t === '3p' ? ', le plafond au-dessus du mur du fond' : '') + '. Une liaison peut passer d’un pan à l’autre.</p>';
+    (t === '3p' ? f('Plafond : profondeur (cm)', 'prof') : '') + '<div class="row2">' + ang('Angle gauche / fond (°)', 'a1') + ang('Angle fond / droit (°)', 'a2') + '</div>' + posesHtml() + '<p class="help" style="font-size:12px;color:var(--muted);margin:2px 0 6px">Plan développé : les murs sont dépliés côte à côte' + (t === '3p' ? ', le plafond au-dessus du mur du fond' : '') + '. Une liaison peut passer d’un pan à l’autre. Les angles entre murs (90° par défaut) ne changent que la vue 3D ; le plafond s’adapte.</p>';
 }
 function selectField(label, f, opts, val){
   return `<label class="field">${label}<select data-f="${f}">${opts.map(([v,t]) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
@@ -2270,7 +2271,7 @@ function applyField(el, isChange){
       }
       return;
     }
-    else if (a === 'board'){ const n = num(v); if (n >= 10 && n <= 1000){ const f0 = fondX(doc.board); doc.board[b] = n; applyBox(doc.board); if (doc.board.pans) shiftAll(fondX(doc.board) - f0, 0); if (isChange) for (const i of doc.items){ const c = clampB(i.x, i.y); i.x = c.x; i.y = c.y; } } }
+    else if (a === 'board'){ const n = num(v), lim = (b === 'a1' || b === 'a2') ? [20, 160] : [10, 1000]; if (n >= lim[0] && n <= lim[1]){ const f0 = fondX(doc.board); doc.board[b] = n; applyBox(doc.board); if (doc.board.pans) shiftAll(fondX(doc.board) - f0, 0); if (isChange) for (const i of doc.items){ const c = clampB(i.x, i.y); i.x = c.x; i.y = c.y; } } }
     else if (a === 'grid') doc.grid = num(v);
     else if (a === 'reserve'){ const n = num(v); if (n >= 0) doc.reserve = n; }
     else if (a === 'poseDef') doc.poseDef = v;
