@@ -450,28 +450,68 @@ async function sauverEmail() {
     emailEnreg = v;
   } catch (e) { $('etatMail').dataset.fige = '1'; $('etatMail').textContent = 'Adresse non enregistrée : ' + (/apprenants_mails/.test(confirmerErreur(e)) ? 'la base n\'est pas à jour (voir supabase/schema.sql)' : confirmerErreur(e)); }
 }
-function corpsMail() {
-  const c = calcul(cur), a = apprenants.find(x => x.id === eleve), th = 'style="text-align:left;background:#1F2529;color:#fff;padding:6px 8px;font-size:13px"', td = 'style="border-bottom:1px solid #ccc;padding:6px 8px;font-size:13px;vertical-align:top"';
+// Corps du mail : la grille complète, présentée comme sur le site (en-tête, niveaux cochés en couleur, points par section, total, remarques).
+// Mise en page par tableaux et styles « en ligne » : seule façon d'être affichée de façon fiable par Outlook et les messageries.
+const NIV_COUL = ['#f4b6b6', '#fcd5b4', '#fff2a8', '#d5ebc3', '#8fd19e'];
+function corpsMail(rec, appId) {
+  const c = calcul(rec), a = apprenants.find(x => x.id === appId), cl = groupes.find(x => x.id === (a && a.groupe_id)), f = rec.fields || {};
+  const date = f.date ? new Date(f.date).toLocaleDateString('fr-FR') : '';
+  const S = (css) => 'style="' + css + '"';
+  const info = (lib, val) => '<td ' + S('padding:6px 10px;border:1px solid #bbb;background:#fafafa;vertical-align:top;width:33%') + '><div ' + S('font-size:11px;font-weight:bold;color:#1F2529;text-transform:uppercase') + '>' + esc(lib) + '</div><div ' + S('font-size:14px;padding-top:2px') + '>' + (esc(val) || '&nbsp;') + '</div></td>';
+  const cases = [['Élève', a ? a.nom_affiche : ''], ['Classe', cl ? cl.nom : ''], ['Date', date]];
+  FIELDS.forEach(ch => { if (ch.id !== 'date') cases.push([ch.label, f[ch.id] || '']); });
+  INFOS.forEach(it => cases.push([it.label, it.valeur]));
+  let entete = '<table width="100%" cellspacing="0" cellpadding="0" ' + S('border-collapse:collapse;margin:8px 0') + '>';
+  for (let i = 0; i < cases.length; i += 3) { entete += '<tr>' + cases.slice(i, i + 3).map(x => info(x[0], x[1])).join('') + (cases.length - i < 3 ? '<td colspan="' + (3 - (cases.length - i)) + '" ' + S('border:1px solid #bbb;background:#fafafa') + '></td>' : '') + '</tr>'; }
+  entete += '</table>';
+  const th = (t, extra) => '<th ' + S('background:#1F2529;color:#fff;font-size:12px;padding:6px 4px;border:1px solid #fff;text-align:center;' + (extra || '')) + '>' + t + '</th>';
   let rows = '', i = 0;
-  SECS.forEach(s => {
-    rows += '<tr><td colspan="3" style="background:#e4e7ea;font-weight:bold;padding:6px 8px;font-size:13px">' + esc(s.titre) + '</td></tr>';
+  const smax = SECS.map(() => 0); CR.forEach(x => { smax[x.sec] += x.max; });
+  SECS.forEach((s, si) => {
+    rows += '<tr><td colspan="' + (NIV.length + 3) + '" ' + S('background:#dddedf;font-weight:bold;padding:6px 8px;font-size:13px;border:1px solid #999') + '>' + esc(s.titre) + ' <span ' + S('float:right;color:#1F2529') + '>' + fmt(c.sub[si] / 100) + ' / ' + fmt(smax[si]) + '</span></td></tr>';
     s.criteres.forEach(() => {
-      const cr = CR[i], l = cur.lv[cr.id] ?? -1;
-      rows += '<tr><td ' + td + '>' + esc(cr.texte) + '</td><td ' + td + '>' + (l >= 0 ? esc(NIV[l].nom) : '—') + '</td><td ' + td + ' align="right">' + (l >= 0 ? fmt(ptsDe(i, l)) : '—') + ' / ' + fmt(cr.max) + '</td></tr>';
+      const cr = CR[i], lv = rec.lv[cr.id] ?? -1;
+      rows += '<tr><td ' + S('border:1px solid #999;padding:5px 8px;font-size:13px') + '>' + esc(cr.texte) + '</td><td ' + S('border:1px solid #999;text-align:center;font-weight:bold;font-size:13px') + '>' + fmt(cr.max) + '</td>';
+      NIV.forEach((n, l) => {
+        const on = lv === l;
+        rows += '<td ' + S('border:1px solid #999;text-align:center;padding:4px 2px;font-size:12px;width:64px;' + (on ? 'background:' + NIV_COUL[Math.min(l, 4)] + ';font-weight:bold;color:#000' : 'color:#555')) + '><div ' + S('font-size:17px;line-height:18px') + '>' + (on ? '&#9746;' : '&#9744;') + '</div>' + fmt(ptsDe(i, l)) + '</td>';
+      });
+      rows += '<td ' + S('border:1px solid #999;text-align:center;font-weight:bold;color:#1F2529;font-size:14px;width:48px') + '>' + (lv >= 0 ? fmt(ptsDe(i, lv)) : '') + '</td></tr>';
       i++;
     });
   });
-  const f = cur.fields || {}, date = f.date ? new Date(f.date).toLocaleDateString('fr-FR') : '';
-  return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1b1b1b;max-width:760px">'
+  const legende = NIV.filter(n => n.def).map(n => '<b>' + esc(n.nom) + '</b> : ' + esc(n.def)).join(' ');
+  return '<div ' + S('font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1b1b1b;max-width:820px') + '>'
     + '<p>Bonjour ' + esc(a ? a.nom_affiche : '') + ',</p>'
-    + '<p>Voici votre évaluation pratique « <b>' + esc(G.titre) + '</b> »' + (date ? ' du ' + esc(date) : '') + '.</p>'
-    + '<p style="font-size:20px;margin:14px 0"><b>Note : ' + fmt(c.note) + ' / 20</b> <span style="font-size:14px;color:#555">(total ' + fmt(c.total) + ' / ' + fmt(NOTEMAX) + ' points' + (c.plafonne ? ', note plafonnée : faute éliminatoire' : '') + ')</span></p>'
-    + '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%"><thead><tr><th ' + th + '>Critère</th><th ' + th + '>Niveau</th><th ' + th + ' align="right">Points</th></tr></thead><tbody>' + rows + '</tbody></table>'
-    + (cur.rem ? '<p><b>Remarques</b><br>' + esc(cur.rem).replace(/\n/g, '<br>') + '</p>' : '')
-    + '<p>' + ((arr(cur.photos).length || D.plan) ? 'La photo de votre installation et le plan de la maquette sont en pièces jointes. ' : '') + 'Pour toute question, répondez à ce message.</p>'
+    + '<p>Voici votre évaluation pratique, présentée comme la grille remplie pendant l\'épreuve. Les cases cochées indiquent le niveau atteint pour chaque critère.</p>'
+    + '<h2 ' + S('color:#1F2529;font-size:20px;margin:14px 0 6px;padding-bottom:6px;border-bottom:4px solid #23704A') + '>' + esc(G.titre) + '</h2>'
+    + entete
+    + (D.consigne ? '<p ' + S('margin:8px 0;padding:8px 12px;border-left:6px solid #23704A;background:#f3f6f8') + '><b>Consigne :</b> ' + esc(D.consigne) + '</p>' : '')
+    + '<p ' + S('font-size:12.5px;margin:8px 0') + '>' + legende + '</p>'
+    + '<table width="100%" cellspacing="0" cellpadding="0" ' + S('border-collapse:collapse') + '><thead><tr>' + th('Critère', 'text-align:left;padding-left:8px') + th('Max') + NIV.map((n, l) => th(esc(n.nom), 'border-bottom:5px solid ' + NIV_COUL[Math.min(l, 4)])).join('') + th('Points') + '</tr></thead><tbody>' + rows + '</tbody></table>'
+    + '<p ' + S('margin:10px 0;padding:8px 12px;border:2px solid #b00020;border-radius:6px;background:#fff6f6;font-size:13px') + '>' + (rec.elim ? '&#9746;' : '&#9744;') + ' <b>Critère éliminatoire :</b> ' + esc(D.eliminatoire || 'faute grave de sécurité') + ' (note plafonnée à ' + fmt(PLAF) + ' / ' + fmt(NOTEMAX) + ')</p>'
+    + '<p ' + S('margin:12px 0;padding:10px 12px;border:2px solid #1F2529;border-radius:6px;font-size:20px;font-weight:bold;color:#1F2529') + '>TOTAL : ' + fmt(c.total) + ' / ' + fmt(NOTEMAX) + ' &mdash; Note : ' + fmt(c.note) + ' / 20' + (c.plafonne ? ' <span ' + S('font-size:13px;color:#b00020') + '>(plafonnée)</span>' : '') + '</p>'
+    + (rec.rem ? '<p><b>Remarques</b><br>' + esc(rec.rem).replace(/\n/g, '<br>') + '</p>' : '')
+    + '<p>' + ((arr(rec.photos).length || D.plan) ? 'La photo de votre installation et le plan de la maquette sont en pièces jointes. ' : '') + 'Pour toute question, répondez à ce message.</p>'
     + '<p>Cordialement' + (f.evaluateur ? ',<br>' + esc(f.evaluateur) : '') + '</p></div>';
 }
 const versBase64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => ko(new Error('lecture de la photo impossible')); r.readAsDataURL(blob); });
+// Envoie le mail d'un apprenant (pièces jointes : photos de l'installation et plan). Lève une erreur claire en cas d'échec.
+async function envoyerPour(appId, rec) {
+  const pieces = []; let k = 1;
+  for (const chemin of arr(rec.photos)) pieces.push({ nom: 'photo-installation-' + (k++) + '.jpg', contenu: await versBase64(await api('/storage/v1/object/authenticated/fichiers/' + chemin, { blob: true })) });
+  if (D.plan) pieces.push({ nom: 'plan-maquette.jpg', contenu: String(D.plan).replace(/^data:[^,]*,/, '') });
+  const corps = JSON.stringify({ apprenant_id: appId, grille_id: G.id, sujet: 'Évaluation pratique : ' + G.titre, html: corpsMail(rec, appId), pieces });
+  for (let essai = 0; essai < 3; essai++) {
+    const jeton = await EspaceFichiers.jeton(); if (!jeton) throw new Error('session expirée : reconnectez-vous');
+    const r = await fetch('/api/envoyer-grille', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: corps });
+    let j = {}; try { j = await r.json(); } catch (e) { /* réponse non JSON */ }
+    if (r.ok) return j;
+    if (r.status === 429 || /rate|too many/i.test(j.erreur || '')) { await new Promise(ok => setTimeout(ok, 1500)); continue; }      // trop d'envois rapprochés : on patiente
+    throw new Error(j.erreur || 'erreur ' + r.status);
+  }
+  throw new Error('trop d\'envois rapprochés, réessayez dans un instant');
+}
 async function envoyerMail() {
   const v = $('emailEleve').value.trim(), st = $('etatMail'); st.dataset.fige = '';
   if (!eleve || cur.absent || !mailOk(v)) return;
@@ -480,22 +520,57 @@ async function envoyerMail() {
   try {
     await sauverEmail(); if (emailEnreg !== v) throw new Error('adresse non enregistrée');
     await enregistrer(); await enCours;
-    const pieces = [];
-    let k = 1; for (const chemin of arr(cur.photos)) pieces.push({ nom: 'photo-installation-' + (k++) + '.jpg', contenu: await versBase64(await api('/storage/v1/object/authenticated/fichiers/' + chemin, { blob: true })) });
-    if (D.plan) pieces.push({ nom: 'plan-maquette.jpg', contenu: String(D.plan).replace(/^data:[^,]*,/, '') });
-    const jeton = await EspaceFichiers.jeton(); if (!jeton) throw new Error('session expirée : reconnectez-vous');
-    const r = await fetch('/api/envoyer-grille', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: JSON.stringify({ apprenant_id: eleve, grille_id: G.id, sujet: 'Évaluation pratique : ' + G.titre, html: corpsMail(), pieces }) });
-    let j = {}; try { j = await r.json(); } catch (e) { /* réponse non JSON */ }
-    if (!r.ok) throw new Error(j.erreur || 'erreur ' + r.status);
+    await envoyerPour(eleve, cur);
     cur.envoye = new Date().toISOString(); st.dataset.fige = ''; await enregistrer(); majMail(); etat('Grille envoyée à ' + v + ' ✓');
   } catch (e) { st.textContent = 'Envoi impossible : ' + confirmerErreur(e); st.style.color = '#b00020'; setTimeout(() => { st.style.color = ''; st.dataset.fige = ''; majMail(); }, 8000); }
   majMail();
+}
+// Envoi à toute la classe : élèves évalués, présents, avec une adresse. Les absents, les non évalués et les élèves sans adresse sont laissés de côté et listés.
+async function envoyerClasse() {
+  const cls = $('selClasse').value, liste = apprenants.filter(a => a.groupe_id === cls), st = $('etatClasse'), btn = $('bClasse');
+  if (!liste.length || !G) return;
+  await enregistrer(); await enCours;
+  btn.disabled = true; st.textContent = 'Préparation…';
+  try {
+    const [evs, ms] = await Promise.all([api('/rest/v1/grilles_evaluations?select=apprenant_id,data&grille_id=eq.' + G.id), api('/rest/v1/apprenants_mails?select=apprenant_id,email').catch(() => [])]);
+    const ev = {}; evs.forEach(e => { ev[e.apprenant_id] = e.data || {}; }); const adr = {}; ms.forEach(m => { adr[m.apprenant_id] = m.email; });
+    const aEnvoyer = [], ignores = [];
+    liste.forEach(a => {
+      const d = ev[a.id];
+      if (!d) ignores.push(a.nom_affiche + ' (pas évalué)');
+      else if (d.absent) ignores.push(a.nom_affiche + ' (absent)');
+      else if (!adr[a.id] || !mailOk(adr[a.id])) ignores.push(a.nom_affiche + ' (pas d\'adresse)');
+      else aEnvoyer.push(a);
+    });
+    if (!aEnvoyer.length) { st.textContent = 'Aucun élève à qui envoyer.' + (ignores.length ? ' Ignorés : ' + ignores.join(', ') + '.' : ''); return; }
+    const deja = aEnvoyer.filter(a => ev[a.id].envoye), nouveaux = aEnvoyer.filter(a => !ev[a.id].envoye);
+    let cibles = aEnvoyer;
+    if (deja.length && !confirm(deja.length + ' élève' + (deja.length > 1 ? 's ont' : ' a') + ' déjà reçu la grille (' + deja.map(a => a.nom_affiche).join(', ') + ').\n\nOK : leur renvoyer aussi la grille.\nAnnuler : l\'envoyer seulement aux ' + nouveaux.length + ' autre' + (nouveaux.length > 1 ? 's' : '') + '.')) cibles = nouveaux;
+    if (!cibles.length) { st.textContent = 'Tous les élèves ont déjà reçu la grille.'; return; }
+    if (!confirm('Envoyer la grille à ' + cibles.length + ' élève' + (cibles.length > 1 ? 's' : '') + ' de la classe ?\n\n' + cibles.map(a => '• ' + a.nom_affiche + ' : ' + adr[a.id]).join('\n') + (ignores.length ? '\n\nNe recevront pas la grille :\n' + ignores.map(x => '• ' + x).join('\n') : ''))) { st.textContent = ''; return; }
+    let ok = 0; const echecs = [];
+    for (const a of cibles) {
+      st.textContent = 'Envoi ' + (ok + echecs.length + 1) + ' / ' + cibles.length + ' : ' + a.nom_affiche + '…';
+      try {
+        const d = ev[a.id], rec = Object.assign(blanc(), d); rec.lv = Object.assign({}, d.lv); rec.photos = arr(d.photos);
+        await envoyerPour(a.id, rec); ok++;
+        rec.envoye = new Date().toISOString();
+        await api('/rest/v1/grilles_evaluations?grille_id=eq.' + G.id + '&apprenant_id=eq.' + a.id, { methode: 'PATCH', corps: { data: Object.assign({}, d, { envoye: rec.envoye }) } }).catch(() => {});
+        if (a.id === eleve) { cur.envoye = rec.envoye; majMail(); }
+      } catch (e) { echecs.push(a.nom_affiche + ' (' + confirmerErreur(e) + ')'); }
+      await new Promise(r => setTimeout(r, 700));      // le service d'envoi limite le rythme
+    }
+    st.style.color = echecs.length ? '#b00020' : '#1d6b2f';
+    st.textContent = ok + ' mail' + (ok > 1 ? 's' : '') + ' envoyé' + (ok > 1 ? 's' : '') + (echecs.length ? ' · échec : ' + echecs.join(' ; ') : ' ✓') + (ignores.length ? ' · ignorés : ' + ignores.join(', ') : '');
+    recap();
+  } catch (e) { st.style.color = '#b00020'; st.textContent = 'Envoi impossible : ' + confirmerErreur(e); }
+  finally { btn.disabled = false; setTimeout(() => { st.style.color = ''; }, 20000); }
 }
 // ------------------------------------------------------------------ adresses mail de toute la classe (saisie en une fois)
 async function chargerMails() {
   const d = $('mails'), tb = document.querySelector('#mtab tbody'), cls = $('selClasse').value;
   const liste = apprenants.filter(a => a.groupe_id === cls);
-  d.hidden = !liste.length; tb.innerHTML = ''; if (!liste.length) return;
+  d.hidden = !liste.length; $('barreClasse').hidden = !liste.length; tb.innerHTML = ''; if (!liste.length) return;
   let rows = []; try { rows = await api('/rest/v1/apprenants_mails?select=apprenant_id,email'); } catch (e) { /* table absente ou vide */ }
   const par = {}; rows.forEach(r => { par[r.apprenant_id] = r.email; });
   liste.forEach(a => {
@@ -523,7 +598,7 @@ $('bRetour').onclick = async () => { await enregistrer(); await enCours; $('vueG
 $('selClasse').onchange = async () => { if ($('selClasse').value && !classeDe(G)) { await attribuer(G, $('selClasse').value); $('selClasse').hidden = $('lblClasse').hidden = true; } try { localStorage.setItem('mev:grille-classe', $('selClasse').value); } catch (e) { /* rien */ } await enregistrer(); await enCours; remplirEleves(); eleve = null; cur = blanc(); remplirFormulaire(); majAffichage(); etat(''); };
 $('selEleve').onchange = () => choisirEleve($('selEleve').value);
 $('bEdit').onclick = editer;
-$('emailEleve').oninput = majMail; $('emailEleve').onchange = sauverEmail; $('bMail').onclick = envoyerMail;
+$('bClasse').onclick = envoyerClasse; $('emailEleve').oninput = majMail; $('emailEleve').onchange = sauverEmail; $('bMail').onclick = envoyerMail;
 $('bPlan').onclick = () => $('fPlan').click();
 $('fPlan').onchange = e => { if (e.target.files[0]) changerPlan(e.target.files[0]); e.target.value = ''; };
 $('bPhoto').onclick = () => $('fPhoto').click();

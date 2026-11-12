@@ -185,6 +185,10 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
   <input type="file" id="fPlan" accept="image/*" hidden>
   <button type="button" class="btn sec" id="bPrint">Imprimer / PDF</button>
  </div>
+ <div class="toolbar noprint" id="barreClasse" hidden>
+  <button type="button" class="btn" id="bClasse" title="Envoie à chaque élève de la classe sa grille remplie, avec photo et plan. Les absents, les élèves non évalués et ceux sans adresse sont laissés de côté.">Envoyer la grille à toute la classe (sauf absents)</button>
+  <span id="etatClasse" class="hint"></span>
+ </div>
  <details id="mails" class="pliant noprint" hidden><summary>E-mails des élèves de la classe</summary>
   <p class="hint">Saisissez ou collez l'adresse de chaque élève : elle est enregistrée toute seule et servira pour l'envoi des grilles.</p>
   <div class="wrap"><table id="mtab" style="min-width:0"><thead><tr><th class="crith">Élève</th><th class="crith">Adresse e-mail</th></tr></thead><tbody></tbody></table></div>
