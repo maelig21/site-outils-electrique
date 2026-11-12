@@ -167,11 +167,12 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
 
 <!-- Grille ouverte -->
 <div id="vueGrille" hidden>
- <div id="bar" role="status" aria-live="polite"><div class="main"><span id="tot"></span><span>&mdash;</span><span id="note"></span><span id="cap" class="badge" hidden>plafonné</span></div><div class="sub" id="miss"></div></div>
+ <div id="bar" role="status" aria-live="polite"><div class="main"><span id="tot"></span><span>&mdash;</span><span id="note"></span><span id="cap" class="badge" hidden>plafonné</span></div><div class="sub" id="miss"></div><div class="sub" id="moy" style="flex-basis:100%"></div></div>
  <div class="toolbar">
   <button type="button" class="btn sec" id="bRetour">&larr; Mes grilles</button>
   <label for="selClasse">Classe&nbsp;:</label><select id="selClasse" aria-label="Classe"></select>
   <label for="selEleve">Élève&nbsp;:</label><select id="selEleve" aria-label="Élève"></select>
+  <label style="display:flex;gap:6px;align-items:center;font-weight:bold;color:#b00020;font-size:14px"><input type="checkbox" id="absent" style="width:20px;height:20px"> Élève absent</label>
   <span id="etat" aria-live="polite"></span>
   <span style="flex:1"></span>
   <button type="button" class="btn sec" id="bEdit" title="Modifier les critères, les points et les titres de cette grille">Modifier la grille</button>
@@ -323,9 +324,15 @@ function dessinerListe() {
     c.appendChild(el('p', null, n + ' critères · /' + fmt((g.data && g.data.noteMax) || 50) + ' · modifiée le ' + new Date(g.maj).toLocaleDateString('fr-FR')));
     const a = el('div', 'acts');
     const o = el('button', 'btn', 'Ouvrir'); o.type = 'button'; o.onclick = () => ouvrir(g);
+    const rn = el('button', 'btn sec', 'Renommer'); rn.type = 'button'; rn.onclick = () => renommer(g);
     const d = el('button', 'btn danger', 'Supprimer'); d.type = 'button'; d.onclick = () => supprimerGrille(g);
-    a.append(o, d); c.appendChild(a); L.appendChild(c);
+    a.append(o, rn, d); c.appendChild(a); L.appendChild(c);
   }
+}
+async function renommer(g) {
+  const nom = prompt('Nom de la grille :', g.titre); if (nom === null) return;
+  const t = nom.trim(); if (!t || t === g.titre) return;
+  try { await api('/rest/v1/grilles?id=eq.' + g.id, { methode: 'PATCH', corps: { titre: t, maj: new Date().toISOString() } }); await chargerListe(); } catch (e) { $('etatListe').textContent = confirmerErreur(e); }
 }
 async function supprimerGrille(g) {
   if (!confirm('Supprimer la grille « ' + g.titre + ' » et toutes les évaluations des élèves associées ? Cette action est définitive.')) return;
@@ -371,7 +378,7 @@ function remplirEleves() {
   se.value = ''; recap();
 }
 function blanc() {
-  const r = { lv: {}, elim: false, fields: {}, rem: '', photos: [] };
+  const r = { lv: {}, elim: false, absent: false, fields: {}, rem: '', photos: [] };
   FIELDS.forEach(f => { r.fields[f.id] = ''; });
   if ('date' in r.fields) r.fields.date = today();
   try { const m = JSON.parse(localStorage.getItem('mev:grille-garde') || '{}'); FIELDS.forEach(f => { if (f.garder && f.id !== 'date' && m[f.id]) r.fields[f.id] = m[f.id]; }); } catch (e) { /* rien */ }
@@ -449,7 +456,8 @@ function remplirFormulaire() {
   dessinerPhotos();
 }
 function majAffichage() {
-  const c = calcul(cur), actif = !!eleve;
+  const c = calcul(cur), absent = !!(eleve && cur.absent), actif = !!eleve && !absent;
+  $('absent').disabled = !eleve; $('absent').checked = absent;
   $('grid').style.opacity = actif ? '' : '.45'; $('grid').style.pointerEvents = actif ? '' : 'none';
   $('elim').disabled = !actif; $('rem').disabled = !actif; $('bPhoto').disabled = !actif;
   FIELDS.forEach(f => { const i = $('f_' + f.id); if (i) i.disabled = !actif; });
@@ -461,7 +469,7 @@ function majAffichage() {
   const smax = SECS.map(() => 0); CR.forEach(x => { smax[x.sec] += x.max; });
   secSubs.forEach((s, si) => { s.textContent = fmt(c.sub[si] / 100) + ' / ' + fmt(smax[si]); });
   const l1 = 'TOTAL : ' + fmt(c.total) + ' / ' + fmt(NOTEMAX), l2 = 'Note : ' + fmt(c.note) + ' / 20';
-  $('tot').textContent = l1; $('note').textContent = l2; $('cap').hidden = !c.plafonne;
+  $('tot').textContent = absent ? 'ABSENT' : l1; $('note').textContent = absent ? '' : l2; $('cap').hidden = !c.plafonne || absent;
   $('fTot').textContent = l1; $('fNote').textContent = '— ' + l2; $('fCap').hidden = !c.plafonne;
   $('miss').textContent = !actif ? 'Choisissez la classe puis l\'élève' : (c.manquants === 0 ? 'Tous les critères sont renseignés' : c.manquants + (c.manquants > 1 ? ' critères non renseignés' : ' critère non renseigné'));
 }
@@ -471,7 +479,7 @@ function modifie() { majAffichage(); if (!eleve) return; etat('Modifications non
 function enregistrer() {
   clearTimeout(timer); timer = null;
   if (!eleve || !G) return enCours;
-  const c = calcul(cur), corps = { grille_id: G.id, apprenant_id: eleve, formateur_id: EspaceFichiers.uid(), data: cur, total: c.total, note: c.note, maj: new Date().toISOString() };
+  const c = calcul(cur), corps = { grille_id: G.id, apprenant_id: eleve, formateur_id: EspaceFichiers.uid(), data: cur, total: cur.absent ? null : c.total, note: cur.absent ? null : c.note, maj: new Date().toISOString() };
   enCours = enCours.then(() => api('/rest/v1/grilles_evaluations?on_conflict=grille_id,apprenant_id', { methode: 'POST', corps, entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' } }))
     .then(() => { evalExiste = true; etat('Enregistré ✓'); recap(); })
     .catch(e => etat('Enregistrement impossible : ' + confirmerErreur(e), true));
@@ -494,20 +502,27 @@ async function recap() {
   const tb = document.querySelector('#rtab tbody'), tf = document.querySelector('#rtab tfoot'); tb.innerHTML = ''; tf.innerHTML = '';
   const cls = $('selClasse').value; if (!G) return;
   const liste = apprenants.filter(a => a.groupe_id === cls);
+  $('moy').textContent = '';
   if (!liste.length) { const e = document.createElement('tr'), d = el('td', null, 'Choisissez une classe.'); d.colSpan = 3; e.appendChild(d); tb.appendChild(e); return; }
   let ev = [];
-  try { ev = await api('/rest/v1/grilles_evaluations?select=apprenant_id,total,note&grille_id=eq.' + G.id); } catch (e) { /* tableau vide */ }
+  try { ev = await api('/rest/v1/grilles_evaluations?select=apprenant_id,total,note,absent:data->>absent&grille_id=eq.' + G.id); } catch (e) { /* tableau vide */ }
   const par = {}; ev.forEach(x => { par[x.apprenant_id] = x; });
-  let n = 0, st = 0, sn = 0;
+  let n = 0, st = 0, sn = 0, abs = 0;
   liste.forEach(a => {
-    const e = par[a.id], tr = document.createElement('tr'); if (a.id === eleve) tr.className = 'cur';
-    tr.appendChild(el('td', null, a.nom_affiche)); tr.appendChild(el('td', 'n', e ? fmt(Number(e.total)) : '—')); tr.appendChild(el('td', 'n', e ? fmt(Number(e.note)) : '—'));
-    if (e) { n++; st += Number(e.total); sn += Number(e.note); }
+    const e = par[a.id], absent = !!(e && String(e.absent) === 'true'), ok = !!e && !absent, tr = document.createElement('tr'); if (a.id === eleve) tr.className = 'cur';
+    tr.appendChild(el('td', null, a.nom_affiche + (absent ? ' (absent)' : '')));
+    tr.appendChild(el('td', 'n', ok ? fmt(Number(e.total)) : (absent ? 'Abs.' : '—'))); tr.appendChild(el('td', 'n', ok ? fmt(Number(e.note)) : (absent ? 'Abs.' : '—')));
+    if (ok) { n++; st += Number(e.total); sn += Number(e.note); } else if (absent) abs++;
     tr.onclick = () => { $('selEleve').value = a.id; choisirEleve(a.id); };
     tb.appendChild(tr);
   });
-  if (n) { const m = document.createElement('tr'); m.className = 'moy'; const t = el('td', null, 'Moyenne (' + n + ' évalué' + (n > 1 ? 's' : '') + ')'); m.appendChild(t); m.appendChild(el('td', 'n', fmt(st / n))); m.appendChild(el('td', 'n', fmt(sn / n))); tf.appendChild(m); }
-  recap.donnees = liste.map(a => [a.nom_affiche, par[a.id] ? fmt(Number(par[a.id].total)) : '', par[a.id] ? fmt(Number(par[a.id].note)) : '']);
+  const detail = n + ' évalué' + (n > 1 ? 's' : '') + (abs ? ', ' + abs + ' absent' + (abs > 1 ? 's' : '') : '') + ' sur ' + liste.length;
+  if (n) {
+    const m = document.createElement('tr'); m.className = 'moy'; m.appendChild(el('td', null, 'Moyenne de la classe (' + detail + ')')); m.appendChild(el('td', 'n', fmt(st / n))); m.appendChild(el('td', 'n', fmt(sn / n))); tf.appendChild(m);
+    $('moy').textContent = 'Moyenne de la classe : ' + fmt(st / n) + ' / ' + fmt(NOTEMAX) + ' — ' + fmt(sn / n) + ' / 20 (' + detail + ')';
+  }
+  recap.donnees = liste.map(a => { const e = par[a.id], absent = !!(e && String(e.absent) === 'true'); return [a.nom_affiche, absent ? 'Absent' : (e ? fmt(Number(e.total)) : ''), absent ? 'Absent' : (e ? fmt(Number(e.note)) : '')]; });
+  if (n) recap.donnees.push(['Moyenne', fmt(st / n), fmt(sn / n)]);
 }
 function copier() {
   const lignes = ['Élève\tTotal /' + fmt(NOTEMAX) + '\tNote /20'].concat((recap.donnees || []).map(l => l.join('\t')));
@@ -657,6 +672,7 @@ $('bPhoto').onclick = () => $('fPhoto').click();
 $('fPhoto').onchange = e => { const l = Array.from(e.target.files); e.target.value = ''; if (l.length) ajouterPhotos(l); };
 $('bPrint').onclick = () => { enregistrer(); window.print(); };
 $('bCopy').onclick = copier;
+$('absent').onchange = () => { cur.absent = $('absent').checked; modifie(); };
 $('elim').onchange = () => { cur.elim = $('elim').checked; modifie(); };
 $('rem').oninput = () => { cur.rem = $('rem').value; modifie(); };
 $('grid').addEventListener('click', e => {

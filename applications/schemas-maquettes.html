@@ -3289,7 +3289,10 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
     if (!EspaceFichiers.connecte()) { alert('Connectez-vous dans « Mon espace » pour envoyer la maquette vers une grille.'); return; }
     const txt = b.textContent; b.disabled = true; b.textContent = 'Création de la grille…';
     try {
-      const g = grilleDepuisMaquette(), plan = await planJpeg(); if (plan) g.plan = plan;
+      const g = grilleDepuisMaquette(), nom = prompt('Nom de la grille :', g.titre);
+      if (nom === null) { b.disabled = false; b.textContent = txt; return; }
+      if (nom.trim()) g.titre = nom.trim();
+      const plan = await planJpeg(); if (plan) g.plan = plan;
       const r = await EspaceFichiers.api('/rest/v1/grilles', { methode: 'POST', corps: { formateur_id: EspaceFichiers.uid(), titre: g.titre, data: g }, entetes: { Prefer: 'return=representation' } });
       try { localStorage.setItem('mev:grille-ouvrir', r[0].id); } catch(e){}
       let dans = false; try { dans = window.parent !== window && window.parent.location.hash !== undefined; } catch(e){}
