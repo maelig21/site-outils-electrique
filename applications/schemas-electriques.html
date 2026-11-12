@@ -807,6 +807,12 @@
         <option value="dep:16">Volet roulant</option>
         <option value="dep:18">Prise spécialisée</option>
         <option value="dep:22">Chauffe-eau + contacteur heures creuses</option>
+        <option value="dep:23">Télérupteur + 2 poussoirs à voyant</option>
+        <option value="dep:24">Minuterie + 2 poussoirs à voyant</option>
+      </optgroup>
+      <optgroup label="Contacteur et chauffage">
+        <option value="dep:25">Contacteur commandé par interrupteur</option>
+        <option value="dep:26">Convecteur + thermostat d’ambiance</option>
       </optgroup>
       <optgroup label="Commande de moteurs (logique câblée)">
         <option value="sim:moteur-1-sens-automaintien.sch">Moteur 1 sens, auto-maintien</option>
@@ -1752,6 +1758,10 @@
             <option value="20">Double allumage + voyants permanents</option>
             <option value="21">Double allumage + voyants de repérage</option>
             <option value="22">Chauffe-eau + contacteur heures creuses</option>
+            <option value="23">Télérupteur + 2 poussoirs à voyant</option>
+            <option value="24">Minuterie + 2 poussoirs à voyant</option>
+            <option value="25">Contacteur commandé par interrupteur</option>
+            <option value="26">Convecteur + thermostat d’ambiance</option>
             <option value="x" disabled hidden>Installation aléatoire</option>
           </select>
           <button class="palette-item" type="button" id="dep-random">Installation aléatoire</button>
@@ -1852,6 +1862,10 @@
             <svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="11" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></circle><path d="M17 6L24 15" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round"></path><path d="M24 22V28M20 28H28" fill="none" stroke="var(--ink)" stroke-width="1.5"></path></svg>
             Bouton poussoir
           </button>
+<button class="palette-item" type="button" data-type="bpv">
+            <svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="19" cy="17" r="11" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></circle><path d="M19 6L25 15" fill="none" stroke="var(--ink)" stroke-width="2"></path><circle cx="5" cy="17" r="3" fill="none" stroke="var(--ink)" stroke-width="1.5"></circle></svg>
+            Poussoir à voyant
+          </button>
           <button class="palette-item" type="button" data-type="tl">
             <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="6" y="2" width="22" height="30" rx="3" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></rect><path d="M12 2V10M17 2V10M25 2V10M25 32V24M25 24L21 14" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round"></path><rect x="9" y="10" width="11" height="8" fill="none" stroke="var(--ink)" stroke-width="1.4"></rect></svg>
             Télérupteur
@@ -1880,9 +1894,21 @@
             <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="3" width="28" height="28" rx="3" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></rect><rect x="6" y="9" width="10" height="8" fill="none" stroke="var(--ink)" stroke-width="1.5"></rect><path d="M22 3V12M22 31V22L18 14M27 3V12M27 31V22L23 14" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round"></path><text x="11" y="28" text-anchor="middle" font-size="6.5" font-weight="700" font-family="IBM Plex Mono, monospace" fill="var(--ink-dim)">J/N</text></svg>
             Contacteur jour/nuit
           </button>
+<button class="palette-item" type="button" data-type="ct">
+            <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="3" width="28" height="28" rx="3" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></rect><rect x="6" y="9" width="10" height="8" fill="none" stroke="var(--ink)" stroke-width="1.5"></rect><path d="M22 4v9M22 30v-9M28 4v9M28 30v-9" stroke="var(--ink)" stroke-width="1.5"></path></svg>
+            Contacteur
+          </button>
           <button class="palette-item" type="button" data-type="ce">
             <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="9" y="2" width="16" height="30" rx="7" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></rect><path d="M17 7v3l-3 2 6 3-6 3 6 3-3 2v3" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linejoin="round"></path></svg>
             Chauffe-eau
+          </button>
+<button class="palette-item" type="button" data-type="th">
+            <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="6" y="3" width="22" height="28" rx="3" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></rect><path d="M17 8v11" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"></path><circle cx="17" cy="23" r="3.5" fill="none" stroke="var(--ink)" stroke-width="1.5"></circle></svg>
+            Thermostat
+          </button>
+          <button class="palette-item" type="button" data-type="rad">
+            <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="4" y="8" width="26" height="18" rx="3" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></rect><path d="M10 11v12M15 11v12M20 11v12M25 11v12" stroke="var(--ink)" stroke-width="1.5"></path></svg>
+            Convecteur
           </button>
           <button class="palette-item" type="button" data-type="son">
             <svg viewBox="0 0 34 34" aria-hidden="true"><path d="M6 25a11 11 0 0 1 22 0Z" fill="none" stroke="var(--ink)" stroke-width="1.6"></path><path d="M17 8V11M4 28H30" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></path></svg>
@@ -2812,7 +2838,8 @@
       });
       line(g, 41, 36, 77, 50, 1.2, '3 3');
       lab(g, 25, 60, 'KM', 11);
-      lab(g, 25, 71, 'jour/nuit', 7);
+      lab(g, 25, 71, comp.type === 'cjn' ? 'jour/nuit' : 'contacteur', 7);
+      if (comp.type !== 'cjn') return;                              // contacteur simple : pas de commutateur AUTO / I / 0
       g.appendChild(el('rect', { x: 9, y: 76, width: 32, height: 16, rx: 4, fill: s.mode === '1' ? '#c62828' : 'var(--card)', stroke: 'var(--ink)', 'stroke-width': 1.3 }));
       var t = el('text', { x: 25, y: 88, 'text-anchor': 'middle', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 9, 'font-weight': 700, fill: s.mode === '1' ? '#fff' : 'var(--ink)' });
       t.textContent = s.mode === '1' ? 'I' : (s.mode === '0' ? '0' : 'AUTO');
@@ -2835,6 +2862,38 @@
       g.appendChild(el('path', { d: 'M25 14v6l-6 4 12 6-12 6 12 6-12 6 6 4v6', fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }));
       g.appendChild(el('circle', { class: 'voyant', cx: 35, cy: 14, r: 4 }));
       lab(g, 25, 70, 'ECS', 7.5);
+    }
+    // poussoir à voyant (lumineux) : contact entrée / sortie, plus un voyant de repérage alimenté entre la phase d'entrée et la borne N (neutre)
+    function drawBpv(g, comp) {
+      g.appendChild(el('circle', { cx: 45, cy: 30, r: 22, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      var end = comp.state.closed ? [45, 52] : [58, 20];
+      line(g, 45, 8, end[0], end[1], 2.2);
+      line(g, 53, 40, 53, 49, 1.4, '2 2');
+      line(g, 48, 49, 58, 49, 1.8);
+      line(g, 0, 30, 8, 30, 1.6);                                  // borne N -> voyant
+      g.appendChild(el('circle', { class: 'voyant', cx: 14, cy: 30, r: 6 }));
+      line(g, 14, 24, 14, 8, 1.2, '3 2'); line(g, 14, 8, 45, 8, 1.2, '3 2');   // l'autre côté du voyant : phase d'entrée
+      lab(g, 35, 72, 'poussoir à voyant', 8);
+    }
+    // thermostat d'ambiance : contact fermé quand la pièce est plus froide que la consigne (cliquer pour changer la température)
+    function drawTh(g, comp) {
+      var froid = !!comp.state.closed;
+      g.appendChild(el('rect', { x: 3, y: 4, width: 44, height: 52, rx: 6, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      line(g, 25, 0, 25, 18, 2);
+      line(g, 25, 60, 25, 42, 2);
+      g.appendChild(el('circle', { cx: 25, cy: 18, r: 2.2, fill: 'var(--ink)' }));
+      g.appendChild(el('circle', { cx: 25, cy: 42, r: 2.2, fill: 'var(--ink)' }));
+      if (froid) line(g, 25, 42, 25, 18, 2.2); else line(g, 25, 42, 14, 22, 2.2);
+      g.appendChild(el('path', { d: 'M38 14v16', fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-linecap': 'round' }));
+      g.appendChild(el('circle', { cx: 38, cy: 34, r: 3.4, fill: froid ? '#1e88e5' : '#e53935', stroke: 'var(--ink)', 'stroke-width': 1 }));
+      lab(g, 25, 72, froid ? 'T° < consigne' : 'T° ≥ consigne', 7.5);
+    }
+    // convecteur électrique : la pastille s'allume quand il chauffe
+    function drawRad(g) {
+      g.appendChild(el('rect', { x: 4, y: 8, width: 52, height: 30, rx: 5, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      [12, 21, 30, 39].forEach(function (x) { line(g, x, 14, x, 32, 2); });
+      g.appendChild(el('circle', { class: 'voyant', cx: 48, cy: 15, r: 3.4 }));
+      lab(g, 30, 60, 'convecteur', 7.5);
     }
     var SOURCE_DEF = {
       w: 80, h: 50, label: 'Source',
@@ -2963,6 +3022,26 @@
         terminals: [{ key: 'ph', dx: 10, dy: 0 }, { key: 'n', dx: 35, dy: 0 }, { key: 't', dx: 25, dy: 80 }],
         draw: drawCe
       },
+      bpv: {
+        w: 70, h: 60, label: 'Poussoir à voyant', kind: 'single', momentary: true,
+        terminals: [{ key: 'in', dx: 45, dy: 0 }, { key: 'out', dx: 45, dy: 60 }, { key: 'n', dx: 0, dy: 30 }],
+        draw: drawBpv
+      },
+      ct: {
+        w: 100, h: 100, label: 'Contacteur', kind: 'contacteur', noManu: true, init: { closed: false, mode: 'auto' },
+        terminals: [{ key: 'a1', dx: 15, dy: 0 }, { key: 'a2', dx: 35, dy: 0 }, { key: '1', dx: 60, dy: 0 }, { key: '3', dx: 85, dy: 0 }, { key: '2', dx: 60, dy: 100 }, { key: '4', dx: 85, dy: 100 }],
+        draw: drawCjn
+      },
+      th: {
+        w: 50, h: 60, label: 'Thermostat d\'ambiance', kind: 'single', init: { closed: true },
+        terminals: [{ key: 'in', dx: 25, dy: 0 }, { key: 'out', dx: 25, dy: 60 }],
+        draw: drawTh
+      },
+      rad: {
+        w: 60, h: 46, label: 'Convecteur', kind: 'load',
+        terminals: [{ key: 'n', dx: 10, dy: 0 }, { key: 'ph', dx: 40, dy: 0 }, { key: 't', dx: 30, dy: 46 }],
+        draw: drawRad
+      },
       bd: {
         w: 80, h: 40, label: 'Boîte de dérivation', kind: 'bus',
         terminals: [{ key: 'j1', dx: 15, dy: 0 }, { key: 'j2', dx: 40, dy: 0 }, { key: 'j3', dx: 65, dy: 0 }, { key: 'j4', dx: 15, dy: 40 }, { key: 'j5', dx: 40, dy: 40 }, { key: 'j6', dx: 65, dy: 40 }],
@@ -3074,7 +3153,7 @@
         changed = false;
         var elec = computeElectrical();
         placed.forEach(function (c) {
-          if (c.type === 'cjn') {                     // contacteur : ses pôles suivent la bobine tant qu'elle est alimentée
+          if (c.type === 'cjn' || c.type === 'ct') {  // contacteur : ses pôles suivent la bobine tant qu'elle est alimentée
             var alim = isLoadLit(c, elec);
             if (alim !== !!c.state.closed) { c.state.closed = alim; changed = true; }
             return;
@@ -3146,6 +3225,7 @@
 
     function isLoadLit(comp, elec) {
       if (comp.hs) return false;
+      if (comp.type === 'bpv') return !!elec.ph[comp.id + ':in'] && !!elec.n[comp.id + ':n'];     // voyant du poussoir : entre la phase d'entrée et le neutre
       if (comp.type === 'vr') {
         var vn = comp.id + ':n';
         return !!elec.n[vn] && (!!elec.ph[comp.id + ':mont'] || !!elec.ph[comp.id + ':desc']);
@@ -3171,7 +3251,7 @@
       }
       else if (def.kind === 'cross') s.pos = s.pos === 'b' ? 'a' : 'b';
       else if (def.kind === 'select3') s.pos = s.pos === 'o' ? 'm' : (s.pos === 'm' ? 'd' : 'o');
-      else if (def.kind === 'contacteur') s.mode = s.mode === '1' ? '0' : (s.mode === '0' ? 'auto' : '1');   // AUTO -> I -> 0 -> AUTO
+      else if (def.kind === 'contacteur' && !def.noManu) s.mode = s.mode === '1' ? '0' : (s.mode === '0' ? 'auto' : '1');   // AUTO -> I -> 0 -> AUTO
     }
 
     function deleteComp(id) {
@@ -3540,7 +3620,7 @@
           g.appendChild(c);
         });
 
-        if (def.kind === 'load') {
+        if (def.kind === 'load' || comp.type === 'bpv') {
           var lit = isLoadLit(comp, elec);
           if (comp.type === 'lampe') g.classList.toggle('lit', lit);
           g.querySelectorAll('.voyant').forEach(function (elx) { elx.classList.toggle('lit', lit); });
@@ -3803,7 +3883,11 @@
       19: 'Chaque interrupteur du double allumage commande sa lampe ; le voyant témoin s’allume avec elle.',
       20: 'Voyants permanents : alimentés en continu, indépendamment des interrupteurs.',
       21: 'Voyants de repérage : allumés quand la lampe est éteinte, pour retrouver l’interrupteur dans le noir.',
-      22: 'Chauffe-eau en heures creuses : le contact HC du compteur alimente la bobine du contacteur jour/nuit, qui alimente le ballon. Commutateur du contacteur : AUTO (suit les heures creuses), I (marche forcée), 0 (arrêt).'
+      22: 'Chauffe-eau en heures creuses : le contact HC du compteur alimente la bobine du contacteur jour/nuit, qui alimente le ballon. Commutateur du contacteur : AUTO (suit les heures creuses), I (marche forcée), 0 (arrêt).',
+      23: 'Télérupteur commandé par deux poussoirs à voyant : le voyant de chaque poussoir est alimenté en permanence entre la phase et le neutre (borne N du poussoir) pour le retrouver dans le noir. La bobine n’est alimentée que pendant l’appui.',
+      24: 'Minuterie commandée par deux poussoirs à voyant : un appui allume la lampe, la minuterie l’éteint seule après la durée réglée. Le voyant de chaque poussoir est alimenté entre phase et neutre.',
+      25: 'Contacteur : l’interrupteur alimente la bobine A1-A2 (circuit de commande) ; les pôles 1-2 et 3-4 se ferment et alimentent la lampe (circuit de puissance), phase et neutre coupés.',
+      26: 'Convecteur commandé par un thermostat d’ambiance placé en série sur la phase : cliquez sur le thermostat pour simuler une pièce plus froide (il se ferme, le convecteur chauffe) ou plus chaude que la consigne (il s’ouvre).'
     };
     var SECTION_NOTE_DEP = "Partez d'un circuit qui fonctionne, provoquez une panne (fil coupé ou appareil hors service), puis cherchez-la comme sur le terrain : essayez les commandes, mesurez la tension avec le testeur. Les fils colorés servent d'aide : décochez-les pour vous entraîner sans.";
 
@@ -4188,6 +4272,75 @@
         ['d:ph-out', 'km:1', { pts: [[330, 250], [440, 250]] }],
         ['d:n-out', 'km:3', { pts: [[300, 260], [465, 260]] }],
         ['km:2', 'ce:ph'], ['km:4', 'ce:n']
+      ]
+    });
+
+    // télérupteur ou minuterie commandé(e) par deux poussoirs à voyant : le voyant de chaque poussoir est alimenté entre la phase d'entrée et le neutre (borne N)
+    function relayPresetVoyant(type, state) {
+      return {
+        solo: true,
+        earthDy: 26,
+        comps: [
+          { id: 'source', type: 'source', x: 275, y: 10, state: {} },
+          { id: 'd', type: 'disjoncteur', x: 280, y: 90, state: { closed: true } },
+          { id: 'bp1', type: 'bpv', x: 225, y: 215, state: { closed: false } },
+          { id: 'bp2', type: 'bpv', x: 385, y: 215, state: { closed: false } },
+          { id: 'r', type: type, x: 380, y: 320, state: state },
+          { id: 'l', type: 'lampe', x: 230, y: 380, state: {} }
+        ],
+        wires: [
+          ['source:n', 'd:n-in'], ['source:ph', 'd:ph-in'],
+          ['d:ph-out', 'bp1:in', { pts: [[330, 203], [270, 203]] }],
+          ['d:ph-out', 'bp2:in', { pts: [[330, 203], [430, 203]] }],
+          ['d:ph-out', 'r:c1', { pts: [[330, 203], [480, 203], [480, 305], [440, 305]] }],
+          ['bp1:out', 'r:a2', { pts: [[270, 295], [415, 295]] }],
+          ['bp2:out', 'r:a2', { pts: [[430, 295], [415, 295]] }],
+          ['d:n-out', 'bp1:n', { pts: [[300, 198], [200, 198], [200, 245]] }],
+          ['d:n-out', 'bp2:n', { pts: [[300, 198], [350, 198], [350, 245]] }],
+          ['d:n-out', 'r:a1', { pts: [[300, 198], [200, 198], [200, 310], [395, 310]] }],
+          ['d:n-out', 'l:n', { pts: [[300, 198], [200, 198], [200, 405]] }],
+          ['r:c2', 'l:ph', { pts: [[440, 445], [300, 445], [300, 405]] }]
+        ]
+      };
+    }
+    PRESETS.push(relayPresetVoyant('tl', { closed: false }));                    // 23
+    PRESETS.push(relayPresetVoyant('mn', { closed: false, dur: 10 }));           // 24
+    // contacteur : un interrupteur commande la bobine A1-A2 ; les pôles 1-2 (phase) et 3-4 (neutre) alimentent la charge
+    PRESETS.push({                                                                // 25
+      solo: true,
+      h: 580,
+      earthDy: 26,
+      comps: [
+        { id: 'source', type: 'source', x: 275, y: 10, state: {} },
+        { id: 'd', type: 'disjoncteur', x: 280, y: 90, state: { closed: true } },
+        { id: 'k', type: 'interrupteur', x: 150, y: 215, state: { closed: false } },
+        { id: 'km', type: 'ct', x: 380, y: 310, state: { closed: false, mode: 'auto' } },
+        { id: 'l', type: 'lampe', x: 420, y: 470, rot: 180, state: {} }
+      ],
+      wires: [
+        ['source:n', 'd:n-in'], ['source:ph', 'd:ph-in'],
+        ['d:ph-out', 'k:in', { pts: [[330, 203], [175, 203]] }],
+        ['k:out', 'km:a2', { pts: [[175, 295], [415, 295]] }],
+        ['d:n-out', 'km:a1', { pts: [[300, 197], [270, 197], [270, 285], [395, 285]] }],
+        ['d:ph-out', 'km:1', { pts: [[330, 250], [440, 250]] }],
+        ['d:n-out', 'km:3', { pts: [[300, 260], [465, 260]] }],
+        ['km:2', 'l:ph', { pts: [[440, 440], [420, 440]] }],
+        ['km:4', 'l:n', { pts: [[465, 440], [470, 440]] }]
+      ]
+    });
+    // thermostat d'ambiance : en série avec la phase du convecteur (cliquer sur le thermostat pour simuler une pièce froide ou chaude)
+    PRESETS.push({                                                                // 26
+      solo: true,
+      earthDy: 26,
+      comps: [
+        { id: 'source', type: 'source', x: 275, y: 10, state: {} },
+        { id: 'd', type: 'disjoncteur', x: 280, y: 90, state: { closed: true } },
+        { id: 'th', type: 'th', x: 305, y: 215, state: { closed: true } },
+        { id: 'c', type: 'rad', x: 290, y: 330, state: {} }
+      ],
+      wires: [
+        ['source:n', 'd:n-in'], ['source:ph', 'd:ph-in'], ['d:ph-out', 'th:in'],
+        ['th:out', 'c:ph'], ['d:n-out', 'c:n', { ex: 270 }]
       ]
     });
 
