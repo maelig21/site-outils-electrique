@@ -39,6 +39,8 @@ h2{color:var(--bleu);font-size:17px;margin:18px 0 8px}
 .carte h3{margin:0;font-size:16px;color:var(--bleu)}
 .carte p{margin:0;font-size:13px;color:var(--gris-f)}
 .carte .acts{display:flex;gap:8px;margin-top:auto;padding-top:8px;flex-wrap:wrap}
+.moys{margin:2px 0}.moy-l{font-size:13.5px!important;color:var(--texte)!important}
+.classes-choix{display:flex;flex-direction:column;gap:4px;padding:8px;background:#fff;border:1px solid var(--gris);border-radius:6px;font-size:14px}
 .vide{color:var(--gris-f);font-style:italic;margin:14px 0}
 /* grille */
 .entete{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 14px;border:1px solid var(--gris-f);border-radius:6px;padding:10px;background:#fafafa}
@@ -155,6 +157,7 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
   <button type="button" class="btn sec" id="bEspace" hidden>&larr; Espace formateur</button>
   <button type="button" class="btn" id="bImport">Importer une grille (.json)</button>
   <input type="file" id="fImport" accept=".json,application/json" hidden>
+  <label for="filtre" style="font-size:13px;color:var(--gris-f)">Classe&nbsp;:</label><select id="filtre" aria-label="Filtrer par classe" style="padding:8px;border:2px solid var(--bleu);border-radius:6px;min-height:40px;background:#fff"></select>
   <span id="etatListe" class="hint"></span>
  </div>
  <div class="liste" id="liste"></div>
