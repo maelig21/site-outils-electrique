@@ -440,7 +440,7 @@ async function chargerEmail() {
 }
 function majMail() {
   const ok = !!eleve && !cur.absent && mailOk($('emailEleve').value.trim());
-  $('barreMail').hidden = !eleve; $('bMail').disabled = !ok; $('bMail').textContent = msConfigure() ? 'Envoyer la grille par mail' : 'Préparer le mail dans Outlook';
+  $('barreMail').hidden = !eleve; $('bMail').disabled = !ok;
   if (!$('etatMail').dataset.fige) $('etatMail').textContent = cur.envoye ? 'Dernier envoi le ' + new Date(cur.envoye).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
 }
 async function sauverEmail() {
@@ -472,80 +472,21 @@ function corpsMail() {
     + '<p>Cordialement' + (f.evaluateur ? ',<br>' + esc(f.evaluateur) : '') + '</p></div>';
 }
 const versBase64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => ko(new Error('lecture de la photo impossible')); r.readAsDataURL(blob); });
-// Envoi depuis la messagerie Microsoft 365 du formateur (Microsoft Graph) : le mail part de son adresse et reste dans ses éléments envoyés.
-// Connexion Microsoft dans une fenêtre (flux « code + PKCE », sans serveur ni secret). L'application Azure (identifiant public) est à créer une fois : voir README.
-const MS_CLIENT_ID = '';                                  // à renseigner une fois l'application Azure créée ; sinon demandé à la première utilisation
-const MS_AUTORITE = 'https://login.microsoftonline.com/organizations/oauth2/v2.0';
-const MS_SCOPE = 'https://graph.microsoft.com/Mail.Send';
-const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-async function jetonMicrosoft() {
-  try { const c = JSON.parse(sessionStorage.getItem('mev:ms-jeton') || 'null'); if (c && c.exp > Date.now() + 60000) return c.t; } catch (e) { /* rien */ }
-  let id = MS_CLIENT_ID; try { id = id || localStorage.getItem('mev:ms-client-id') || ''; } catch (e) { /* rien */ }
-  if (!id) {
-    id = (prompt('Première utilisation : collez l\'« ID d\'application (client) » de l\'application Microsoft créée pour le site (voir le README du dépôt).') || '').trim();
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('identifiant d\'application Microsoft manquant');
-    try { localStorage.setItem('mev:ms-client-id', id); } catch (e) { /* rien */ }
-  }
-  const retour = location.origin + '/applications/ms-retour.html';
-  const verif = b64u(crypto.getRandomValues(new Uint8Array(32))), defi = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verif))), etatAuth = b64u(crypto.getRandomValues(new Uint8Array(12)));
-  const pop = window.open(MS_AUTORITE + '/authorize?' + new URLSearchParams({ client_id: id, response_type: 'code', redirect_uri: retour, response_mode: 'query', scope: MS_SCOPE, code_challenge: defi, code_challenge_method: 'S256', state: etatAuth, prompt: 'select_account' }), 'msauth', 'width=520,height=700');
-  if (!pop) throw new Error('la fenêtre de connexion Microsoft a été bloquée : autorisez les fenêtres surgissantes pour ce site');
-  const code = await new Promise((ok, ko) => {
-    const fin = () => { clearInterval(iv); clearTimeout(to); window.removeEventListener('message', rx); };
-    const rx = e => {
-      if (e.origin !== location.origin || !e.data || typeof e.data.msRetour !== 'string') return;
-      const q = new URLSearchParams(e.data.msRetour); fin(); try { pop.close(); } catch (x) { /* rien */ }
-      if (q.get('state') !== etatAuth) return ko(new Error('réponse Microsoft inattendue'));
-      if (q.get('error')) return ko(new Error(q.get('error_description') || q.get('error')));
-      ok(q.get('code'));
-    };
-    const iv = setInterval(() => { if (pop.closed) { fin(); ko(new Error('connexion Microsoft annulée')); } }, 700), to = setTimeout(() => { fin(); ko(new Error('connexion Microsoft trop longue')); }, 300000);
-    window.addEventListener('message', rx);
-  });
-  const r = await fetch(MS_AUTORITE + '/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: id, grant_type: 'authorization_code', code, redirect_uri: retour, code_verifier: verif, scope: MS_SCOPE }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) throw new Error(j.error_description || j.error || 'jeton Microsoft refusé');
-  try { sessionStorage.setItem('mev:ms-jeton', JSON.stringify({ t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 })); } catch (e) { /* rien */ }
-  return j.access_token;
-}
-async function envoyerParGraph(jeton, a, sujet, html, pieces) {
-  const msg = { subject: sujet, body: { contentType: 'HTML', content: html }, toRecipients: [{ emailAddress: { address: a } }],
-    attachments: pieces.map(p => ({ '@odata.type': '#microsoft.graph.fileAttachment', name: p.nom, contentType: 'image/jpeg', contentBytes: p.contenu })) };
-  const r = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg, saveToSentItems: true }) });
-  if (!r.ok) { let m = ''; try { m = ((await r.json()).error || {}).message || ''; } catch (e) { /* rien */ } throw new Error(r.status === 401 ? 'connexion Microsoft expirée, réessayez' : (m || 'erreur ' + r.status)); }
-}
-const msConfigure = () => { let id = MS_CLIENT_ID; try { id = id || localStorage.getItem('mev:ms-client-id') || ''; } catch (e) { /* rien */ } return !!id; };
-// Solution simple, sans compte ni réglage : la grille (avec photo et plan) est copiée dans le presse-papiers et le mail s'ouvre dans Outlook, déjà adressé : il reste à coller (Ctrl+V) et envoyer.
-async function preparerMail(v) {
-  const st = $('etatMail'); st.dataset.fige = '1'; st.textContent = 'Préparation du mail…';
-  try {
-    await sauverEmail(); await enregistrer(); await enCours;
-    let imgs = '';
-    for (const chemin of arr(cur.photos)) imgs += '<p><img src="data:image/jpeg;base64,' + await versBase64(await api('/storage/v1/object/authenticated/fichiers/' + chemin, { blob: true })) + '" style="max-width:640px" alt="Photo de l\'installation"></p>';
-    if (D.plan) imgs += '<p><img src="' + D.plan + '" style="max-width:640px" alt="Plan de la maquette"></p>';
-    const html = corpsMail().replace(/<p>Cordialement/, imgs + '<p>Cordialement'), a = (apprenants.find(x => x.id === eleve) || {}).nom_affiche || '';
-    const texte = 'Évaluation pratique « ' + G.titre + ' » de ' + a + ' : note ' + fmt(calcul(cur).note) + ' / 20';
-    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([texte], { type: 'text/plain' }) })]);
-    const l = document.createElement('a'); l.href = 'mailto:' + encodeURIComponent(v).replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Évaluation pratique : ' + G.titre) + '&body=' + encodeURIComponent('Collez ici la grille d\'évaluation : touches Ctrl + V.');
-    document.body.appendChild(l); l.click(); l.remove();
-    st.textContent = 'Grille copiée : dans le mail qui s\'ouvre, faites Ctrl + V puis envoyez.'; st.style.color = '#1d6b2f';
-    setTimeout(() => { st.style.color = ''; st.dataset.fige = ''; majMail(); }, 15000);
-  } catch (e) { st.textContent = 'Préparation impossible : ' + confirmerErreur(e); st.style.color = '#b00020'; setTimeout(() => { st.style.color = ''; st.dataset.fige = ''; majMail(); }, 8000); }
-}
 async function envoyerMail() {
   const v = $('emailEleve').value.trim(), st = $('etatMail'); st.dataset.fige = '';
   if (!eleve || cur.absent || !mailOk(v)) return;
-  if (!msConfigure()) return preparerMail(v);
   if (!confirm('Envoyer la grille de ' + (apprenants.find(x => x.id === eleve) || {}).nom_affiche + ' à ' + v + ' ?')) return;
   $('bMail').disabled = true; st.dataset.fige = '1'; st.textContent = 'Envoi en cours…';
   try {
-    st.textContent = 'Connexion à Microsoft…'; const jm = await jetonMicrosoft(); st.textContent = 'Envoi en cours…';
     await sauverEmail(); if (emailEnreg !== v) throw new Error('adresse non enregistrée');
     await enregistrer(); await enCours;
     const pieces = [];
     let k = 1; for (const chemin of arr(cur.photos)) pieces.push({ nom: 'photo-installation-' + (k++) + '.jpg', contenu: await versBase64(await api('/storage/v1/object/authenticated/fichiers/' + chemin, { blob: true })) });
     if (D.plan) pieces.push({ nom: 'plan-maquette.jpg', contenu: String(D.plan).replace(/^data:[^,]*,/, '') });
-    await envoyerParGraph(jm, v, 'Évaluation pratique : ' + G.titre, corpsMail(), pieces);
+    const jeton = await EspaceFichiers.jeton(); if (!jeton) throw new Error('session expirée : reconnectez-vous');
+    const r = await fetch('/api/envoyer-grille', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: JSON.stringify({ apprenant_id: eleve, grille_id: G.id, sujet: 'Évaluation pratique : ' + G.titre, html: corpsMail(), pieces }) });
+    let j = {}; try { j = await r.json(); } catch (e) { /* réponse non JSON */ }
+    if (!r.ok) throw new Error(j.erreur || 'erreur ' + r.status);
     cur.envoye = new Date().toISOString(); st.dataset.fige = ''; await enregistrer(); majMail(); etat('Grille envoyée à ' + v + ' ✓');
   } catch (e) { st.textContent = 'Envoi impossible : ' + confirmerErreur(e); st.style.color = '#b00020'; setTimeout(() => { st.style.color = ''; st.dataset.fige = ''; majMail(); }, 8000); }
   majMail();

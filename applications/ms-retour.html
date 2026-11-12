@@ -1,9 +1,0 @@
-<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><title>Connexion Microsoft</title></head>
-<body style="font-family:Arial,sans-serif;padding:24px">
-<p>Connexion en cours… cette fenêtre va se fermer.</p>
-<script>
-// Page de retour de la connexion Microsoft (envoi des grilles par mail) : renvoie le résultat à la page des grilles puis se ferme.
-try { if (window.opener) window.opener.postMessage({ msRetour: location.search }, location.origin); } catch (e) { /* rien */ }
-setTimeout(function () { try { window.close(); } catch (e) { /* rien */ } }, 300);
-</script></body></html>
