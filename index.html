@@ -286,7 +286,7 @@
 
   const racine = document.getElementById('espace-page');
   const etiquette = document.getElementById('espace-nom');
-  let session = null, profil = null, onglet = 'fichiers', groupes = [], apprenants = [], groupeCourant = null, voir = null, resultats = null, message = null;
+  let session = null, profil = null, onglet = 'fichiers', groupes = [], apprenants = [], groupeCourant = null, voir = null, resultats = null, message = null, mails = {};
 
   const $ = s => racine.querySelector(s);
   const echap = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c]));
@@ -379,6 +379,7 @@
   async function chargerGestion() {
     groupes = await brut('/rest/v1/groupes?select=*&order=nom');
     apprenants = await brut('/rest/v1/profils?select=*&role=eq.apprenant&order=nom_affiche');
+    mails = {}; try { (await brut('/rest/v1/apprenants_mails?select=apprenant_id,email')).forEach(r => { mails[r.apprenant_id] = r.email; }); } catch (e) { mails = {}; }      // adresses facultatives (table absente : on les ignore)
     if (!groupes.some(g => g.id === groupeCourant)) groupeCourant = groupes[0] ? groupes[0].id : null;
   }
   async function api(action, donnees) {
@@ -564,11 +565,12 @@
         <p class="espace-note"><label><input type="checkbox" id="g-exemples"${gc && gc.montrer_exemples ? ' checked' : ''}> <b>Afficher les exemples et corrigés</b> (programmes d'exemple LOGO! et Zelio, montages de moteurs tout faits). Décoché : les apprenants doivent le construire eux-mêmes.</label></p>
         <button class="e-btn" id="g-apps">Enregistrer</button>` : ''}</div>
       ${groupeCourant ? `<div class="espace-carte"><h2>Apprenants du groupe</h2>
-        ${mesApprenants.length ? `<table class="espace-table"><tr><th>Nom</th><th>Identifiant</th><th></th></tr>${mesApprenants.map(a => `<tr><td>${echap(a.nom_affiche)}</td><td><code>${echap(a.identifiant)}</code></td>
+        ${mesApprenants.length ? `<table class="espace-table"><tr><th>Nom</th><th>Identifiant</th><th>E-mail (facultatif)</th><th></th></tr>${mesApprenants.map(a => `<tr><td>${echap(a.nom_affiche)}</td><td><code>${echap(a.identifiant)}</code></td>
+          <td><input data-m="${a.id}" type="email" value="${echap(mails[a.id] || '')}" placeholder="adresse e-mail" autocomplete="off" aria-label="Adresse e-mail de ${echap(a.nom_affiche)}" style="width:100%;min-width:210px;padding:6px 8px;border:1px solid #D6DEE4;border-radius:8px;font:inherit"></td>
           <td class="droite"><button class="e-btn" data-f="${a.id}">Fichiers</button> <button class="e-btn" data-r="${a.id}">Nouveau mot de passe</button> <button class="e-btn danger" data-x="${a.id}">Supprimer</button></td></tr>`).join('')}</table>` : '<p class="espace-note">Aucun apprenant dans ce groupe.</p>'}
         <h3>Ajouter des apprenants</h3>
-        <p class="espace-note">Un apprenant par ligne, vous pouvez coller une liste de classe : <b>NOM Prénom</b> (nom en majuscules) ou <b>Prénom Nom</b>. L'identifiant (prenom.nom) et un mot de passe sont créés automatiquement. Seuls le prénom et l'initiale du nom sont conservés.</p>
-        <textarea id="a-noms" rows="5" placeholder="MARTIN Camille&#10;DE GHELLINCK Malo&#10;Lucas Le Gall"></textarea>
+        <p class="espace-note">Un apprenant par ligne, vous pouvez coller une liste de classe : <b>NOM Prénom</b> (nom en majuscules) ou <b>Prénom Nom</b>. L'identifiant (prenom.nom) et un mot de passe sont créés automatiquement. Seuls le prénom et l'initiale du nom sont conservés. Vous pouvez ajouter l'adresse e-mail de l'apprenti à la fin de la ligne (facultatif, utile pour lui envoyer ses grilles d'évaluation) ; elle peut aussi être saisie plus tard dans le tableau ci-dessus.</p>
+        <textarea id="a-noms" rows="5" placeholder="MARTIN Camille camille.martin@exemple.fr&#10;DE GHELLINCK Malo&#10;Lucas Le Gall lucas@exemple.fr"></textarea>
         <button class="e-btn principal" id="a-creer">Créer les comptes</button></div>` : '<p class="espace-note">Créez d\'abord un groupe.</p>'}
       <div class="espace-carte"><h2>Ajouter un collègue formateur</h2>
         <p class="espace-note">Il se connectera avec son adresse e-mail et le mot de passe affiché ci-dessous (à lui transmettre ; il pourra le changer). Il aura les mêmes droits que vous, sur ses propres groupes.</p>
@@ -598,15 +600,30 @@
       const nom = $('#f-nom').value.trim(), email = $('#f-mail').value.trim(); if (!nom || !email) return;
       action(async () => { resultats = [await api('creerFormateur', { nom, email })]; dessinerGestion(); });
     };
+    // adresse e-mail facultative d'un apprenant : enregistrée en quittant la case, effacée si la case est vidée
+    zone.querySelectorAll('[data-m]').forEach(i => i.onchange = async () => {
+      const v = i.value.trim(), id = i.dataset.m;
+      if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { i.style.borderColor = '#b00020'; signaler('Adresse e-mail invalide.', true); return; }
+      try {
+        if (v) await brut('/rest/v1/apprenants_mails?on_conflict=apprenant_id', { methode: 'POST', corps: { apprenant_id: id, formateur_id: profil.id, email: v }, entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+        else await brut('/rest/v1/apprenants_mails?apprenant_id=eq.' + id, { methode: 'DELETE' });
+        if (v) mails[id] = v; else delete mails[id];
+        i.style.borderColor = '#23704A'; setTimeout(() => { i.style.borderColor = '#D6DEE4'; }, 1200);
+      } catch (e) { i.style.borderColor = '#b00020'; signaler(/apprenants_mails/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase la dernière partie de supabase/schema.sql.' : e.message, true); }
+    });
     const ac = $('#a-creer');
     if (ac) ac.onclick = () => {
       const lignes = $('#a-noms').value.split('\n').map(l => l.trim()).filter(Boolean); if (!lignes.length) return;
       action(async () => {
         const res = [];
         for (const l of lignes) {
-          const { prenom, nom } = separerNom(l);
+          const m = l.match(/[^\s,;<>()]+@[^\s,;<>()]+\.[^\s,;<>()]+/), adresse = m ? m[0] : '', ligneNom = m ? l.replace(m[0], ' ').replace(/[,;<>()\t]+/g, ' ').replace(/\s+/g, ' ').trim() : l;
+          const { prenom, nom } = separerNom(ligneNom);
           if (!nom) { res.push({ nom_affiche: l, erreur: 'écrire « Prénom Nom »' }); continue; }
-          try { res.push(await api('creer', { prenom, nom, groupe_id: groupeCourant })); } catch (e) { res.push({ nom_affiche: l, erreur: e.message }); }
+          try {
+            const r = await api('creer', { prenom, nom, groupe_id: groupeCourant }); res.push(r);
+            if (adresse && r.id) await brut('/rest/v1/apprenants_mails?on_conflict=apprenant_id', { methode: 'POST', corps: { apprenant_id: r.id, formateur_id: profil.id, email: adresse }, entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' } }).catch(() => { r.avertissement = 'adresse e-mail non enregistrée'; });
+          } catch (e) { res.push({ nom_affiche: l, erreur: e.message }); }
         }
         resultats = res; await chargerGestion(); dessinerGestion(); zone.querySelector('.resultats') && zone.querySelector('.resultats').scrollIntoView();
       });
