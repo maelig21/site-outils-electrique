@@ -722,7 +722,7 @@ async function chargerEmail() {
 }
 function majMail() {
   const ok = !!eleve && !cur.absent && mailOk($('emailEleve').value.trim());
-  $('barreMail').hidden = !eleve; $('bMail').disabled = !ok;
+  $('barreMail').hidden = !eleve; $('bMail').disabled = !ok; $('bMail').textContent = msConfigure() ? 'Envoyer la grille par mail' : 'Préparer le mail dans Outlook';
   if (!$('etatMail').dataset.fige) $('etatMail').textContent = cur.envoye ? 'Dernier envoi le ' + new Date(cur.envoye).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
 }
 async function sauverEmail() {
@@ -796,9 +796,28 @@ async function envoyerParGraph(jeton, a, sujet, html, pieces) {
   const r = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg, saveToSentItems: true }) });
   if (!r.ok) { let m = ''; try { m = ((await r.json()).error || {}).message || ''; } catch (e) { /* rien */ } throw new Error(r.status === 401 ? 'connexion Microsoft expirée, réessayez' : (m || 'erreur ' + r.status)); }
 }
+const msConfigure = () => { let id = MS_CLIENT_ID; try { id = id || localStorage.getItem('mev:ms-client-id') || ''; } catch (e) { /* rien */ } return !!id; };
+// Solution simple, sans compte ni réglage : la grille (avec photo et plan) est copiée dans le presse-papiers et le mail s'ouvre dans Outlook, déjà adressé : il reste à coller (Ctrl+V) et envoyer.
+async function preparerMail(v) {
+  const st = $('etatMail'); st.dataset.fige = '1'; st.textContent = 'Préparation du mail…';
+  try {
+    await sauverEmail(); await enregistrer(); await enCours;
+    let imgs = '';
+    for (const chemin of arr(cur.photos)) imgs += '<p><img src="data:image/jpeg;base64,' + await versBase64(await api('/storage/v1/object/authenticated/fichiers/' + chemin, { blob: true })) + '" style="max-width:640px" alt="Photo de l\'installation"></p>';
+    if (D.plan) imgs += '<p><img src="' + D.plan + '" style="max-width:640px" alt="Plan de la maquette"></p>';
+    const html = corpsMail().replace(/<p>Cordialement/, imgs + '<p>Cordialement'), a = (apprenants.find(x => x.id === eleve) || {}).nom_affiche || '';
+    const texte = 'Évaluation pratique « ' + G.titre + ' » de ' + a + ' : note ' + fmt(calcul(cur).note) + ' / 20';
+    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([texte], { type: 'text/plain' }) })]);
+    const l = document.createElement('a'); l.href = 'mailto:' + encodeURIComponent(v).replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Évaluation pratique : ' + G.titre) + '&body=' + encodeURIComponent('Collez ici la grille d\'évaluation : touches Ctrl + V.');
+    document.body.appendChild(l); l.click(); l.remove();
+    st.textContent = 'Grille copiée : dans le mail qui s\'ouvre, faites Ctrl + V puis envoyez.'; st.style.color = '#1d6b2f';
+    setTimeout(() => { st.style.color = ''; st.dataset.fige = ''; majMail(); }, 15000);
+  } catch (e) { st.textContent = 'Préparation impossible : ' + confirmerErreur(e); st.style.color = '#b00020'; setTimeout(() => { st.style.color = ''; st.dataset.fige = ''; majMail(); }, 8000); }
+}
 async function envoyerMail() {
   const v = $('emailEleve').value.trim(), st = $('etatMail'); st.dataset.fige = '';
   if (!eleve || cur.absent || !mailOk(v)) return;
+  if (!msConfigure()) return preparerMail(v);
   if (!confirm('Envoyer la grille de ' + (apprenants.find(x => x.id === eleve) || {}).nom_affiche + ' à ' + v + ' ?')) return;
   $('bMail').disabled = true; st.dataset.fige = '1'; st.textContent = 'Envoi en cours…';
   try {
