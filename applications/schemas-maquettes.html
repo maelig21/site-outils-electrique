@@ -3165,5 +3165,133 @@ document.addEventListener('keyup', e => { if (e.code === 'Space') spaceDown = fa
 
 cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); renderProps(); renderInfo();
 </script>
+<script>
+// Fichiers en ligne (« Mon espace », Supabase) pour les applications du site.
+// Utilise la session ouverte sur la page d'accueil (localStorage « mev:session ») : pas de nouvelle connexion.
+// Les applications l'utilisent ainsi : EspaceFichiers.connecte(), .lister(dossier), .envoyer(dossier, nom, texte), .lire(dossier, nom), .supprimer(dossier, nom).
+(function (global) {
+  'use strict';
+  const SB = 'https://rbawulhabkujhwqysfwl.supabase.co';
+  const CLE = 'sb_publishable_TBUdFKEK5qe0HuHnG1GKYg_og0lVqqV';       // clé publique
+  const CLEF = 'mev:session';
+
+  const lire = () => { try { return JSON.parse(localStorage.getItem(CLEF)); } catch (e) { return null; } };
+  const nomSur = nom => String(nom).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'fichier';
+  const seg = encodeURIComponent;
+
+  async function jeton() {
+    const s = lire(); if (!s) return null;
+    if (s.expires_at * 1000 - Date.now() > 60000) return s.access_token;
+    const r = await fetch(SB + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: CLE, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    try { localStorage.setItem(CLEF, JSON.stringify({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, user: j.user })); } catch (e) { /* stockage bloqué */ }
+    return j.access_token;
+  }
+  async function appel(chemin, { methode = 'GET', corps, entetes, texte, blob } = {}) {
+    const t = await jeton(); if (!t) throw new Error('Connectez-vous dans « Mon espace » pour utiliser l\'enregistrement en ligne.');
+    const h = Object.assign({ apikey: CLE, Authorization: 'Bearer ' + t }, entetes);
+    if (corps !== undefined && typeof corps !== 'string' && !(corps instanceof Blob)) { h['Content-Type'] = 'application/json'; corps = JSON.stringify(corps); }
+    const r = await fetch(SB + chemin, { method: methode, headers: h, body: corps });
+    if (blob && r.ok) return r.blob();
+    const rep = await r.text();
+    if (!r.ok) { let m = ''; try { const j = JSON.parse(rep); m = j.message || j.error || j.msg || ''; } catch (e) { /* non JSON */ } throw new Error(m || 'erreur ' + r.status); }
+    if (texte) return rep;
+    try { return rep ? JSON.parse(rep) : null; } catch (e) { return rep; }
+  }
+  const uid = () => { const s = lire(); if (!s || !s.user) throw new Error('Connectez-vous dans « Mon espace ».'); return s.user.id; };
+
+  global.EspaceFichiers = {
+    nomSur, api: appel, uid,
+    connecte: () => { const s = lire(); return !!(s && s.access_token && s.user); },
+    lister: async dossier => (await appel('/storage/v1/object/list/fichiers', { methode: 'POST', corps: { prefix: uid() + '/' + dossier, limit: 500, sortBy: { column: 'updated_at', order: 'desc' } } }))
+      .filter(o => o.name && o.id).map(o => ({ nom: o.name, taille: (o.metadata && o.metadata.size) || 0, date: o.updated_at || o.created_at })),
+    envoyer: (dossier, nom, contenu) => appel('/storage/v1/object/fichiers/' + uid() + '/' + dossier + '/' + seg(nomSur(nom)), { methode: 'POST', corps: contenu, entetes: { 'x-upsert': 'true', 'Content-Type': 'application/json' } }),
+    lire: (dossier, nom) => appel('/storage/v1/object/authenticated/fichiers/' + uid() + '/' + dossier + '/' + seg(nom), { texte: true }),
+    supprimer: (dossier, nom) => appel('/storage/v1/object/fichiers', { methode: 'DELETE', corps: { prefixes: [uid() + '/' + dossier + '/' + nom] } })
+  };
+})(window);
+</script>
+<script>
+/* ---------- Envoi vers une grille d'évaluation (espace formateur uniquement) ---------- */
+(function(){
+  let acces = null; try { acces = JSON.parse(localStorage.getItem('mev:acces')); } catch(e){}
+  if (!acces || acces.role !== 'formateur') return;                 // bouton absent pour les apprentis
+  const b = document.createElement('button'); b.className = 'btn'; b.id = 'bGrille'; b.textContent = 'Envoyer vers une grille d\'évaluation';
+  b.title = 'Crée une grille d\'évaluation interactive à partir de cette maquette (espace formateur)';
+  document.getElementById('bPng').after(b);
+  const demi = v => Math.round(v * 2) / 2;
+  async function planJpeg(){
+    try {
+      await ensureVue3d();
+      const blob = await sheetPng(1.3, 0), url = URL.createObjectURL(blob);
+      return await new Promise(ok => { const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0); URL.revokeObjectURL(url); ok(cv.toDataURL('image/jpeg', .82)); }; im.onerror = () => ok(null); im.src = url; });
+    } catch(e){ return null; }
+  }
+  function grilleDepuisMaquette(){
+    const I = infoData(), m = doc.meta;
+    const cmds = I.fn.rows.map(r => ({ txt: r[0] + ' → ' + r[2], nom: r[0] }));
+    const commandes = new Set(); doc.items.filter(isSwitch).forEach(s => (s.controls || []).concat(s.controls2 || []).forEach(t => commandes.add(t)));
+    const autres = doc.items.filter(i => ['pc', 'ps', 'rj'].includes(i.type) && !commandes.has(i.id));
+    if (autres.length) cmds.push({ txt: 'Prises et RJ45 non commandées (' + autres.map(i => i.label).join(', ') + ')', nom: 'Prises et RJ45', prises: true });
+    if (!cmds.length) cmds.push({ txt: 'Circuits de la maquette', nom: 'Circuits' });
+    const n = cmds.length, unites = 50, base = Math.floor(unites / n);
+    const conduits = [...new Set(doc.links.map(dimLabel))];
+    const crit = [];
+    cmds.forEach((c, i) => {
+      const tot = (base + (i < unites - base * n ? 1 : 0)) / 2, fonc = Math.max(.5, demi(tot * .6)), prop = tot - fonc;
+      crit.push({ texte: c.txt + (c.prises ? ' : alimentées, bien raccordées, terre en place' : ' : le circuit fonctionne'), max: fonc });
+      if (prop > 0) crit.push({ texte: c.nom + ' : fils et conduits propres (couleurs, sections, cuivre non apparent, fixation, alignement)', max: prop });
+    });
+    const sec = [
+      { titre: 'A - Organisation et attitude (CO1, CO2, AP) : 3 points', criteres: [
+        { texte: 'Prépare son poste (dossier, matériel, outillage, cotes) et porte ses EPI', max: 2 }, { texte: 'Range son poste et respecte le temps', max: 1 }] },
+      { titre: 'B - Pose du matériel (CO3) : 8 points', criteres: [
+        { texte: 'Tableau, appareillage et boîtes fixés aux bonnes cotes (± 1 cm), d\'aplomb', max: 3 },
+        { texte: 'Bon cheminement pour chaque liaison' + (conduits.length ? ' : ' + conduits.join(', ') : ''), max: 3 },
+        { texte: 'Tracé du plan suivi : parcours, longueurs et rayons de courbure conformes', max: 2 }] },
+      { titre: 'C - Circuits : câblage et fonctionnement (CO3, CO5) : 25 points', criteres: crit },
+      { titre: 'D - Tableau et protections (CO3, CO4) : 7 points', criteres: [
+        { texte: 'Départs sur les bons disjoncteurs (calibre adapté à la section), conducteurs de protection raccordés', max: 3 },
+        { texte: 'Propreté du câblage du tableau : fils rangés, repérés, bonnes longueurs, cuivre non apparent', max: 4 }] },
+      { titre: 'E - Contrôles avant mise sous tension (CO4) : 3 points', criteres: [
+        { texte: 'Contrôle visuel, serrage, puis mesures hors tension : continuité PE, absence de court-circuit (bon appareil)', max: 3 }] },
+      { titre: 'F - Mise en service et essais (CO5) : 4 points', criteres: [
+        { texte: 'Demande l\'accord avant la mise sous tension, la réalise en sécurité', max: 1 },
+        { texte: 'Essaie les ' + n + ' circuit' + (n > 1 ? 's' : '') + ', explique le rôle de chaque voyant', max: 2 },
+        { texte: 'Détecte et corrige un défaut éventuel (diagnostic)', max: 1 }] }
+    ];
+    return {
+      titre: 'Grille d\'évaluation – ' + (m.titre || 'TP maquette'),
+      consigne: 'réaliser, contrôler puis mettre en service l\'installation de la maquette « ' + (m.titre || '') + ' ».',
+      entete: { champs: [{ id: 'date', label: 'Date', type: 'date', garder: true }, { id: 'poste', label: 'Poste n°' }, { id: 'duree', label: 'Durée' }, { id: 'evaluateur', label: 'Évaluateur', garder: true }],
+                infos: [{ label: 'Maquette', valeur: boxDesc() }] },
+      explication: 'Cochez le niveau atteint : les points se reportent automatiquement.',
+      eliminatoire: 'mise sous tension sans accord du formateur ou non-respect grave de la sécurité',
+      niveaux: [
+        { nom: 'Non acquis', def: 'absent, incorrect ou ne fonctionne pas.', pct: 0 },
+        { nom: 'Insuffisant', def: 'défauts importants ou aide du formateur nécessaire.', pct: 25 },
+        { nom: 'Passable', def: 'plusieurs défauts mineurs ou un défaut notable.', pct: 50 },
+        { nom: 'Satisfaisant', def: 'un seul défaut mineur ou une remarque.', pct: 75 },
+        { nom: 'Très satisfaisant', def: 'irréprochable, sans aide, sans remarque, sans retouche.', pct: 100 }],
+      plafond: 12, noteMax: 50, sections: sec
+    };
+  }
+  window.__grilleDepuisMaquette = grilleDepuisMaquette;
+  b.onclick = async () => {
+    if (!EspaceFichiers.connecte()) { alert('Connectez-vous dans « Mon espace » pour envoyer la maquette vers une grille.'); return; }
+    const txt = b.textContent; b.disabled = true; b.textContent = 'Création de la grille…';
+    try {
+      const g = grilleDepuisMaquette(), plan = await planJpeg(); if (plan) g.plan = plan;
+      const r = await EspaceFichiers.api('/rest/v1/grilles', { methode: 'POST', corps: { formateur_id: EspaceFichiers.uid(), titre: g.titre, data: g }, entetes: { Prefer: 'return=representation' } });
+      try { localStorage.setItem('mev:grille-ouvrir', r[0].id); } catch(e){}
+      let dans = false; try { dans = window.parent !== window && window.parent.location.hash !== undefined; } catch(e){}
+      if (dans) window.parent.location.hash = '#grilles'; else window.open('grilles.html', '_blank');
+    } catch(e){
+      alert(/grilles/.test(e.message || '') ? 'La base n\'est pas à jour : lancez dans Supabase (SQL Editor) la dernière partie de supabase/schema.sql (grilles d\'évaluation).' : 'Envoi impossible : ' + (e.message || e));
+    } finally { b.disabled = false; b.textContent = txt; }
+  };
+})();
+</script>
 </body>
 </html>

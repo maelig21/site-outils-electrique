@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grilles d'évaluation</title>
+<style>
+/*POLICES*/
+:root{--bleu:#003566;--jaune:#ffd707;--gris:#dddedf;--gris-f:#575757;--texte:#1b1b1b;
+ --c0:#f4b6b6;--c1:#fcd5b4;--c2:#fff2a8;--c3:#d5ebc3;--c4:#8fd19e;}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--texte);background:#f4f5f6;font-size:15px;line-height:1.35}
+.page{max-width:1100px;margin:0 auto;padding:0 12px 40px;background:#fff;min-height:100vh}
+button,select,input,textarea{font-family:inherit;font-size:inherit}
+[hidden]{display:none!important}
+#bar{position:sticky;top:0;z-index:50;background:var(--bleu);color:#fff;padding:8px 12px;margin:0 -12px;border-bottom:4px solid var(--jaune);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
+#bar .main{font-size:clamp(18px,4.6vw,28px);font-weight:bold;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
+#bar .sub{font-size:14px;opacity:.95}
+.badge{background:#fff;color:#b00020;font-weight:bold;font-size:.7em;padding:1px 10px;border-radius:12px;border:2px solid #b00020}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.btn{background:var(--bleu);color:#fff;border:0;border-radius:6px;padding:9px 14px;cursor:pointer;font-weight:bold;min-height:40px}
+.btn.sec{background:#fff;color:var(--bleu);border:2px solid var(--bleu)}
+.btn.danger{background:#fff;color:#b00020;border:2px solid #b00020}
+.btn:hover{filter:brightness(1.15)}
+.btn:disabled{opacity:.45;cursor:default;filter:none}
+.btn:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,.planbtn:focus-visible{outline:3px solid var(--jaune);outline-offset:2px;box-shadow:0 0 0 5px var(--bleu)}
+.toolbar select{padding:8px;border:2px solid var(--bleu);border-radius:6px;min-height:40px;max-width:100%;background:#fff}
+.toolbar label{font-size:13px;color:var(--gris-f)}
+#etat{font-size:13px;color:var(--gris-f);min-width:120px}
+#etat.err{color:#b00020;font-weight:bold}
+h1{color:var(--bleu);font-size:clamp(18px,4vw,24px);margin:6px 0 10px;padding-bottom:6px;border-bottom:4px solid var(--jaune)}
+h2{color:var(--bleu);font-size:17px;margin:18px 0 8px}
+#alert{background:#fde7ea;border:2px solid #b00020;color:#7a0016;padding:8px 12px;margin:8px 0;font-weight:bold;border-radius:6px}
+.msg{padding:14px;margin:16px 0;border:2px solid #b00020;border-radius:6px;background:#fff6f6;font-weight:bold}
+/* liste des grilles */
+.liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin:14px 0}
+.carte{border:1px solid var(--gris-f);border-radius:8px;padding:12px;background:#fafafa;display:flex;flex-direction:column;gap:6px}
+.carte h3{margin:0;font-size:16px;color:var(--bleu)}
+.carte p{margin:0;font-size:13px;color:var(--gris-f)}
+.carte .acts{display:flex;gap:8px;margin-top:auto;padding-top:8px;flex-wrap:wrap}
+.vide{color:var(--gris-f);font-style:italic;margin:14px 0}
+/* grille */
+.entete{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 14px;border:1px solid var(--gris-f);border-radius:6px;padding:10px;background:#fafafa}
+.entete label,.entete .info{display:flex;flex-direction:column;font-size:12px;font-weight:bold;color:var(--bleu);text-transform:uppercase;letter-spacing:.3px}
+.entete input{margin-top:3px;padding:7px 8px;border:1px solid #8a8a8a;border-radius:4px;background:#fff;color:#000;font-size:15px;text-transform:none;font-weight:normal;letter-spacing:0;min-height:36px}
+.entete .info span{margin-top:3px;padding:7px 0;font-size:15px;color:#000;font-weight:normal;text-transform:none;letter-spacing:0}
+.consigne{margin:10px 0;padding:8px 12px;border-left:6px solid var(--jaune);background:#fffbe0}
+details.pliant{margin:10px 0;border:1px solid var(--gris);border-radius:6px;padding:6px 10px}
+details.pliant summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:4px 0}
+.planbtn{display:block;margin:8px auto 0;padding:0;border:1px solid var(--gris);background:#fff;cursor:zoom-in;max-width:100%}
+.planbtn img{display:block;width:min(100%,520px);height:auto}
+.hint{font-size:12px;color:var(--gris-f);margin:4px 0 0}
+#lightbox{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.88);display:none;overflow:auto;cursor:zoom-out;text-align:center}
+#lightbox.on{display:block}
+#lightbox img{max-width:96vw;max-height:96vh;margin:2vh auto;display:block;background:#fff}
+#lightbox .x{position:fixed;top:8px;right:12px;background:#fff;color:#000;border:0;border-radius:6px;font-size:22px;padding:2px 12px;cursor:pointer}
+.explic{font-size:13.5px;margin:10px 0}
+.explic b{color:var(--bleu)}
+.wrap{overflow-x:auto;border:1px solid var(--gris-f);border-radius:4px}
+table{border-collapse:collapse;width:100%;min-width:780px;background:#fff}
+th{background:var(--bleu);color:#fff;font-size:13px;padding:7px 4px;border:1px solid #fff;text-align:center}
+th.lvh{border-bottom:5px solid var(--c0);width:88px}
+th.crith{text-align:left;padding-left:8px}
+td{border:1px solid #9a9a9a;padding:0;vertical-align:middle}
+td.crit{padding:6px 8px;font-size:14px}
+td.max,td.pts{text-align:center;font-weight:bold;width:54px;font-size:14px}
+td.pts{width:62px;color:var(--bleu);font-size:15px}
+tr.sec td{background:var(--gris);font-weight:bold;padding:7px 8px;color:#000;border-color:#9a9a9a}
+.secrow{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.secrow .ss{color:var(--bleu);white-space:nowrap}
+td.lv{cursor:pointer;width:88px;text-align:center;user-select:none;-webkit-tap-highlight-color:transparent}
+td.lv:hover{background:#eef0f2}
+td.lv button{display:block;width:100%;min-height:48px;height:100%;border:0;background:transparent;cursor:pointer;padding:3px 0;color:#000;font-weight:normal}
+td.lv:focus-within{outline:3px solid var(--bleu);outline-offset:-3px}
+td.lv button:focus{outline:none}
+.g{display:block;font-family:"Segoe UI Symbol","Arial Unicode MS","DejaVu Sans","Noto Sans Symbols2",Arial,sans-serif;font-size:21px;line-height:22px;color:var(--gris-f)}
+.p{display:block;font-size:13px;color:#333}
+td.lv.on .g{color:#000;font-weight:bold}
+td.lv.on .p{font-weight:bold;color:#000}
+td.lv.on.l0{background:var(--c0)}td.lv.on.l1{background:var(--c1)}td.lv.on.l2{background:var(--c2)}td.lv.on.l3{background:var(--c3)}td.lv.on.l4{background:var(--c4)}
+tr.todo td.crit{border-left:5px solid #c9ccd1}
+.elim{margin:14px 0 0;padding:10px 12px;border:2px solid #b00020;border-radius:6px;background:#fff6f6}
+.elim label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-weight:bold}
+.elim input{width:24px;height:24px;flex:none;margin:0}
+#foot{margin:14px 0;padding:10px 12px;border:2px solid var(--bleu);border-radius:6px;font-size:20px;font-weight:bold;color:var(--bleu);display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
+#foot .badge{font-size:14px}
+textarea#rem{width:100%;min-height:80px;padding:8px;border:1px solid #8a8a8a;border-radius:4px;resize:vertical}
+.photos{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
+.photo{position:relative;width:210px;border:1px solid var(--gris);border-radius:6px;overflow:hidden;background:#fff}
+.photo img{display:block;width:100%;height:150px;object-fit:cover;cursor:zoom-in}
+.photo button{position:absolute;top:4px;right:4px;background:#fff;border:2px solid #b00020;color:#b00020;border-radius:50%;width:28px;height:28px;font-weight:bold;cursor:pointer;line-height:1}
+.photo.charge{height:150px;display:flex;align-items:center;justify-content:center;color:var(--gris-f);font-size:13px}
+details#recap{margin:14px 0;border:1px solid var(--gris);border-radius:6px;padding:6px 10px}
+details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:4px 0}
+#recap table{min-width:0;margin:8px 0;font-size:14px}
+#recap th,#recap td{padding:5px 8px;border:1px solid #9a9a9a}
+#recap td.n{text-align:center}
+#recap tr.cur td{background:#fffbe0}
+#recap tbody tr{cursor:pointer}
+#recap tr.moy td{background:var(--gris);font-weight:bold;cursor:default}
+.row-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#copied{font-size:13px;color:#1d6b2f;font-weight:bold}
+.imprim-seul{display:none}
+@media (max-width:640px){body{font-size:14px}.btn{padding:8px 10px}}
+@media print{
+ @page{size:A4 portrait;margin:9mm}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body{background:#fff;font-size:10pt}
+ .page{max-width:none;padding:0;min-height:0}
+ #bar,.toolbar,.noprint,details#recap,#lightbox,#alert:empty,#vueListe{display:none!important}
+ .imprim-seul{display:block}
+ h1{font-size:15pt;margin:0 0 6px}
+ .entete{grid-template-columns:repeat(3,1fr);gap:4px 10px;padding:6px;background:#fff}
+ .entete input{border:0;border-bottom:1px solid #000;border-radius:0;padding:2px 0;min-height:0;font-size:10pt}
+ .consigne{margin:6px 0;padding:4px 8px}
+ .explic{font-size:8.5pt;margin:6px 0}
+ .wrap{overflow:visible;border:0}
+ table{min-width:0}
+ th{font-size:8.5pt;padding:4px 2px}
+ th.lvh,td.lv{width:15%}
+ td.crit{font-size:9pt;padding:3px 5px}
+ td.lv button{min-height:0;padding:1px 0}
+ .g{font-size:15pt;line-height:16pt}.p{font-size:8.5pt}
+ tr{break-inside:avoid}
+ tr.sec td{padding:4px 6px}
+ .elim{margin-top:8px;padding:5px 8px;font-size:9pt}
+ #foot{font-size:14pt;margin-top:8px;padding:6px 10px;break-inside:avoid}
+ textarea#rem{border:1px solid #999;min-height:0;font-size:9pt}
+ .photo{width:48%;break-inside:avoid}.photo img{height:auto;max-height:70mm}.photo button{display:none}
+}
+</style>
+</head>
+<body>
+<div class="page">
+<div id="refus" class="msg" hidden></div>
+
+<!-- Liste des grilles -->
+<div id="vueListe" hidden>
+ <h1>Grilles d'évaluation pratique</h1>
+ <p class="hint">Espace formateur : ces grilles et les évaluations des apprentis ne sont visibles que de vous. Pour créer une grille à partir d'une maquette, ouvrez-la dans « Schémas de maquettes » puis utilisez « Envoyer vers une grille d'évaluation ».</p>
+ <div class="toolbar">
+  <button type="button" class="btn" id="bImport">Importer une grille (.json)</button>
+  <input type="file" id="fImport" accept=".json,application/json" hidden>
+  <span id="etatListe" class="hint"></span>
+ </div>
+ <div class="liste" id="liste"></div>
+</div>
+
+<!-- Grille ouverte -->
+<div id="vueGrille" hidden>
+ <div id="bar" role="status" aria-live="polite"><div class="main"><span id="tot"></span><span>&mdash;</span><span id="note"></span><span id="cap" class="badge" hidden>plafonné</span></div><div class="sub" id="miss"></div></div>
+ <div class="toolbar">
+  <button type="button" class="btn sec" id="bRetour">&larr; Mes grilles</button>
+  <label for="selClasse">Classe&nbsp;:</label><select id="selClasse" aria-label="Classe"></select>
+  <label for="selEleve">Élève&nbsp;:</label><select id="selEleve" aria-label="Élève"></select>
+  <span id="etat" aria-live="polite"></span>
+  <span style="flex:1"></span>
+  <button type="button" class="btn sec" id="bPlan" title="Ajouter ou remplacer l'image du plan de la maquette">Plan…</button>
+  <input type="file" id="fPlan" accept="image/*" hidden>
+  <button type="button" class="btn sec" id="bPrint">Imprimer / PDF</button>
+ </div>
+ <div id="alert" role="alert"></div>
+ <h1 id="titre"></h1>
+ <div class="entete" id="entete"></div>
+ <p class="consigne" id="consigne"></p>
+ <details id="plan" class="pliant noprint" hidden><summary>Voir le plan de la maquette</summary>
+  <button type="button" id="planBtn" class="planbtn" title="Agrandir le plan" aria-label="Agrandir le plan"><img id="planImg" alt="Plan de la maquette"></button>
+  <p class="hint" style="text-align:center">Cliquez sur le plan pour l'agrandir.</p></details>
+ <p class="explic" id="explic"></p>
+ <div class="wrap"><table id="grid"><thead></thead><tbody></tbody></table></div>
+ <div class="elim"><label><input type="checkbox" id="elim"><span id="elimTxt"></span></label></div>
+ <div id="foot"><span id="fTot"></span><span id="fNote"></span><span id="fCap" class="badge" hidden>plafonné</span></div>
+ <h2>Remarques</h2>
+ <textarea id="rem" placeholder="Remarques sur le travail de l'élève…" aria-label="Remarques"></textarea>
+ <h2>Photos de l'installation</h2>
+ <div class="toolbar noprint">
+  <button type="button" class="btn sec" id="bPhoto">Prendre / ajouter une photo</button>
+  <input type="file" id="fPhoto" accept="image/*" capture="environment" multiple hidden>
+  <span class="hint">Sur tablette ou téléphone, le bouton ouvre l'appareil photo.</span>
+ </div>
+ <div class="photos" id="photos"></div>
+ <details id="recap"><summary>Récap de la classe</summary>
+  <div class="wrap"><table id="rtab"><thead><tr><th class="crith">Élève</th><th>Total /<span class="nm"></span></th><th>Note /20</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+  <div class="row-actions"><button type="button" class="btn sec" id="bCopy">Copier</button><span id="copied" aria-live="polite"></span></div>
+  <p class="hint">« Copier » place un tableau (colonnes séparées par des tabulations) dans le presse-papiers : à coller dans Excel. Cliquer sur une ligne ouvre l'élève.</p>
+ </details>
+</div>
+</div>
+<div id="lightbox" role="dialog" aria-label="Image agrandie"><button type="button" class="x" aria-label="Fermer">&times;</button><img id="lbImg" alt=""></div>
+<script>
+/*ESPACEFICHIERS*/
+</script>
+<script>
+/*CODE*/
+</script>
+</body>
+</html>

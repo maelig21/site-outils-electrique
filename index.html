@@ -149,6 +149,7 @@
     <button data-aller="etiquettes" style="--c:var(--c-eti)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="8" width="18" height="8" rx="1"/><path d="M8 8v8M13 8v8"/></svg></i><span>Étiquettes de tableau</span></button>
     <button data-aller="alarmes" style="--c:var(--c-ala)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 17V11a6 6 0 0112 0v6l2 2H4z"/><path d="M10 21h4"/></svg></i><span>Alarmes</span></button>
     <button data-aller="exercices" style="--c:var(--c-exo)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg></i><span>Exercices</span></button>
+    <button data-aller="grilles" style="--c:var(--c-exo)" hidden><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7M8 14l1.5 1.5L12 13M14 9h3M14 15h3"/></svg></i><span>Grilles</span></button>
     <button data-aller="espace" style="--c:#5B666C"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></i><span id="espace-nom">Mon espace</span></button>
   </nav>
   <button class="seul" id="seul" hidden title="Ouvrir cette application seule dans un nouvel onglet">↗ Plein écran</button>
@@ -267,6 +268,7 @@
   <section class="vue" id="etiquettes" data-src="applications/etiquettes-tableau.html" data-titre="Étiquettes de tableau"></section>
   <section class="vue" id="alarmes" data-src="applications/alarmes.html" data-titre="Alarme incendie"></section>
   <section class="vue" id="exercices" data-src="applications/exercices.html" data-titre="Exercices"></section>
+  <section class="vue" id="grilles" data-src="applications/grilles.html" data-titre="Grilles d'évaluation"></section>
   <section class="vue" id="espace" data-titre="Mon espace"><div class="page"><div id="espace-page"><p class="intro">Chargement…</p></div></div></section>
 </main>
 
@@ -405,6 +407,7 @@
   function autorise(id) {
     if (id === 'espace') return true;
     if (!pret || !profil) return false;
+    if (id === 'grilles') return profil.role === 'formateur';      // espace formateur : jamais proposé aux apprenants
     if (!APPS.some(a => a[0] === id) || profil.role !== 'apprenant') return true;
     const l = profil.groupes && profil.groupes.applications;
     return !Array.isArray(l) || l.includes(id);
@@ -420,7 +423,7 @@
   }
   function appliquerAcces() {
     publierAcces();
-    [['accueil']].concat(APPS).forEach(([id]) => {
+    [['accueil'], ['grilles']].concat(APPS).forEach(([id]) => {
       const ok = autorise(id);
       document.querySelectorAll('nav button[data-aller="' + id + '"]').forEach(b => { b.hidden = !ok; b.style.display = ok ? '' : 'none'; });
       document.querySelectorAll('.carte .bouton[data-aller="' + id + '"]').forEach(b => { const c = b.closest('.carte'); if (c) c.style.display = ok ? '' : 'none'; });
@@ -622,7 +625,7 @@
 </script>
 <script>
   // navigation : #accueil, #knx, #logo, #zelio, #automatisme, #maquettes, #electriques, #etiquettes, #alarmes, #exercices, #espace
-  const VUES = ['accueil', 'knx', 'logo', 'zelio', 'automatisme', 'maquettes', 'electriques', 'etiquettes', 'alarmes', 'exercices', 'espace'];
+  const VUES = ['accueil', 'knx', 'logo', 'zelio', 'automatisme', 'maquettes', 'electriques', 'etiquettes', 'alarmes', 'exercices', 'grilles', 'espace'];
   const seul = document.getElementById('seul');
   function afficher(id) {
     if (!VUES.includes(id) || (window.Espace && !Espace.autorise(id))) id = (window.Espace && !Espace.autorise('accueil')) ? 'espace' : 'accueil';

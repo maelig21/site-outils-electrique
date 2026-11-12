@@ -132,6 +132,7 @@
   function autorise(id) {
     if (id === 'espace') return true;
     if (!pret || !profil) return false;
+    if (id === 'grilles') return profil.role === 'formateur';      // espace formateur : jamais proposé aux apprenants
     if (!APPS.some(a => a[0] === id) || profil.role !== 'apprenant') return true;
     const l = profil.groupes && profil.groupes.applications;
     return !Array.isArray(l) || l.includes(id);
@@ -147,7 +148,7 @@
   }
   function appliquerAcces() {
     publierAcces();
-    [['accueil']].concat(APPS).forEach(([id]) => {
+    [['accueil'], ['grilles']].concat(APPS).forEach(([id]) => {
       const ok = autorise(id);
       document.querySelectorAll('nav button[data-aller="' + id + '"]').forEach(b => { b.hidden = !ok; b.style.display = ok ? '' : 'none'; });
       document.querySelectorAll('.carte .bouton[data-aller="' + id + '"]').forEach(b => { const c = b.closest('.carte'); if (c) c.style.display = ok ? '' : 'none'; });

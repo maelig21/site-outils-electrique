@@ -20,11 +20,12 @@
     try { localStorage.setItem(CLEF, JSON.stringify({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, user: j.user })); } catch (e) { /* stockage bloqué */ }
     return j.access_token;
   }
-  async function appel(chemin, { methode = 'GET', corps, entetes, texte } = {}) {
+  async function appel(chemin, { methode = 'GET', corps, entetes, texte, blob } = {}) {
     const t = await jeton(); if (!t) throw new Error('Connectez-vous dans « Mon espace » pour utiliser l\'enregistrement en ligne.');
     const h = Object.assign({ apikey: CLE, Authorization: 'Bearer ' + t }, entetes);
-    if (corps !== undefined && typeof corps !== 'string') { h['Content-Type'] = 'application/json'; corps = JSON.stringify(corps); }
+    if (corps !== undefined && typeof corps !== 'string' && !(corps instanceof Blob)) { h['Content-Type'] = 'application/json'; corps = JSON.stringify(corps); }
     const r = await fetch(SB + chemin, { method: methode, headers: h, body: corps });
+    if (blob && r.ok) return r.blob();
     const rep = await r.text();
     if (!r.ok) { let m = ''; try { const j = JSON.parse(rep); m = j.message || j.error || j.msg || ''; } catch (e) { /* non JSON */ } throw new Error(m || 'erreur ' + r.status); }
     if (texte) return rep;
@@ -33,7 +34,7 @@
   const uid = () => { const s = lire(); if (!s || !s.user) throw new Error('Connectez-vous dans « Mon espace ».'); return s.user.id; };
 
   global.EspaceFichiers = {
-    nomSur, api: appel,
+    nomSur, api: appel, uid,
     connecte: () => { const s = lire(); return !!(s && s.access_token && s.user); },
     lister: async dossier => (await appel('/storage/v1/object/list/fichiers', { methode: 'POST', corps: { prefix: uid() + '/' + dossier, limit: 500, sortBy: { column: 'updated_at', order: 'desc' } } }))
       .filter(o => o.name && o.id).map(o => ({ nom: o.name, taille: (o.metadata && o.metadata.size) || 0, date: o.updated_at || o.created_at })),

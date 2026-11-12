@@ -150,3 +150,37 @@ drop policy if exists "resultats : remarque du formateur" on public.resultats;
 create policy "resultats : remarque du formateur" on public.resultats for all to authenticated
   using (public.est_formateur() and public.est_mon_apprenant(apprenant_id))
   with check (public.est_formateur() and public.est_mon_apprenant(apprenant_id));
+
+-- ------------------------------------------------------------------ grilles d'évaluation pratique (espace formateur uniquement)
+-- Une grille = la liste des critères d'un TP (JSON). Une évaluation = la grille remplie pour un apprenant.
+-- Aucune règle de lecture pour les apprenants : ils ne voient ni les grilles ni les évaluations.
+create table if not exists public.grilles (
+  id uuid primary key default gen_random_uuid(),
+  formateur_id uuid not null references auth.users on delete cascade,
+  titre text not null,
+  data jsonb not null,
+  cree_le timestamptz not null default now(),
+  maj timestamptz not null default now()
+);
+alter table public.grilles enable row level security;
+drop policy if exists "grilles : formateur" on public.grilles;
+create policy "grilles : formateur" on public.grilles for all to authenticated
+  using (formateur_id = auth.uid() and public.est_formateur())
+  with check (formateur_id = auth.uid() and public.est_formateur());
+
+create table if not exists public.grilles_evaluations (
+  id uuid primary key default gen_random_uuid(),
+  grille_id uuid not null references public.grilles on delete cascade,
+  apprenant_id uuid not null references auth.users on delete cascade,
+  formateur_id uuid not null references auth.users on delete cascade,
+  data jsonb not null default '{}'::jsonb,        -- niveaux cochés, champs, remarque, photos
+  total numeric,
+  note numeric,
+  maj timestamptz not null default now(),
+  unique (grille_id, apprenant_id)
+);
+alter table public.grilles_evaluations enable row level security;
+drop policy if exists "grilles_evaluations : formateur" on public.grilles_evaluations;
+create policy "grilles_evaluations : formateur" on public.grilles_evaluations for all to authenticated
+  using (formateur_id = auth.uid() and public.est_formateur())
+  with check (formateur_id = auth.uid() and public.est_formateur() and public.est_mon_apprenant(apprenant_id));
