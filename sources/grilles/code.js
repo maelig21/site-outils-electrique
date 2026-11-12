@@ -64,35 +64,40 @@ function moyenne(g, classeId) {                          // moyenne des élèves
   const abs = ev.length - ok.length, n = ok.length;
   return { n, abs, taille: classeId ? membres.size : null, total: n ? ok.reduce((a, e) => a + Number(e.total), 0) / n : null, note: n ? ok.reduce((a, e) => a + Number(e.note), 0) / n : null };
 }
-const classesDe = g => arr(g.data && g.data.classes).filter(id => groupes.some(x => x.id === id));
+let filtreClasse = (() => { try { return localStorage.getItem('mev:grille-filtre') || ''; } catch (e) { return ''; } })();
+function classeDe(g) { const d = g.data || {}, id = d.classe || arr(d.classes)[0]; return groupes.some(x => x.id === id) ? id : ''; }   // une seule classe par grille
+const classesDe = g => classeDe(g) ? [classeDe(g)] : [];
+function choisirFiltre(id) { filtreClasse = id; try { localStorage.setItem('mev:grille-filtre', id); } catch (e) { /* rien */ } dessinerListe(); }
 function dessinerListe() {
   const L = $('liste'); L.innerHTML = '';
-  const f = $('filtre'), fv = f.value || (() => { try { return localStorage.getItem('mev:grille-filtre') || ''; } catch (e) { return ''; } })();
-  f.innerHTML = ''; [['', 'Toutes les grilles'], ...groupes.map(x => [x.id, x.nom]), ['-', 'Sans classe']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; f.appendChild(o); });
-  f.value = [...f.options].some(o => o.value === fv) ? fv : '';
+  if (filtreClasse && !groupes.some(x => x.id === filtreClasse)) filtreClasse = '';
+  const fi = $('filtreInfo'); fi.innerHTML = '';
+  if (filtreClasse) { const b = el('button', 'btn sec', 'Classe : ' + groupes.find(x => x.id === filtreClasse).nom + '  ✕'); b.type = 'button'; b.title = 'Afficher toutes les grilles'; b.onclick = () => choisirFiltre(''); fi.appendChild(b); }
   if (!grilles.length) { L.appendChild(el('p', 'vide', 'Aucune grille pour le moment. Importez un fichier .json ou envoyez une maquette depuis « Schémas de maquettes ».')); return; }
-  const vues = grilles.filter(g => !f.value || (f.value === '-' ? !classesDe(g).length : classesDe(g).includes(f.value)));
-  if (!vues.length) { L.appendChild(el('p', 'vide', 'Aucune grille pour ce choix.')); return; }
+  const vues = grilles.filter(g => !filtreClasse || classeDe(g) === filtreClasse);
+  if (!vues.length) { L.appendChild(el('p', 'vide', 'Aucune grille pour cette classe.')); return; }
   for (const g of vues) {
-    const c = el('div', 'carte'), n = arr(g.data && g.data.sections).reduce((a, s) => a + arr(s.criteres).length, 0), NM = (g.data && g.data.noteMax) || 50;
+    const c = el('div', 'carte'), n = arr(g.data && g.data.sections).reduce((a, s) => a + arr(s.criteres).length, 0), NM = (g.data && g.data.noteMax) || 50, cl = classeDe(g);
+    if (cl) { const bd = el('button', 'badge-classe', groupes.find(x => x.id === cl).nom); bd.type = 'button'; bd.title = 'Afficher seulement les grilles de cette classe'; bd.onclick = () => choisirFiltre(cl); c.appendChild(bd); }
     c.appendChild(el('h3', null, g.titre));
     c.appendChild(el('p', null, n + ' critères · /' + fmt(NM) + ' · modifiée le ' + new Date(g.maj).toLocaleDateString('fr-FR')));
-    const cl = classesDe(g), lignes = el('div', 'moys');
-    const ligne = (nom, m) => { const p = el('p', 'moy-l'); p.appendChild(el('b', null, nom + ' : ')); p.appendChild(document.createTextNode(m.n ? 'moyenne ' + fmt(m.total) + ' / ' + fmt(NM) + ' — ' + fmt(m.note) + ' / 20 (' + m.n + ' évalué' + (m.n > 1 ? 's' : '') + (m.taille ? ' sur ' + m.taille : '') + (m.abs ? ', ' + m.abs + ' absent' + (m.abs > 1 ? 's' : '') : '') + ')' : (m.abs ? m.abs + ' absent' + (m.abs > 1 ? 's' : '') + ', ' : '') + 'pas encore évaluée')); lignes.appendChild(p); };
-    if (cl.length) cl.forEach(id => ligne(groupes.find(x => x.id === id).nom, moyenne(g, id))); else ligne('Toutes classes', moyenne(g, ''));
-    c.appendChild(lignes);
+    const m = moyenne(g, cl), p = el('p', 'moy-l'); p.appendChild(el('b', null, 'Moyenne : '));
+    p.appendChild(document.createTextNode(m.n ? fmt(m.total) + ' / ' + fmt(NM) + ' — ' + fmt(m.note) + ' / 20 (' + m.n + ' évalué' + (m.n > 1 ? 's' : '') + (m.taille ? ' sur ' + m.taille : '') + (m.abs ? ', ' + m.abs + ' absent' + (m.abs > 1 ? 's' : '') : '') + ')' : (m.abs ? m.abs + ' absent' + (m.abs > 1 ? 's' : '') + ', ' : '') + 'pas encore évaluée'));
+    c.appendChild(p);
     const panneau = el('div', 'classes-choix'); panneau.hidden = true;
-    groupes.forEach(x => { const lab = el('label'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = cl.includes(x.id); cb.onchange = () => attribuer(g, x.id, cb.checked); lab.append(cb, document.createTextNode(' ' + x.nom)); panneau.appendChild(lab); });
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Classe de la grille');
+    [['', 'Aucune classe'], ...groupes.map(x => [x.id, x.nom])].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; sel.appendChild(o); });
+    sel.value = cl; sel.onchange = () => attribuer(g, sel.value); panneau.appendChild(sel);
     const a = el('div', 'acts');
     const o = el('button', 'btn', 'Ouvrir'); o.type = 'button'; o.onclick = () => ouvrir(g);
-    const at = el('button', 'btn sec', 'Classes…'); at.type = 'button'; at.title = 'Attribuer la grille à une ou plusieurs classes'; at.onclick = () => { panneau.hidden = !panneau.hidden; };
+    const at = el('button', 'btn sec', 'Classe…'); at.type = 'button'; at.title = 'Choisir la classe de cette grille'; at.onclick = () => { panneau.hidden = !panneau.hidden; };
     const rn = el('button', 'btn sec', 'Renommer'); rn.type = 'button'; rn.onclick = () => renommer(g);
     const d = el('button', 'btn danger', 'Supprimer'); d.type = 'button'; d.onclick = () => supprimerGrille(g);
     a.append(o, at, rn, d); c.append(panneau, a); L.appendChild(c);
   }
 }
-async function attribuer(g, id, oui) {
-  const liste = classesDe(g).filter(x => x !== id).concat(oui ? [id] : []), data = Object.assign({}, g.data, { classes: liste });
+async function attribuer(g, id) {
+  const data = Object.assign({}, g.data, { classe: id || null }); delete data.classes;
   try { await api('/rest/v1/grilles?id=eq.' + g.id, { methode: 'PATCH', corps: { data } }); g.data = data; dessinerListe(); } catch (e) { $('etatListe').textContent = confirmerErreur(e); }
 }
 async function renommer(g) {  const nom = prompt('Nom de la grille :', g.titre); if (nom === null) return;
@@ -425,7 +430,6 @@ async function enregistrerGrille() {
 }
 // ------------------------------------------------------------------ branchements
 if (window.parent !== window) { $('bEspace').hidden = false; $('bEspace').onclick = () => window.parent.postMessage({ mev: 'espace-onglet', onglet: 'fichiers' }, location.origin); }
-$('filtre').onchange = () => { try { localStorage.setItem('mev:grille-filtre', $('filtre').value); } catch (e) { /* rien */ } dessinerListe(); };
 $('bImport').onclick = () => $('fImport').click();
 $('fImport').onchange = e => { if (e.target.files[0]) importer(e.target.files[0]); e.target.value = ''; };
 $('bRetour').onclick = async () => { await enregistrer(); await enCours; $('vueGrille').hidden = true; $('vueListe').hidden = false; document.title = 'Grilles d\'évaluation'; chargerListe().catch(() => {}); };
