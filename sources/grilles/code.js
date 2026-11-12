@@ -241,6 +241,7 @@ function majAffichage() {
   const l1 = 'TOTAL : ' + fmt(c.total) + ' / ' + fmt(NOTEMAX), l2 = 'Note : ' + fmt(c.note) + ' / 20';
   $('tot').textContent = absent ? 'ABSENT' : l1; $('note').textContent = absent ? '' : l2; $('cap').hidden = !c.plafonne || absent;
   $('fTot').textContent = l1; $('fNote').textContent = '— ' + l2; $('fCap').hidden = !c.plafonne;
+  majMail();
   $('miss').textContent = !actif ? 'Choisissez la classe puis l\'élève' : (c.manquants === 0 ? 'Tous les critères sont renseignés' : c.manquants + (c.manquants > 1 ? ' critères non renseignés' : ' critère non renseigné'));
 }
 
@@ -264,7 +265,7 @@ async function choisirEleve(id) {
       if (r && r[0]) { const d = r[0].data || {}; cur = Object.assign(blanc(), d); cur.lv = Object.assign({}, d.lv); if (Array.isArray(d.levels) && !d.lv) d.levels.forEach((l, i) => { if (CR[i] && l >= 0) cur.lv[CR[i].id] = l; }); delete cur.levels; cur.photos = arr(d.photos); evalExiste = true; }
     } catch (e) { etat('Lecture impossible : ' + confirmerErreur(e), true); }
   }
-  etat(eleve ? (evalExiste ? 'Évaluation retrouvée' : 'Nouvelle évaluation') : ''); remplirFormulaire(); majAffichage(); recap();
+  etat(eleve ? (evalExiste ? 'Évaluation retrouvée' : 'Nouvelle évaluation') : ''); remplirFormulaire(); majAffichage(); recap(); chargerEmail();
 }
 
 // ------------------------------------------------------------------ récap de la classe
@@ -428,6 +429,68 @@ async function enregistrerGrille() {
     G.titre = titre; G.data = data; construite = null; quitterEdition(); ouvrir(G); etat('Grille enregistrée ✓');
   } catch (e) { alert('Enregistrement impossible : ' + confirmerErreur(e)); }
 }
+// ------------------------------------------------------------------ envoi de la grille à l'apprenti par mail (fonction api/envoyer-grille.js)
+let emailEnreg = '';
+const mailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function chargerEmail() {
+  $('emailEleve').value = ''; emailEnreg = '';
+  if (eleve) { try { const r = await api('/rest/v1/apprenants_mails?select=email&apprenant_id=eq.' + eleve); if (r && r[0]) { $('emailEleve').value = r[0].email; emailEnreg = r[0].email; } } catch (e) { /* pas encore de table ou d'adresse */ } }
+  majMail();
+}
+function majMail() {
+  const ok = !!eleve && !cur.absent && mailOk($('emailEleve').value.trim());
+  $('barreMail').hidden = !eleve; $('bMail').disabled = !ok;
+  if (!$('etatMail').dataset.fige) $('etatMail').textContent = cur.envoye ? 'Dernier envoi le ' + new Date(cur.envoye).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+}
+async function sauverEmail() {
+  const v = $('emailEleve').value.trim(); if (!eleve || !mailOk(v) || v === emailEnreg) return;
+  try {
+    await api('/rest/v1/apprenants_mails?on_conflict=apprenant_id', { methode: 'POST', corps: { apprenant_id: eleve, formateur_id: EspaceFichiers.uid(), email: v, maj: new Date().toISOString() }, entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    emailEnreg = v;
+  } catch (e) { $('etatMail').dataset.fige = '1'; $('etatMail').textContent = 'Adresse non enregistrée : ' + (/apprenants_mails/.test(confirmerErreur(e)) ? 'la base n\'est pas à jour (voir supabase/schema.sql)' : confirmerErreur(e)); }
+}
+function corpsMail() {
+  const c = calcul(cur), a = apprenants.find(x => x.id === eleve), th = 'style="text-align:left;background:#1F2529;color:#fff;padding:6px 8px;font-size:13px"', td = 'style="border-bottom:1px solid #ccc;padding:6px 8px;font-size:13px;vertical-align:top"';
+  let rows = '', i = 0;
+  SECS.forEach(s => {
+    rows += '<tr><td colspan="3" style="background:#e4e7ea;font-weight:bold;padding:6px 8px;font-size:13px">' + esc(s.titre) + '</td></tr>';
+    s.criteres.forEach(() => {
+      const cr = CR[i], l = cur.lv[cr.id] ?? -1;
+      rows += '<tr><td ' + td + '>' + esc(cr.texte) + '</td><td ' + td + '>' + (l >= 0 ? esc(NIV[l].nom) : '—') + '</td><td ' + td + ' align="right">' + (l >= 0 ? fmt(ptsDe(i, l)) : '—') + ' / ' + fmt(cr.max) + '</td></tr>';
+      i++;
+    });
+  });
+  const f = cur.fields || {}, date = f.date ? new Date(f.date).toLocaleDateString('fr-FR') : '';
+  return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1b1b1b;max-width:760px">'
+    + '<p>Bonjour ' + esc(a ? a.nom_affiche : '') + ',</p>'
+    + '<p>Voici votre évaluation pratique « <b>' + esc(G.titre) + '</b> »' + (date ? ' du ' + esc(date) : '') + '.</p>'
+    + '<p style="font-size:20px;margin:14px 0"><b>Note : ' + fmt(c.note) + ' / 20</b> <span style="font-size:14px;color:#555">(total ' + fmt(c.total) + ' / ' + fmt(NOTEMAX) + ' points' + (c.plafonne ? ', note plafonnée : faute éliminatoire' : '') + ')</span></p>'
+    + '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%"><thead><tr><th ' + th + '>Critère</th><th ' + th + '>Niveau</th><th ' + th + ' align="right">Points</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    + (cur.rem ? '<p><b>Remarques</b><br>' + esc(cur.rem).replace(/\n/g, '<br>') + '</p>' : '')
+    + '<p>' + ((arr(cur.photos).length || D.plan) ? 'La photo de votre installation et le plan de la maquette sont en pièces jointes. ' : '') + 'Pour toute question, répondez à ce message.</p>'
+    + '<p>Cordialement' + (f.evaluateur ? ',<br>' + esc(f.evaluateur) : '') + '</p></div>';
+}
+const versBase64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => ko(new Error('lecture de la photo impossible')); r.readAsDataURL(blob); });
+async function envoyerMail() {
+  const v = $('emailEleve').value.trim(), st = $('etatMail'); st.dataset.fige = '';
+  if (!eleve || cur.absent || !mailOk(v)) return;
+  if (!confirm('Envoyer la grille de ' + (apprenants.find(x => x.id === eleve) || {}).nom_affiche + ' à ' + v + ' ?')) return;
+  $('bMail').disabled = true; st.dataset.fige = '1'; st.textContent = 'Envoi en cours…';
+  try {
+    await sauverEmail(); if (emailEnreg !== v) throw new Error('adresse non enregistrée');
+    await enregistrer(); await enCours;
+    const pieces = [];
+    let k = 1; for (const chemin of arr(cur.photos)) pieces.push({ nom: 'photo-installation-' + (k++) + '.jpg', contenu: await versBase64(await api('/storage/v1/object/authenticated/fichiers/' + chemin, { blob: true })) });
+    if (D.plan) pieces.push({ nom: 'plan-maquette.jpg', contenu: String(D.plan).replace(/^data:[^,]*,/, '') });
+    const jeton = await EspaceFichiers.jeton(); if (!jeton) throw new Error('session expirée : reconnectez-vous');
+    const r = await fetch('/api/envoyer-grille', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: JSON.stringify({ apprenant_id: eleve, grille_id: G.id, sujet: 'Évaluation pratique : ' + G.titre, html: corpsMail(), pieces }) });
+    let j = {}; try { j = await r.json(); } catch (e) { /* réponse non JSON */ }
+    if (!r.ok) throw new Error(j.erreur || 'erreur ' + r.status);
+    cur.envoye = new Date().toISOString(); st.dataset.fige = ''; await enregistrer(); majMail(); etat('Grille envoyée à ' + v + ' ✓');
+  } catch (e) { st.textContent = 'Envoi impossible : ' + confirmerErreur(e); st.style.color = '#b00020'; setTimeout(() => { st.style.color = ''; st.dataset.fige = ''; majMail(); }, 8000); }
+  majMail();
+}
 // ------------------------------------------------------------------ branchements
 if (window.parent !== window) { $('bEspace').hidden = false; $('bEspace').onclick = () => window.parent.postMessage({ mev: 'espace-onglet', onglet: 'fichiers' }, location.origin); }
 $('bImport').onclick = () => $('fImport').click();
@@ -436,6 +499,7 @@ $('bRetour').onclick = async () => { await enregistrer(); await enCours; $('vueG
 $('selClasse').onchange = async () => { if ($('selClasse').value && !classeDe(G)) { await attribuer(G, $('selClasse').value); $('selClasse').hidden = $('lblClasse').hidden = true; } try { localStorage.setItem('mev:grille-classe', $('selClasse').value); } catch (e) { /* rien */ } await enregistrer(); await enCours; remplirEleves(); eleve = null; cur = blanc(); remplirFormulaire(); majAffichage(); etat(''); };
 $('selEleve').onchange = () => choisirEleve($('selEleve').value);
 $('bEdit').onclick = editer;
+$('emailEleve').oninput = majMail; $('emailEleve').onchange = sauverEmail; $('bMail').onclick = envoyerMail;
 $('bPlan').onclick = () => $('fPlan').click();
 $('fPlan').onchange = e => { if (e.target.files[0]) changerPlan(e.target.files[0]); e.target.value = ''; };
 $('bPhoto').onclick = () => $('fPhoto').click();

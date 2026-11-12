@@ -152,3 +152,8 @@ Pour le conserver ou le transmettre : boutons « Enregistrer » / « Exporter »
 - Création des comptes apprenants : `api/comptes.js` (fonction Vercel, réservée aux formateurs). Elle utilise la clé secrète
   `SUPABASE_SERVICE_ROLE_KEY`, à définir dans Vercel (Settings > Environment Variables), jamais dans le dépôt.
 - Le premier compte formateur se crée à la main dans Supabase (Authentication > Users), puis une ligne dans `profils` ; les suivants se créent depuis le site (Groupes et apprenants > Ajouter un collègue formateur, ouvert à tous les formateurs).
+
+## Grilles d'évaluation pratique (espace formateur)
+
+Onglet « Grilles d'évaluation » de l'Espace formateur (`applications/grilles.html`, GÉNÉRÉ par `sources/grilles/assembler.ps1`). Réservé aux formateurs (tables `grilles`, `grilles_evaluations`, `apprenants_mails`, sans aucune règle de lecture pour les apprenants). Une grille vient d'un import .json ou du bouton « Envoyer vers une grille d'évaluation » de Schémas de maquettes ; une classe par grille ; évaluation par élève (niveaux, absent, remarques, photos, plan), moyenne de classe, impression.
+Envoi par mail à l'apprenti : fonction `api/envoyer-grille.js` (service Brevo). Variables d'environnement Vercel : `BREVO_API_KEY`, `MAIL_EXPEDITEUR` (adresse validée dans Brevo), `MAIL_EXPEDITEUR_NOM` (facultatif). L'adresse du destinataire vient de la table `apprenants_mails`, jamais de la requête.

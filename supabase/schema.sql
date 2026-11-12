@@ -184,3 +184,17 @@ drop policy if exists "grilles_evaluations : formateur" on public.grilles_evalua
 create policy "grilles_evaluations : formateur" on public.grilles_evaluations for all to authenticated
   using (formateur_id = auth.uid() and public.est_formateur())
   with check (formateur_id = auth.uid() and public.est_formateur() and public.est_mon_apprenant(apprenant_id));
+
+-- ------------------------------------------------------------------ adresses mail pro des apprenants (envoi des grilles d'évaluation)
+-- Visible et modifiable uniquement par le formateur de l'apprenant.
+create table if not exists public.apprenants_mails (
+  apprenant_id uuid primary key references auth.users on delete cascade,
+  formateur_id uuid not null references auth.users on delete cascade,
+  email text not null,
+  maj timestamptz not null default now()
+);
+alter table public.apprenants_mails enable row level security;
+drop policy if exists "apprenants_mails : formateur" on public.apprenants_mails;
+create policy "apprenants_mails : formateur" on public.apprenants_mails for all to authenticated
+  using (formateur_id = auth.uid() and public.est_formateur())
+  with check (formateur_id = auth.uid() and public.est_formateur() and public.est_mon_apprenant(apprenant_id));
