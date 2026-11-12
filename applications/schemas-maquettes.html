@@ -3237,11 +3237,11 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
     const autres = doc.items.filter(i => ['pc', 'ps', 'rj'].includes(i.type) && !commandes.has(i.id));
     if (autres.length) cmds.push({ txt: 'Prises et RJ45 non commandées (' + autres.map(i => i.label).join(', ') + ')', nom: 'Prises et RJ45', prises: true });
     if (!cmds.length) cmds.push({ txt: 'Circuits de la maquette', nom: 'Circuits' });
-    const n = cmds.length, unites = 50, base = Math.floor(unites / n);
+    const n = cmds.length, ptsC = 5 * n, noteMax = 25 + ptsC;      // 5 points par circuit (3 fonctionnement + 2 propreté) : le total dépend du nombre de circuits, la note reste sur 20
     const conduits = [...new Set(doc.links.map(dimLabel))];
     const crit = [];
     cmds.forEach((c, i) => {
-      const tot = (base + (i < unites - base * n ? 1 : 0)) / 2, fonc = Math.max(.5, demi(tot * .6)), prop = tot - fonc;
+      const fonc = 3, prop = 2;
       crit.push({ texte: c.txt + (c.prises ? ' : alimentées, bien raccordées, terre en place' : ' : le circuit fonctionne'), max: fonc });
       if (prop > 0) crit.push({ texte: c.nom + ' : fils et conduits propres (couleurs, sections, cuivre non apparent, fixation, alignement)', max: prop });
     });
@@ -3252,7 +3252,7 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
         { texte: 'Tableau, appareillage et boîtes fixés aux bonnes cotes (± 1 cm), d\'aplomb', max: 3 },
         { texte: 'Bon cheminement pour chaque liaison' + (conduits.length ? ' : ' + conduits.join(', ') : ''), max: 3 },
         { texte: 'Tracé du plan suivi : parcours, longueurs et rayons de courbure conformes', max: 2 }] },
-      { titre: 'C - Circuits : câblage et fonctionnement (CO3, CO5) : 25 points', criteres: crit },
+      { titre: 'C - Circuits : câblage et fonctionnement (CO3, CO5) : ' + ptsC + ' points', criteres: crit },
       { titre: 'D - Tableau et protections (CO3, CO4) : 7 points', criteres: [
         { texte: 'Départs sur les bons disjoncteurs (calibre adapté à la section), conducteurs de protection raccordés', max: 3 },
         { texte: 'Propreté du câblage du tableau : fils rangés, repérés, bonnes longueurs, cuivre non apparent', max: 4 }] },
@@ -3276,7 +3276,7 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
         { nom: 'Passable', def: 'plusieurs défauts mineurs ou un défaut notable.', pct: 50 },
         { nom: 'Satisfaisant', def: 'un seul défaut mineur ou une remarque.', pct: 75 },
         { nom: 'Très satisfaisant', def: 'irréprochable, sans aide, sans remarque, sans retouche.', pct: 100 }],
-      plafond: 12, noteMax: 50, sections: sec
+      plafond: demi(noteMax * .24), noteMax, sections: sec
     };
   }
   window.__grilleDepuisMaquette = grilleDepuisMaquette;
