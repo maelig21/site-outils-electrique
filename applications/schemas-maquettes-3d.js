@@ -240,6 +240,56 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
 
     // liaisons : tubes (IRL, ICTA, câble) ou goulottes, suivant le tracé du dessin ; l'ICTA encastré est montré à plat sur le mur (gaine dans la cloison)
     const COUL = { irl: 0x7d8793, icta: 0xe8742a, cable: 0x1d1d1d, goulotte: 0xf4f4f4, cdc: 0xb9c0c7 };
+
+    // Goulotte continue : une seule pièce le long du tracé, avec des angles coupés en onglet (comme une vraie goulotte), un fond gris et un couvercle blanc plus étroit.
+    // Un ruban à section rectangulaire est tendu entre les points ; à chaque coude, les deux côtés se rejoignent sur la bissectrice (onglet).
+    function ruban(P, n, largeur, hauteur, couleur, rug) {
+      const Q = P.filter((p, k) => !k || p.distanceTo(P[k - 1]) > .05);
+      if (Q.length < 2) return;
+      const seg = [], cote = [];
+      for (let k = 0; k < Q.length - 1; k++) { const t = Q[k + 1].clone().sub(Q[k]).normalize(); seg.push(t); cote.push(n.clone().cross(t).normalize()); }
+      const m = Q.map((p, j) => {                                       // décalage latéral au sommet j (1/2 largeur), allongé aux coudes pour rester à largeur constante
+        if (j === 0) return cote[0].clone();
+        if (j === Q.length - 1) return cote[cote.length - 1].clone();
+        const b = cote[j - 1].clone().add(cote[j]); if (b.lengthSq() < 1e-6) return cote[j].clone();
+        b.normalize(); const c = Math.max(.25, b.dot(cote[j])); return b.multiplyScalar(1 / c);
+      });
+      const pos = [], quad = (a, b, c, d) => pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z);
+      const lo = Q.map((p, j) => [p.clone().addScaledVector(m[j], largeur / 2), p.clone().addScaledVector(m[j], -largeur / 2)]);
+      const hi = lo.map(([a, b]) => [a.clone().addScaledVector(n, hauteur), b.clone().addScaledVector(n, hauteur)]);
+      for (let j = 0; j < Q.length - 1; j++) {
+        quad(hi[j][0], hi[j][1], hi[j + 1][1], hi[j + 1][0]);           // dessus
+        quad(lo[j][0], hi[j][0], hi[j + 1][0], lo[j + 1][0]);           // flanc gauche
+        quad(lo[j][1], lo[j + 1][1], hi[j + 1][1], hi[j][1]);           // flanc droit
+      }
+      const e = Q.length - 1;
+      quad(lo[0][0], lo[0][1], hi[0][1], hi[0][0]); quad(lo[e][0], hi[e][0], hi[e][1], lo[e][1]);   // bouts
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+      groupeLiaisons.add(new T.Mesh(geo, new T.MeshStandardMaterial({ color: couleur, roughness: rug, metalness: 0, side: T.DoubleSide })));
+      return { Q, m, hi, seg };
+    }
+    function goulotte(pts, dim) {                                      // pts : points {p, i} du tracé (peut traverser plusieurs murs : une pièce par mur)
+      const d = dim.match(/(\d+)\s*[x×]\s*(\d+)/), wd = d ? +d[1] / 10 : 4, ep = d ? +d[2] / 10 : 1.6;
+      const trait = mat(0x6b7077, .8);
+      for (let a = 0; a < pts.length;) {
+        let b = a; while (b + 1 < pts.length && pts[b + 1].i === pts[a].i) b++;
+        const run = pts.slice(a, b + 1).map(q => q.p), n = rep[pts[a].i].n || V(0, -1, 0);
+        if (run.length >= 2) {
+          const base = ruban(run, n, wd, ep, 0xcfd2d6, .6), cov = ruban(run, n, wd * .62, ep + .12, 0xfbfbfb, .45);
+          if (cov) {                                                   // traits de coupe d'angle sur le couvercle et le fond, à chaque coude
+            for (let j = 1; j < cov.Q.length - 1; j++) {
+              const turn = 1 - cov.seg[j - 1].dot(cov.seg[j]); if (turn < .02) continue;
+              for (const rk of [cov, base]) {
+                const L = rk.hi[j][0].clone().addScaledVector(n, .03), R = rk.hi[j][1].clone().addScaledVector(n, .03);
+                const ln = new T.Mesh(new T.BoxGeometry(L.distanceTo(R), .1, .06), trait), mid = L.clone().add(R).multiplyScalar(.5), dir = R.clone().sub(L).normalize();
+                ln.applyMatrix4(new T.Matrix4().makeBasis(dir, n.clone().cross(dir).normalize(), n).setPosition(mid)); groupeLiaisons.add(ln);
+              }
+            }
+          }
+        }
+        a = b + 1;                                                     // mur suivant : nouvelle pièce
+      }
+    }
     for (const l of doc.links) {
       const P = ctx.chemin(l); if (!P || P.length < 2) continue;
       const pts = [];
@@ -260,6 +310,7 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
           pts.push({ p: F0.pos.clone().addScaledVector(F0.n, pans[ia].mode === 'encastre' ? 0 : (a.h || 0)), i: ia }); }
       }
       const kind = l.kind || 'irl', dim = String(l.dim || '20'), couleur = COUL[kind] || 0x888888;
+      if (kind === 'goulotte') { goulotte(pts, dim); continue; }        // goulotte : une pièce continue, coudes en onglet
       for (let k = 1; k < pts.length; k++) {
         const A = pts[k - 1], Bp = pts[k], i = Bp.i, enc = pans[i].mode === 'encastre', n = rep[i].n || V(0, -1, 0);
         const dir = Bp.p.clone().sub(A.p); const len = dir.length(); if (len < .05) continue; dir.normalize();
@@ -275,10 +326,6 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
           for (const sg of [-1, 1]) { fil(loc(0, sg * hw, H1), loc(len, sg * hw, H1)); fil(loc(0, sg * hw, (H0 + H1) / 2), loc(len, sg * hw, (H0 + H1) / 2)); }   // fils de rive (haut et milieu)
           const pas = Math.max(3.5, len / Math.round(len / 5));
           for (let u = 0; u <= len + .01; u += pas) { fil(loc(u, -hw, H1), loc(u, -hw, H0)); fil(loc(u, -hw, H0), loc(u, hw, H0)); fil(loc(u, hw, H0), loc(u, hw, H1)); }   // fils transversaux en U
-        } else if (kind === 'goulotte') {
-          const bx = new T.Mesh(new T.BoxGeometry(len, wd, ep), mt), side = n.clone().cross(dir).normalize();
-          bx.applyMatrix4(new T.Matrix4().makeBasis(dir, side, n).setPosition(A.p.clone().add(Bp.p).multiplyScalar(.5).addScaledVector(n, ep / 2)));
-          groupeLiaisons.add(bx);
         } else {
           const r = enc ? .35 : ep / 2, c = new T.Mesh(new T.CylinderGeometry(r, r, len, 10), mt);
           c.quaternion.setFromUnitVectors(V(0, 1, 0), dir); c.position.copy(A.p).add(Bp.p).multiplyScalar(.5).addScaledVector(n, enc ? .2 : r);
