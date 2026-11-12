@@ -251,6 +251,7 @@ const TYPES = {
   trou:{nom:"Boîte d'encastrement vide", pre:'B', w:6.7, h:6.7, hidden:true},
   sortie:{nom:'Sortie de goulotte / chemin de câbles (dérivation)', pre:'SG', w:4.6, h:4.6, hidden:true},
   fin:{nom:'Embout de goulotte', pre:'EB', w:4, h:4, hidden:true},
+  vide:{nom:'Extrémité libre (liaison dans le vide)', pre:'', w:2, h:2, hidden:true},
 };
 const KINDS = {
   irl:{nom:'Tube IRL', short:'IRL', dims:['16','20','25','32'], def:'20'},
@@ -711,6 +712,51 @@ function nearestOnSeg(p, a, b){
   const q = {x:a.x + dx * t, y:a.y + dy * t};
   return {q, d:Math.hypot(p.x - q.x, p.y - q.y)};
 }
+/* Liaisons dans le vide : une extrémité libre est un petit appareil invisible (type « vide ») placé au bout de la liaison.
+   - on peut commencer / finir une liaison dans le vide ;
+   - quand on supprime un appareil, ses liaisons restent et finissent dans le vide à l'endroit où elles arrivaient ;
+   - on peut reprendre une extrémité libre et la déposer sur un appareil pour la rattacher. */
+const nomBout = it => !it ? '?' : it.type === 'vide' ? 'extrémité libre' : it.label;
+function newVide(p){
+  const v = {id:newId(), type:'vide', label:'', x:r2(p.x), y:r2(p.y), w:2, h:2, cote:false};
+  doc.items.push(v); return v;
+}
+function purgeVides(){                                  // enlève les extrémités libres qui ne servent plus (liaison supprimée, tracé annulé)
+  doc.items = doc.items.filter(i => i.type !== 'vide' || doc.links.some(l => l.from === i.id || l.to === i.id) || (pending && pending.from === i.id));
+}
+function detacherLiaisons(ids){                         // à appeler AVANT de retirer les appareils : leurs liaisons finissent dans le vide
+  const set = new Set(ids);
+  for (const l of doc.links){
+    const bouts = ['from', 'to'].filter(k => set.has(l[k]) && byId(l[k])?.type !== 'vide');
+    if (!bouts.length) continue;
+    const g = geom(l), pos = {};
+    for (const k of bouts){
+      const it = byId(l[k]);
+      pos[k] = g ? (k === 'from' ? g.P[0] : g.P[g.P.length - 1]) : {x:it.x, y:it.y};
+    }
+    for (const k of bouts){ const v = newVide(pos[k]); l[k] = v.id; l[k === 'from' ? 'a1' : 'a2'] = null; }
+  }
+}
+function nouvelleLiaison(from, to, pts){
+  return {id:newId(), from, to, kind:linkKind, dim:document.getElementById('defDim').value, wires:W(Math.max(1, +document.getElementById('defN').value || 3), document.getElementById('defSec').value), pts, label:true};
+}
+function terminerDansLeVide(p){                         // fin d'une liaison en cours : une extrémité libre est posée en p
+  if (!pending) return;
+  const from = byId(pending.from); if (!from){ pending = null; return; }
+  const prev = pending.pts.length ? pending.pts[pending.pts.length - 1] : from;
+  if (Math.hypot(p.x - prev.x, p.y - prev.y) < 0.5){ render(); return; }              // trop court : on continue le tracé
+  pushHist();
+  const v = newVide(p), l = nouvelleLiaison(pending.from, v.id, pending.pts);
+  doc.links.push(l); pending = null; sel = l.id; commit(); renderProps();
+}
+function rattacherVide(v){                              // une extrémité libre lâchée sur un appareil s'y rattache
+  const cible = doc.items.find(i => i !== v && i.type !== 'vide' && inside(i, v));
+  if (!cible) return false;
+  const liens = doc.links.filter(l => l.from === v.id || l.to === v.id);
+  if (liens.some(l => l.from === cible.id || l.to === cible.id)) return false;      // pas de liaison d'un appareil vers lui-même
+  for (const l of liens){ const k = l.from === v.id ? 'from' : 'to'; l[k] = cible.id; l[k === 'from' ? 'a1' : 'a2'] = null; }
+  return true;
+}
 function splitLink(l, c){
   const C = controlPts(l);
   let bi = 0, best = null;
@@ -850,6 +896,11 @@ function itemSvg(it, ghost){
   const x = X(it.x - it.w / 2), y = Y(it.y + it.h / 2), w = it.w * S, h = it.h * S;
   const cx = X(it.x), cy = Y(it.y), on = (sel === it.id || multi.has(it.id)) && !ghost;
   let s = `<g ${ghost ? 'opacity=".45" pointer-events="none"' : `data-kind="item" data-id="${it.id}"`}>`;
+  if (it.type === 'vide'){                          // extrémité libre : invisible (zone cliquable) ; un rond bleu quand elle est sélectionnée
+    s += `<circle cx="${cx}" cy="${cy}" r="7" fill="transparent" stroke="none"/>`;
+    if (on) s += `<circle cx="${cx}" cy="${cy}" r="4" fill="#fff" stroke="#1f4fd1" stroke-width="1.5"/>`;
+    return s + '</g>';
+  }
   if (['te', 'sortie', 'fin'].includes(it.type)){   // raccord en T / sortie de goulotte / embout : petit bloc sur le conduit
     // sortie de goulotte : rien de dessiné, le tube entre simplement dans la goulotte (zone invisible pour la sélectionner)
     if (it.type === 'sortie') s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent" stroke="none"/>`;
@@ -1007,7 +1058,11 @@ function render(){
     sl.pts.forEach((p, i) => s += `<circle data-kind="handle" data-id="${sl.id}" data-idx="${i}" cx="${X(p.x)}" cy="${Y(p.y)}" r="6" fill="${selPt?.id === sl.id && selPt.idx === i ? '#1f4fd1' : '#fff'}" stroke="#1f4fd1" stroke-width="2" style="cursor:move"/>`);
     const g = geom(sl);
     if (g) for (const [end, p] of [['a1', g.P[0]], ['a2', g.P[g.P.length - 1]]]){
-      const x = X(p.x), y = Y(p.y);
+      const x = X(p.x), y = Y(p.y), bout = byId(end === 'a1' ? sl.from : sl.to);
+      if (bout?.type === 'vide'){                       // extrémité libre : rond à déplacer (le déposer sur un appareil la rattache)
+        s += `<circle data-kind="videend" data-id="${bout.id}" cx="${x}" cy="${y}" r="7" fill="#fff" stroke="#1f4fd1" stroke-width="2.2" style="cursor:grab"><title>Glisser pour déplacer le bout de la liaison · le déposer sur un appareil le rattache</title></circle>`;
+        continue;
+      }
       s += `<path data-kind="end" data-id="${sl.id}" data-end="${end}" d="M${x} ${y - 7} L${x + 7} ${y} L${x} ${y + 7} L${x - 7} ${y} Z" fill="#1f4fd1" stroke="#fff" stroke-width="1.5" style="cursor:grab"><title>Glisser pour changer le point d'accroche · double-clic : automatique</title></path>`;
     }
   }
@@ -1063,7 +1118,7 @@ function infoData(){
   const groups = {};
   // Une ligne par type d'appareil, voyant, pose et référence
   const order = Object.keys(TYPES);
-  for (const it of doc.items.filter(i => i.type !== 'trou' && i.type !== 'sortie')){
+  for (const it of doc.items.filter(i => i.type !== 'trou' && i.type !== 'sortie' && i.type !== 'vide')){
     const po = poseOf(it), ref = (it.ref || '').trim();
     const nom = TYPES[it.type].nom + (hasVoyant(it) ? ' à voyant' : '') + (po ? ', ' + po.court : '') + (ref ? ' — réf. ' + ref : '');
     (groups[nom] ||= {k:order.indexOf(it.type), l:[]}).l.push(it.label);
@@ -2108,7 +2163,7 @@ function mountProps(o){
     ? '<ul class="help"><li>Amenez-le contre une goulotte : il s\'y accole et glisse ensuite le long.</li></ul>' : '';
   const a = byId(l.from), b = byId(l.to), top = onTop(o);
   return `<h2>${top ? 'Sur la goulotte' : 'Contre la goulotte'}</h2>
-    <p style="margin:0 0 6px">Goulotte ${esc(a?.label)} → ${esc(b?.label)}, à <b>${fmt(o.mount.s)} cm</b> de ${esc(a?.label)}${top ? ' (clipsé dessus)' : ''}.</p>
+    <p style="margin:0 0 6px">Goulotte ${esc(nomBout(a))} → ${esc(nomBout(b))}, à <b>${fmt(o.mount.s)} cm</b> de ${esc(nomBout(a))}${top ? ' (clipsé dessus)' : ''}.</p>
     <ul class="help"><li>Glissez l'appareil : il se déplace le long de la goulotte, qui ne bouge pas. Passez-le de l'autre côté pour changer de côté.</li>
       ${top ? '' : '<li>Les fils passent par un trou percé dans le flanc de la goulotte.</li>'}</ul>
     ${o.type === 'sortie' ? '' : '<div class="btns"><button class="btn" data-a="unmount">Décoller de la goulotte</button></div>'}`;
@@ -2180,7 +2235,7 @@ function renderProps(){
       <ul class="help"><li>X et Y sont mesurés au centre de l'appareil, depuis le coin bas gauche.</li></ul>`;
   } else if (k === 'link'){
     const a = byId(o.from), b = byId(o.to);
-    P.innerHTML = `<h2>Liaison ${esc(a?.label)} → ${esc(b?.label)}</h2>
+    P.innerHTML = `<h2>Liaison ${esc(nomBout(a))} → ${esc(nomBout(b))}</h2>
       ${selectField('Type','kind',Object.entries(KINDS).map(([v,t]) => [v,t.nom]),o.kind)}
       ${selectField(GLT(o.kind) ? 'Dimensions (mm)' : o.kind === 'cable' ? 'Référence' : 'Diamètre (mm)','dim',KINDS[o.kind].dims.map(v => [v,v]),o.dim)}
       <h2>Conducteurs</h2>
@@ -2203,8 +2258,8 @@ function renderProps(){
       <div class="btns"><button class="btn" data-a="top">Passer dessus</button><button class="btn" data-a="bottom">Passer dessous</button></div>
       <h2>Accroche aux appareils</h2>
       <div class="row2">
-        ${selectField('Départ (' + esc(a?.label) + ')','a1',anchorOpts(a,o.a1),sideOf(a,o.a1))}
-        ${selectField('Arrivée (' + esc(b?.label) + ')','a2',anchorOpts(b,o.a2),sideOf(b,o.a2))}
+        ${selectField('Départ (' + esc(nomBout(a)) + ')','a1',anchorOpts(a,o.a1),sideOf(a,o.a1))}
+        ${selectField('Arrivée (' + esc(nomBout(b)) + ')','a2',anchorOpts(b,o.a2),sideOf(b,o.a2))}
       </div>
       <ul class="help"><li>Ou glissez les losanges bleus autour de l'appareil. Double-clic sur un losange : retour en automatique.</li></ul>
       <h2>Tracé</h2>
@@ -2336,7 +2391,7 @@ function save(){ try { localStorage.setItem(STORE, JSON.stringify(doc)); } catch
 function cleanControls(){
   for (const i of doc.items) for (const k of ['controls', 'controls2']) if (i[k]) i[k] = i[k].filter(id => { const t = byId(id); return t && isTarget(t) && t.id !== i.id; });
 }
-function commit(){ cleanControls(); syncMounts(); save(); render(); renderInfo(); }
+function commit(){ purgeVides(); cleanControls(); syncMounts(); save(); render(); renderInfo(); }
 function setSel(id){ const had = multi.size; multi.clear(); selPt = null; if (sel !== id || had){ sel = id; renderProps(); } }
 function nextLabel(type){
   const pre = TYPES[type].pre;
@@ -2351,7 +2406,9 @@ function deleteSel(){
   const o = byId(sel); if (!o) return;
   const k = kindOf(o);
   if (k === 'item'){
-    doc.items = doc.items.filter(i => i !== o); doc.links = doc.links.filter(l => l.from !== o.id && l.to !== o.id);
+    if (o.type === 'vide') doc.links = doc.links.filter(l => l.from !== o.id && l.to !== o.id);        // supprimer une extrémité libre supprime sa liaison
+    else detacherLiaisons([o.id]);                                                                      // sinon les liaisons restent, dans le vide
+    doc.items = doc.items.filter(i => i !== o);
     for (const i of doc.items) for (const k of ['controls', 'controls2']) if (i[k]) i[k] = i[k].filter(id => id !== o.id);
   }
   if (k === 'link') doc.links = doc.links.filter(l => l !== o);
@@ -2363,8 +2420,10 @@ function deleteSel(){
 const selIds = () => multi.size ? [...multi] : (sel && ['item', 'text'].includes(kindOf(byId(sel))) ? [sel] : []);
 function deleteIds(ids){
   const set = new Set(ids);
+  const videsSupprimes = new Set(ids.filter(i => byId(i)?.type === 'vide'));
+  detacherLiaisons(ids.filter(i => !videsSupprimes.has(i)));                    // les liaisons des appareils supprimés restent, dans le vide
   doc.items = doc.items.filter(i => !set.has(i.id)); doc.texts = doc.texts.filter(t => !set.has(t.id));
-  doc.links = doc.links.filter(l => !set.has(l.from) && !set.has(l.to));
+  doc.links = doc.links.filter(l => !videsSupprimes.has(l.from) && !videsSupprimes.has(l.to));
   for (const i of doc.items) for (const k of ['controls', 'controls2']) if (i[k]) i[k] = i[k].filter(id => !set.has(id));
   sel = null; multi.clear(); commit(); renderProps();
 }
@@ -2411,7 +2470,7 @@ function alignSel(how){
   commit(); renderProps();
 }
 function setTool(t){
-  tool = t; pending = null; pendingDim = null;
+  tool = t; pending = null; pendingDim = null; purgeVides();
   if (t.startsWith('link:')){ linkKind = t.slice(5); fillDefDim(); }
   document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
   render();
@@ -2419,7 +2478,7 @@ function setTool(t){
 function renderStatus(){
   let msg = isEnc() ? 'Sélection : cliquez une boîte pour choisir son appareillage, glissez pour déplacer.' : 'Sélection : cliquez un élément pour le modifier, glissez pour déplacer.';
   if (tool.startsWith('place:')) msg = `Cliquez sur la maquette pour placer : ${TYPES[tool.slice(6)].nom}. Échap pour finir.`;
-  if (tool.startsWith('link:')) msg = pending ? `Points de passage : cliquez sur la maquette. Terminez sur l'appareil d'arrivée, ou sur une liaison de même nature pour faire un T. Échap annule.` : `${KINDS[linkKind].nom} : cliquez l'appareil de départ, ou une liaison de même nature pour partir en T.`;
+  if (tool.startsWith('link:')) msg = pending ? `Points de passage : cliquez sur la maquette. Terminez sur l'appareil d'arrivée, ou sur une liaison de même nature pour faire un T. Double-clic ou Entrée : finir la liaison dans le vide. Échap annule.` : `${KINDS[linkKind].nom} : cliquez l'appareil de départ, une liaison de même nature pour partir en T, ou dans le vide pour partir de nulle part.`;
   if (tool === 'dim') msg = pendingDim ? 'Cliquez le second point de la cote.' : 'Cliquez le premier point de la cote (accroche au centre des appareils).';
   if (tool === 'text') msg = 'Cliquez où placer le texte.';
   document.getElementById('stTool').textContent = msg;
@@ -2474,6 +2533,8 @@ svg.addEventListener('pointerdown', e => {
       const l = byId(id), end = t.dataset.end; pushHist();
       if (dbl){ l[end] = null; commit(); renderProps(); return; }
       drag = {t:'end', l, end, it:byId(end === 'a1' ? l.from : l.to)};
+    } else if (kind === 'videend'){                // bout libre d'une liaison : on le saisit comme un appareil
+      const o = byId(id); pushHist(); drag = {t:'move', o, dx:0, dy:0, h:true};
     } else if (kind === 'dimpt'){
       pushHist(); drag = {t:'dimpt', d:byId(id), end:t.dataset.end};
     } else if ((kind === 'item' || kind === 'text') && multi.has(id)){
@@ -2523,12 +2584,18 @@ svg.addEventListener('pointerdown', e => {
       if (!pending){ pending = {from:id, pts:[]}; }
       else if (id !== pending.from){
         pushHist();
-        const l = {id:newId(), from:pending.from, to:id, kind:linkKind, dim:document.getElementById('defDim').value, wires:W(Math.max(1, +document.getElementById('defN').value || 3), document.getElementById('defSec').value), pts:pending.pts, label:true};
+        const l = nouvelleLiaison(pending.from, id, pending.pts);
         doc.links.push(l); pending = null; sel = l.id; commit(); renderProps(); return;
       }
     } else if (pending){
+      const dernier = pending.pts.length ? pending.pts[pending.pts.length - 1] : null;
+      if (dbl && dernier && Math.hypot(sc.x - dernier.x, sc.y - dernier.y) < 1){      // double-clic dans le vide : la liaison se termine ici, sans appareil
+        pending.pts.pop(); terminerDansLeVide(dernier); return;
+      }
       const prev = pending.pts.length ? pending.pts[pending.pts.length - 1] : byId(pending.from);
       pending.pts.push(e.shiftKey ? ortho(sc, prev) : sc);
+    } else if (!kind){                                              // premier clic dans le vide : la liaison part de nulle part
+      pushHist(); const v = newVide(sc); pending = {from:v.id, pts:[]};
     }
     render(); return;
   }
@@ -2593,6 +2660,7 @@ svg.addEventListener('pointerup', e => {
   }
   if (drag){
     const d = drag, wasEnd = d.t === 'end' || d.t === 'labang'; drag = null;
+    if (d.t === 'move' && d.o.type === 'vide' && rattacherVide(d.o)){ commit(); renderProps(); return; }   // bout libre déposé sur un appareil : la liaison s'y rattache
     // Appareil lâché contre une goulotte : il s'y accole (il glissera ensuite le long)
     let fixed = null;
     if (d.t === 'move' && d.h && d.o.x !== undefined && !d.o.mount && MOUNTABLE(d.o) && !isEnc(d.o)){
@@ -2640,7 +2708,8 @@ document.addEventListener('keydown', e => {
   const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing){ e.preventDefault(); undo(); return; }
   if (typing) return;
-  if (e.key === 'Escape'){ if (pending || pendingDim){ pending = null; pendingDim = null; render(); } else { setTool('select'); setSel(null); render(); } }
+  if (e.key === 'Enter' && pending && hover){ e.preventDefault(); terminerDansLeVide(hover); return; }       // Entrée : la liaison en cours se termine dans le vide
+  if (e.key === 'Escape'){ if (pending || pendingDim){ pending = null; pendingDim = null; purgeVides(); save(); render(); } else { setTool('select'); setSel(null); render(); } }
   const ctrl = e.ctrlKey || e.metaKey;
   if (e.key === 'Delete' || e.key === 'Backspace'){
     e.preventDefault();

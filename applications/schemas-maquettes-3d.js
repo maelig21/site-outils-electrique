@@ -219,7 +219,7 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
 
     // appareillage
     for (const it of doc.items) {
-      if (it.type === 'te' || it.type === 'fin') continue;
+      if (it.type === 'te' || it.type === 'fin' || it.type === 'vide') continue;
       const i = panAt(it.x, it.y), enc = pans[i].mode === 'encastre', g = new T.Group();
       const F = frame({ x: it.x, y: it.y }, i); g.applyMatrix4(new T.Matrix4().makeBasis(F.ex, F.ey, F.n).setPosition(F.pos));
       let lift = 0;
