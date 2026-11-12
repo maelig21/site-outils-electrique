@@ -444,7 +444,7 @@
     $('#e-quitter').onclick = deconnecter;
     $('#e-mdp').onclick = changerMdp;
     racine.querySelectorAll('.espace-onglets button').forEach(b => b.onclick = () => { onglet = b.dataset.o; voir = null; dessiner(); });
-    if (formateur && onglet === 'grilles') { $('#espace-corps').innerHTML = '<iframe src="applications/grilles.html" title="Grilles d évaluation" style="width:100%;height:calc(100vh - 230px);min-height:620px;border:0;border-radius:10px;background:#fff"></iframe>'; }
+    if (formateur && onglet === 'grilles') { $('#espace-corps').innerHTML = '<iframe src="applications/grilles.html" title="Grilles d évaluation" style="position:fixed;top:var(--h);left:0;width:100%;height:calc(100% - var(--h));border:0;z-index:5;background:#fff"></iframe>'; }
     else if (formateur && onglet === 'gestion') { if (voir) dessinerFichiers(voir.id, voir.nom, false); else action(async () => { await chargerGestion(); dessinerGestion(); }); }
     else dessinerFichiers(profil.id, null, true);
     if (message) signaler(message.texte, message.erreur);
@@ -456,6 +456,12 @@
     location.hash = '#espace';
     if (onglet === 'grilles' && racine.querySelector('iframe')) return;      // déjà ouvert : la page des grilles reçoit l'événement elle-même
     onglet = 'grilles'; voir = null; dessiner();
+  });
+
+  // L'onglet des grilles occupe tout l'écran : sa page demande ici de revenir à l'espace formateur
+  window.addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data || e.data.mev !== 'espace-onglet' || !profil) return;
+    onglet = e.data.onglet === 'gestion' ? 'gestion' : 'fichiers'; voir = null; dessiner();
   });
 
   function dessinerConnexion() {

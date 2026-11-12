@@ -16,7 +16,7 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--texte);background:#f4f5f6;font-size:15px;line-height:1.35}
-.page{max-width:1100px;margin:0 auto;padding:0 12px 40px;background:#fff;min-height:100vh}
+.page{max-width:1500px;margin:0 auto;padding:0 12px 40px;background:#fff;min-height:100vh}
 button,select,input,textarea{font-family:inherit;font-size:inherit}
 [hidden]{display:none!important}
 #bar{position:sticky;top:0;z-index:50;background:var(--bleu);color:#fff;padding:8px 12px;margin:0 -12px;border-bottom:4px solid var(--jaune);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
@@ -157,6 +157,7 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
  <h1>Grilles d'évaluation pratique</h1>
  <p class="hint">Espace formateur : ces grilles et les évaluations des apprentis ne sont visibles que de vous. Pour créer une grille à partir d'une maquette, ouvrez-la dans « Schémas de maquettes » puis utilisez « Envoyer vers une grille d'évaluation ».</p>
  <div class="toolbar">
+  <button type="button" class="btn sec" id="bEspace" hidden>&larr; Espace formateur</button>
   <button type="button" class="btn" id="bImport">Importer une grille (.json)</button>
   <input type="file" id="fImport" accept=".json,application/json" hidden>
   <span id="etatListe" class="hint"></span>
@@ -643,6 +644,7 @@ async function enregistrerGrille() {
   } catch (e) { alert('Enregistrement impossible : ' + confirmerErreur(e)); }
 }
 // ------------------------------------------------------------------ branchements
+if (window.parent !== window) { $('bEspace').hidden = false; $('bEspace').onclick = () => window.parent.postMessage({ mev: 'espace-onglet', onglet: 'fichiers' }, location.origin); }
 $('bImport').onclick = () => $('fImport').click();
 $('fImport').onchange = e => { if (e.target.files[0]) importer(e.target.files[0]); e.target.value = ''; };
 $('bRetour').onclick = async () => { await enregistrer(); await enCours; $('vueGrille').hidden = true; $('vueListe').hidden = false; document.title = 'Grilles d\'évaluation'; chargerListe().catch(() => {}); };

@@ -383,6 +383,7 @@ async function enregistrerGrille() {
   } catch (e) { alert('Enregistrement impossible : ' + confirmerErreur(e)); }
 }
 // ------------------------------------------------------------------ branchements
+if (window.parent !== window) { $('bEspace').hidden = false; $('bEspace').onclick = () => window.parent.postMessage({ mev: 'espace-onglet', onglet: 'fichiers' }, location.origin); }
 $('bImport').onclick = () => $('fImport').click();
 $('fImport').onchange = e => { if (e.target.files[0]) importer(e.target.files[0]); e.target.value = ''; };
 $('bRetour').onclick = async () => { await enregistrer(); await enCours; $('vueGrille').hidden = true; $('vueListe').hidden = false; document.title = 'Grilles d\'évaluation'; chargerListe().catch(() => {}); };
