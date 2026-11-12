@@ -185,6 +185,10 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
   <input type="file" id="fPlan" accept="image/*" hidden>
   <button type="button" class="btn sec" id="bPrint">Imprimer / PDF</button>
  </div>
+ <details id="mails" class="pliant noprint" hidden><summary>E-mails des élèves de la classe</summary>
+  <p class="hint">Saisissez ou collez l'adresse de chaque élève : elle est enregistrée toute seule et servira pour l'envoi des grilles.</p>
+  <div class="wrap"><table id="mtab" style="min-width:0"><thead><tr><th class="crith">Élève</th><th class="crith">Adresse e-mail</th></tr></thead><tbody></tbody></table></div>
+ </details>
  <div class="toolbar noprint" id="barreMail" hidden>
   <label for="emailEleve">E-mail de l'élève&nbsp;:</label>
   <input type="email" id="emailEleve" placeholder="prenom.nom@…" autocomplete="off" style="padding:8px;border:2px solid var(--bleu);border-radius:6px;min-height:40px;min-width:280px">

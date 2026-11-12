@@ -190,6 +190,10 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
   <input type="file" id="fPlan" accept="image/*" hidden>
   <button type="button" class="btn sec" id="bPrint">Imprimer / PDF</button>
  </div>
+ <details id="mails" class="pliant noprint" hidden><summary>E-mails des élèves de la classe</summary>
+  <p class="hint">Saisissez ou collez l'adresse de chaque élève : elle est enregistrée toute seule et servira pour l'envoi des grilles.</p>
+  <div class="wrap"><table id="mtab" style="min-width:0"><thead><tr><th class="crith">Élève</th><th class="crith">Adresse e-mail</th></tr></thead><tbody></tbody></table></div>
+ </details>
  <div class="toolbar noprint" id="barreMail" hidden>
   <label for="emailEleve">E-mail de l'élève&nbsp;:</label>
   <input type="email" id="emailEleve" placeholder="prenom.nom@…" autocomplete="off" style="padding:8px;border:2px solid var(--bleu);border-radius:6px;min-height:40px;min-width:280px">
@@ -427,7 +431,7 @@ function remplirEleves() {
   const se = $('selEleve'); se.innerHTML = '';
   const o0 = el('option', null, '— choisir l\'élève —'); o0.value = ''; se.appendChild(o0);
   apprenants.filter(a => a.groupe_id === $('selClasse').value).forEach(a => { const o = el('option', null, a.nom_affiche); o.value = a.id; se.appendChild(o); });
-  se.value = ''; recap();
+  se.value = ''; recap(); chargerMails();
 }
 function blanc() {
   const r = { lv: {}, elim: false, absent: false, fields: {}, rem: '', photos: [] };
@@ -772,6 +776,30 @@ async function envoyerMail() {
     cur.envoye = new Date().toISOString(); st.dataset.fige = ''; await enregistrer(); majMail(); etat('Grille envoyée à ' + v + ' ✓');
   } catch (e) { st.textContent = 'Envoi impossible : ' + confirmerErreur(e); st.style.color = '#b00020'; setTimeout(() => { st.style.color = ''; st.dataset.fige = ''; majMail(); }, 8000); }
   majMail();
+}
+// ------------------------------------------------------------------ adresses mail de toute la classe (saisie en une fois)
+async function chargerMails() {
+  const d = $('mails'), tb = document.querySelector('#mtab tbody'), cls = $('selClasse').value;
+  const liste = apprenants.filter(a => a.groupe_id === cls);
+  d.hidden = !liste.length; tb.innerHTML = ''; if (!liste.length) return;
+  let rows = []; try { rows = await api('/rest/v1/apprenants_mails?select=apprenant_id,email'); } catch (e) { /* table absente ou vide */ }
+  const par = {}; rows.forEach(r => { par[r.apprenant_id] = r.email; });
+  liste.forEach(a => {
+    const tr = document.createElement('tr'), td1 = el('td', null, a.nom_affiche), td2 = el('td'), i = document.createElement('input');
+    i.type = 'email'; i.value = par[a.id] || ''; i.placeholder = 'prenom.nom@…'; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Adresse de ' + a.nom_affiche); i.style.cssText = 'width:100%;padding:6px 8px;border:1px solid #8a8a8a;border-radius:4px;font-size:14px';
+    i.onchange = async () => {
+      const v = i.value.trim();
+      if (v && !mailOk(v)) { i.style.borderColor = '#b00020'; return; }
+      i.style.borderColor = '#8a8a8a';
+      try {
+        if (v) await api('/rest/v1/apprenants_mails?on_conflict=apprenant_id', { methode: 'POST', corps: { apprenant_id: a.id, formateur_id: EspaceFichiers.uid(), email: v, maj: new Date().toISOString() }, entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+        else await api('/rest/v1/apprenants_mails?apprenant_id=eq.' + a.id, { methode: 'DELETE' });
+        i.style.borderColor = '#1d6b2f'; setTimeout(() => { i.style.borderColor = '#8a8a8a'; }, 1200);
+        if (eleve === a.id) chargerEmail();
+      } catch (e) { i.style.borderColor = '#b00020'; i.title = confirmerErreur(e); }
+    };
+    td2.appendChild(i); tr.append(td1, td2); tb.appendChild(tr);
+  });
 }
 // ------------------------------------------------------------------ branchements
 if (window.parent !== window) { $('bEspace').hidden = false; $('bEspace').onclick = () => window.parent.postMessage({ mev: 'espace-onglet', onglet: 'fichiers' }, location.origin); }
