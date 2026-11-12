@@ -321,7 +321,7 @@ async function urlPhoto(chemin) {
   return (blobUrls[chemin] = URL.createObjectURL(b));
 }
 function dessinerPhotos() {
-  const P = $('photos'); P.innerHTML = '';
+  const P = $('photos'); P.innerHTML = ''; $('figPhoto').classList.toggle('sans', !arr(cur.photos).length);
   arr(cur.photos).forEach(chemin => {
     const f = el('div', 'photo charge', 'Chargement…'); P.appendChild(f);
     urlPhoto(chemin).then(u => {

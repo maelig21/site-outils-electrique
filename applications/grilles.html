@@ -121,6 +121,11 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
 .ed-g{display:grid;gap:8px;margin:10px 0}
 .ed-g label{font-size:12px;font-weight:bold;color:var(--bleu);display:flex;flex-direction:column;gap:3px}
 .ed-tot{font-size:18px;font-weight:bold;color:var(--bleu);margin:10px 0}
+.figures{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;align-items:flex-start}
+.fig{flex:1 1 340px;min-width:0}
+.fig h3{font-size:13px;color:var(--bleu);margin:0 0 6px;text-transform:uppercase;letter-spacing:.3px}
+.fig .planbtn img{width:100%}
+.fig .photos{flex-direction:column;margin:0 0 8px}.fig .photo{width:100%}.fig .photo img{height:auto;max-height:420px;object-fit:contain;background:#f3f6f8}
 .imprim-seul{display:none}
 @media (max-width:640px){body{font-size:14px}.btn{padding:8px 10px}}
 @media print{
@@ -147,7 +152,8 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
  .elim{margin-top:8px;padding:5px 8px;font-size:9pt}
  #foot{font-size:14pt;margin-top:8px;padding:6px 10px;break-inside:avoid}
  textarea#rem{border:1px solid #999;min-height:0;font-size:9pt}
- .photo{width:48%;break-inside:avoid}.photo img{height:auto;max-height:70mm}.photo button{display:none}
+ .figures{flex-wrap:nowrap;gap:8px;margin:6px 0}.fig{flex:1 1 50%}.fig h3{font-size:8.5pt;margin-bottom:3px}.fig.sans{display:none}
+ .fig .planbtn{border:0}.fig .planbtn img,.fig .photo img{max-height:95mm;width:100%;height:auto;object-fit:contain}.fig .photo{border:0;break-inside:avoid}.photo button{display:none}
 }
 </style>
 </head>
@@ -189,22 +195,26 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
  <h1 id="titre"></h1>
  <div class="entete" id="entete"></div>
  <p class="consigne" id="consigne"></p>
- <details id="plan" class="pliant noprint" hidden><summary>Voir le plan de la maquette</summary>
-  <button type="button" id="planBtn" class="planbtn" title="Agrandir le plan" aria-label="Agrandir le plan"><img id="planImg" alt="Plan de la maquette"></button>
-  <p class="hint" style="text-align:center">Cliquez sur le plan pour l'agrandir.</p></details>
+ <div class="figures">
+  <div class="fig" id="plan" hidden>
+   <h3>Plan de la maquette</h3>
+   <button type="button" id="planBtn" class="planbtn" title="Agrandir le plan" aria-label="Agrandir le plan"><img id="planImg" alt="Plan de la maquette"></button>
+  </div>
+  <div class="fig" id="figPhoto">
+   <h3>Photo de l'installation</h3>
+   <div class="photos" id="photos"></div>
+   <div class="toolbar noprint">
+    <button type="button" class="btn sec" id="bPhoto">Prendre / ajouter une photo</button>
+    <input type="file" id="fPhoto" accept="image/*" capture="environment" multiple hidden>
+   </div>
+  </div>
+ </div>
  <p class="explic" id="explic"></p>
  <div class="wrap"><table id="grid"><thead></thead><tbody></tbody></table></div>
  <div class="elim"><label><input type="checkbox" id="elim"><span id="elimTxt"></span></label></div>
  <div id="foot"><span id="fTot"></span><span id="fNote"></span><span id="fCap" class="badge" hidden>plafonné</span></div>
  <h2>Remarques</h2>
  <textarea id="rem" placeholder="Remarques sur le travail de l'élève…" aria-label="Remarques"></textarea>
- <h2>Photos de l'installation</h2>
- <div class="toolbar noprint">
-  <button type="button" class="btn sec" id="bPhoto">Prendre / ajouter une photo</button>
-  <input type="file" id="fPhoto" accept="image/*" capture="environment" multiple hidden>
-  <span class="hint">Sur tablette ou téléphone, le bouton ouvre l'appareil photo.</span>
- </div>
- <div class="photos" id="photos"></div>
  <details id="recap"><summary>Récap de la classe</summary>
   <div class="wrap"><table id="rtab"><thead><tr><th class="crith">Élève</th><th>Total /<span class="nm"></span></th><th>Note /20</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
   <div class="row-actions"><button type="button" class="btn sec" id="bCopy">Copier</button><span id="copied" aria-live="polite"></span></div>
@@ -587,7 +597,7 @@ async function urlPhoto(chemin) {
   return (blobUrls[chemin] = URL.createObjectURL(b));
 }
 function dessinerPhotos() {
-  const P = $('photos'); P.innerHTML = '';
+  const P = $('photos'); P.innerHTML = ''; $('figPhoto').classList.toggle('sans', !arr(cur.photos).length);
   arr(cur.photos).forEach(chemin => {
     const f = el('div', 'photo charge', 'Chargement…'); P.appendChild(f);
     urlPhoto(chemin).then(u => {
