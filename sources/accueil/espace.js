@@ -132,7 +132,6 @@
   function autorise(id) {
     if (id === 'espace') return true;
     if (!pret || !profil) return false;
-    if (id === 'grilles') return profil.role === 'formateur';      // espace formateur : jamais proposé aux apprenants
     if (!APPS.some(a => a[0] === id) || profil.role !== 'apprenant') return true;
     const l = profil.groupes && profil.groupes.applications;
     return !Array.isArray(l) || l.includes(id);
@@ -148,7 +147,7 @@
   }
   function appliquerAcces() {
     publierAcces();
-    [['accueil'], ['grilles']].concat(APPS).forEach(([id]) => {
+    [['accueil']].concat(APPS).forEach(([id]) => {
       const ok = autorise(id);
       document.querySelectorAll('nav button[data-aller="' + id + '"]').forEach(b => { b.hidden = !ok; b.style.display = ok ? '' : 'none'; });
       document.querySelectorAll('.carte .bouton[data-aller="' + id + '"]').forEach(b => { const c = b.closest('.carte'); if (c) c.style.display = ok ? '' : 'none'; });
@@ -167,15 +166,24 @@
         <p class="intro">${echap(profil.nom_affiche)}${profil.groupes ? ' · groupe ' + echap(profil.groupes.nom) : ''}</p></div>
         <div class="espace-actions"><button class="e-btn" id="e-mdp">Changer mon mot de passe</button><button class="e-btn" id="e-quitter">Se déconnecter</button></div></div>
       <div id="espace-msg" class="espace-msg"></div>
-      ${formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet === 'fichiers'}">Mes fichiers</button><button data-o="gestion" aria-current="${onglet === 'gestion'}">Groupes et apprenants</button></div>` : ''}
+      ${formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet === 'fichiers'}">Mes fichiers</button><button data-o="gestion" aria-current="${onglet === 'gestion'}">Groupes et apprenants</button><button data-o="grilles" aria-current="${onglet === 'grilles'}">Grilles d'évaluation</button></div>` : ''}
       <div id="espace-corps"></div>`;
     $('#e-quitter').onclick = deconnecter;
     $('#e-mdp').onclick = changerMdp;
     racine.querySelectorAll('.espace-onglets button').forEach(b => b.onclick = () => { onglet = b.dataset.o; voir = null; dessiner(); });
-    if (formateur && onglet === 'gestion') { if (voir) dessinerFichiers(voir.id, voir.nom, false); else action(async () => { await chargerGestion(); dessinerGestion(); }); }
+    if (formateur && onglet === 'grilles') { $('#espace-corps').innerHTML = '<iframe src="applications/grilles.html" title="Grilles d évaluation" style="width:100%;height:calc(100vh - 230px);min-height:620px;border:0;border-radius:10px;background:#fff"></iframe>'; }
+    else if (formateur && onglet === 'gestion') { if (voir) dessinerFichiers(voir.id, voir.nom, false); else action(async () => { await chargerGestion(); dessinerGestion(); }); }
     else dessinerFichiers(profil.id, null, true);
     if (message) signaler(message.texte, message.erreur);
   }
+
+  // « Envoyer vers une grille d'évaluation » (Schémas de maquettes) : on ouvre l'onglet des grilles de l'espace formateur
+  window.addEventListener('storage', e => {
+    if (e.key !== 'mev:grille-ouvrir' || !e.newValue || !profil || profil.role !== 'formateur') return;
+    location.hash = '#espace';
+    if (onglet === 'grilles' && racine.querySelector('iframe')) return;      // déjà ouvert : la page des grilles reçoit l'événement elle-même
+    onglet = 'grilles'; voir = null; dessiner();
+  });
 
   function dessinerConnexion() {
     racine.innerHTML = `

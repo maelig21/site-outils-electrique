@@ -3224,7 +3224,9 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
   async function planJpeg(){
     try {
       await ensureVue3d();
-      const blob = await sheetPng(1.3, 0), url = URL.createObjectURL(blob);
+      const keep = doc.layout === undefined ? undefined : JSON.stringify(doc.layout);
+      let blob; try { ensureLayout(); applyPreset('dessous'); blob = await sheetPng(1.3, 0); } finally { doc.layout = keep === undefined ? undefined : JSON.parse(keep); }
+      const url = URL.createObjectURL(blob);
       return await new Promise(ok => { const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0); URL.revokeObjectURL(url); ok(cv.toDataURL('image/jpeg', .82)); }; im.onerror = () => ok(null); im.src = url; });
     } catch(e){ return null; }
   }
@@ -3286,7 +3288,7 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
       const r = await EspaceFichiers.api('/rest/v1/grilles', { methode: 'POST', corps: { formateur_id: EspaceFichiers.uid(), titre: g.titre, data: g }, entetes: { Prefer: 'return=representation' } });
       try { localStorage.setItem('mev:grille-ouvrir', r[0].id); } catch(e){}
       let dans = false; try { dans = window.parent !== window && window.parent.location.hash !== undefined; } catch(e){}
-      if (dans) window.parent.location.hash = '#grilles'; else window.open('grilles.html', '_blank');
+      if (dans) window.parent.location.hash = '#espace'; else window.open('grilles.html', '_blank');
     } catch(e){
       alert(/grilles/.test(e.message || '') ? 'La base n\'est pas à jour : lancez dans Supabase (SQL Editor) la dernière partie de supabase/schema.sql (grilles d\'évaluation).' : 'Envoi impossible : ' + (e.message || e));
     } finally { b.disabled = false; b.textContent = txt; }
