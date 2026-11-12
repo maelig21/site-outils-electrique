@@ -138,7 +138,7 @@ function ouvrir(g) {
   const o0 = el('option', null, '— choisir la classe —'); o0.value = ''; sc.appendChild(o0);
   groupes.forEach(x => { const o = el('option', null, x.nom); o.value = x.id; sc.appendChild(o); });
   const derniere = (() => { try { return localStorage.getItem('mev:grille-classe'); } catch (e) { return null; } })();
-  const attr = classesDe(G); sc.value = attr.includes(derniere) ? derniere : (attr.length ? attr[0] : (groupes.some(x => x.id === derniere) ? derniere : (groupes.length === 1 ? groupes[0].id : '')));
+  const cg = classeDe(G); sc.value = cg || ''; sc.hidden = $('lblClasse').hidden = !!cg;      // la classe est celle de la grille ; sans classe attribuée, le choix ici l'attribue
   remplirEleves(); eleve = null; cur = blanc(); evalExiste = false; remplirFormulaire(); majAffichage();
 }
 function remplirEleves() {
@@ -433,7 +433,7 @@ if (window.parent !== window) { $('bEspace').hidden = false; $('bEspace').onclic
 $('bImport').onclick = () => $('fImport').click();
 $('fImport').onchange = e => { if (e.target.files[0]) importer(e.target.files[0]); e.target.value = ''; };
 $('bRetour').onclick = async () => { await enregistrer(); await enCours; $('vueGrille').hidden = true; $('vueListe').hidden = false; document.title = 'Grilles d\'évaluation'; chargerListe().catch(() => {}); };
-$('selClasse').onchange = async () => { try { localStorage.setItem('mev:grille-classe', $('selClasse').value); } catch (e) { /* rien */ } await enregistrer(); await enCours; remplirEleves(); eleve = null; cur = blanc(); remplirFormulaire(); majAffichage(); etat(''); };
+$('selClasse').onchange = async () => { if ($('selClasse').value && !classeDe(G)) { await attribuer(G, $('selClasse').value); $('selClasse').hidden = $('lblClasse').hidden = true; } try { localStorage.setItem('mev:grille-classe', $('selClasse').value); } catch (e) { /* rien */ } await enregistrer(); await enCours; remplirEleves(); eleve = null; cur = blanc(); remplirFormulaire(); majAffichage(); etat(''); };
 $('selEleve').onchange = () => choisirEleve($('selEleve').value);
 $('bEdit').onclick = editer;
 $('bPlan').onclick = () => $('fPlan').click();
