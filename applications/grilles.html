@@ -106,6 +106,18 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
 #recap tr.moy td{background:var(--gris);font-weight:bold;cursor:default}
 .row-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #copied{font-size:13px;color:#1d6b2f;font-weight:bold}
+.ed-sec{border:1px solid var(--gris-f);border-radius:8px;margin:12px 0;padding:10px;background:#fafafa}
+.ed-sec .ed-t{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ed-sec input[type=text],.ed-sec textarea,.ed-g input,.ed-g textarea{padding:6px 8px;border:1px solid #8a8a8a;border-radius:4px;width:100%;font-size:14px}
+.ed-sec .ed-t input[type=text]{flex:1;min-width:200px;font-weight:bold}
+.ed-c{display:flex;gap:6px;align-items:flex-start;margin:6px 0}
+.ed-c textarea{flex:1;min-height:38px;resize:vertical}
+.ed-c input[type=number]{width:70px;flex:none;padding:6px;border:1px solid #8a8a8a;border-radius:4px}
+.ed-b{border:1px solid var(--bleu);background:#fff;color:var(--bleu);border-radius:5px;min-width:32px;min-height:32px;cursor:pointer;font-weight:bold}
+.ed-b.x{color:#b00020;border-color:#b00020}
+.ed-g{display:grid;gap:8px;margin:10px 0}
+.ed-g label{font-size:12px;font-weight:bold;color:var(--bleu);display:flex;flex-direction:column;gap:3px}
+.ed-tot{font-size:18px;font-weight:bold;color:var(--bleu);margin:10px 0}
 .imprim-seul{display:none}
 @media (max-width:640px){body{font-size:14px}.btn{padding:8px 10px}}
 @media print{
@@ -161,10 +173,12 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
   <label for="selEleve">Élève&nbsp;:</label><select id="selEleve" aria-label="Élève"></select>
   <span id="etat" aria-live="polite"></span>
   <span style="flex:1"></span>
+  <button type="button" class="btn sec" id="bEdit" title="Modifier les critères, les points et les titres de cette grille">Modifier la grille</button>
   <button type="button" class="btn sec" id="bPlan" title="Ajouter ou remplacer l'image du plan de la maquette">Plan…</button>
   <input type="file" id="fPlan" accept="image/*" hidden>
   <button type="button" class="btn sec" id="bPrint">Imprimer / PDF</button>
  </div>
+ <div id="corps">
  <div id="alert" role="alert"></div>
  <h1 id="titre"></h1>
  <div class="entete" id="entete"></div>
@@ -190,6 +204,8 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
   <div class="row-actions"><button type="button" class="btn sec" id="bCopy">Copier</button><span id="copied" aria-live="polite"></span></div>
   <p class="hint">« Copier » place un tableau (colonnes séparées par des tabulations) dans le presse-papiers : à coller dans Excel. Cliquer sur une ligne ouvre l'élève.</p>
  </details>
+ </div>
+ <div id="edition" hidden></div>
 </div>
 </div>
 <div id="lightbox" role="dialog" aria-label="Image agrandie"><button type="button" class="x" aria-label="Fermer">&times;</button><img id="lbImg" alt=""></div>
@@ -336,7 +352,7 @@ function ouvrir(g) {
   FIELDS = (champs.length ? champs : [{ id: 'date', label: 'Date', type: 'date', garder: true }, { id: 'evaluateur', label: 'Évaluateur', garder: true }])
     .filter(f => f.id !== 'nom' && f.id !== 'prenom');
   INFOS = (D.entete && arr(D.entete.infos)) || [];
-  CR = []; SECS.forEach((s, si) => s.criteres.forEach(c => CR.push({ sec: si, texte: c.texte, max: Number(c.max) })));
+  CR = []; SECS.forEach((s, si) => s.criteres.forEach(c => CR.push({ sec: si, texte: c.texte, max: Number(c.max), id: c.id || 'c' + (CR.length + 1) })));
   NC = CR.length;
   $('vueListe').hidden = true; $('vueGrille').hidden = false;
   construire();
@@ -354,7 +370,7 @@ function remplirEleves() {
   se.value = ''; recap();
 }
 function blanc() {
-  const r = { levels: Array(NC).fill(-1), elim: false, fields: {}, rem: '', photos: [] };
+  const r = { lv: {}, elim: false, fields: {}, rem: '', photos: [] };
   FIELDS.forEach(f => { r.fields[f.id] = ''; });
   if ('date' in r.fields) r.fields.date = today();
   try { const m = JSON.parse(localStorage.getItem('mev:grille-garde') || '{}'); FIELDS.forEach(f => { if (f.garder && f.id !== 'date' && m[f.id]) r.fields[f.id] = m[f.id]; }); } catch (e) { /* rien */ }
@@ -362,7 +378,7 @@ function blanc() {
 }
 function calcul(r) {
   let brut = 0, remplis = 0; const sub = SECS.map(() => 0);
-  r.levels.forEach((l, i) => { if (l >= 0 && CR[i]) { const v = Math.round(CR[i].max * NIV[l].pct); brut += v; sub[CR[i].sec] += v; remplis++; } });
+  CR.forEach((cr, i) => { const l = r.lv[cr.id] ?? -1; if (l >= 0) { const v = Math.round(CR[i].max * NIV[l].pct); brut += v; sub[CR[i].sec] += v; remplis++; } });
   let t = brut / 100, plafonne = false;
   if (r.elim && t > PLAF) { t = PLAF; plafonne = true; }
   const total = Math.round(t * 2) / 2;
@@ -437,7 +453,7 @@ function majAffichage() {
   $('elim').disabled = !actif; $('rem').disabled = !actif; $('bPhoto').disabled = !actif;
   FIELDS.forEach(f => { const i = $('f_' + f.id); if (i) i.disabled = !actif; });
   rows.forEach((r, i) => {
-    const lv = cur.levels[i];
+    const lv = cur.lv[CR[i].id] ?? -1;
     r.tds.forEach((td, l) => { const on = lv === l; td.classList.toggle('on', on); td.firstChild.setAttribute('aria-pressed', on ? 'true' : 'false'); td.firstChild.firstChild.textContent = on ? '☒' : '☐'; });
     r.pts.textContent = lv >= 0 ? fmt(ptsDe(i, lv)) : ''; r.row.classList.toggle('todo', lv < 0);
   });
@@ -466,7 +482,7 @@ async function choisirEleve(id) {
   if (eleve) {
     try {
       const r = await api('/rest/v1/grilles_evaluations?select=data&grille_id=eq.' + G.id + '&apprenant_id=eq.' + eleve);
-      if (r && r[0]) { const d = r[0].data || {}; cur = Object.assign(blanc(), d); cur.levels = Array.from({ length: NC }, (_, i) => (d.levels && d.levels[i] != null) ? d.levels[i] : -1); cur.photos = arr(d.photos); evalExiste = true; }
+      if (r && r[0]) { const d = r[0].data || {}; cur = Object.assign(blanc(), d); cur.lv = Object.assign({}, d.lv); if (Array.isArray(d.levels) && !d.lv) d.levels.forEach((l, i) => { if (CR[i] && l >= 0) cur.lv[CR[i].id] = l; }); delete cur.levels; cur.photos = arr(d.photos); evalExiste = true; }
     } catch (e) { etat('Lecture impossible : ' + confirmerErreur(e), true); }
   }
   etat(eleve ? (evalExiste ? 'Évaluation retrouvée' : 'Nouvelle évaluation') : ''); remplirFormulaire(); majAffichage(); recap();
@@ -557,12 +573,82 @@ async function changerPlan(fichier) {
   } catch (e) { etat('Plan impossible : ' + confirmerErreur(e), true); }
 }
 
+// ------------------------------------------------------------------ modification de la grille (critères, points, titres)
+let B = null;                                                // brouillon en cours d'édition
+const nid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) && x >= 0 ? x : 0; };
+const sommeSec = s => s.criteres.reduce((a, c) => a + num(c.max), 0);
+async function editer() {
+  await enregistrer(); await enCours;
+  B = { titre: G.titre, consigne: D.consigne || '', eliminatoire: D.eliminatoire || '', plafond: PLAF,
+        sections: SECS.map(s => ({ titre: s.titre, criteres: s.criteres.map((c, i) => ({ id: c.id || null, texte: c.texte, max: c.max })) })) };
+  CR.forEach(c => { /* les identifiants des critères existants sont conservés : les évaluations déjà saisies restent valables */ });
+  let k = 0; B.sections.forEach((s, si) => s.criteres.forEach((c, ci) => { c.id = CR[k++].id; }));
+  $('corps').hidden = true; $('edition').hidden = false; $('bEdit').hidden = true; $('bPrint').hidden = true; $('bPlan').hidden = true; $('selClasse').disabled = true; $('selEleve').disabled = true;
+  dessinerEdition();
+}
+function dessinerEdition() {
+  const E = $('edition'); E.innerHTML = '';
+  const h = el('h1', null, 'Modifier la grille'); E.appendChild(h);
+  E.appendChild(el('p', 'hint', 'Les évaluations déjà saisies sont conservées : les critères gardés comptent toujours, ceux que vous supprimez disparaissent du calcul. Le total de la grille est la somme des points des critères ; la note reste sur 20.'));
+  const g = el('div', 'ed-g');
+  const champ = (lib, val, set, multi) => { const l = el('label', null, lib), i = document.createElement(multi ? 'textarea' : 'input'); if (!multi) i.type = 'text'; i.value = val; i.oninput = () => set(i.value); l.appendChild(i); g.appendChild(l); };
+  champ('Titre de la grille', B.titre, v => { B.titre = v; });
+  champ('Consigne', B.consigne, v => { B.consigne = v; }, true);
+  champ('Faute éliminatoire (texte)', B.eliminatoire, v => { B.eliminatoire = v; }, true);
+  E.appendChild(g);
+  const tot = el('div', 'ed-tot'); const majTot = () => { const t = B.sections.reduce((a, s) => a + sommeSec(s), 0); tot.textContent = 'Total de la grille : ' + fmt(t) + ' points'; return t; };
+  const pl = el('label', null, 'Note maximale si faute éliminatoire (en points)'); pl.style.cssText = 'font-size:12px;font-weight:bold;color:var(--bleu);display:flex;flex-direction:column;gap:3px;max-width:260px';
+  const pi = document.createElement('input'); pi.type = 'number'; pi.step = '0.5'; pi.min = '0'; pi.value = B.plafond; pi.style.cssText = 'padding:6px;border:1px solid #8a8a8a;border-radius:4px'; pi.oninput = () => { B.plafond = num(pi.value); }; pl.appendChild(pi); E.appendChild(pl);
+  B.sections.forEach((s, si) => {
+    const box = el('div', 'ed-sec'), t = el('div', 'ed-t');
+    const ti = document.createElement('input'); ti.type = 'text'; ti.value = s.titre; ti.setAttribute('aria-label', 'Titre de la section'); ti.oninput = () => { s.titre = ti.value; };
+    const sp = el('span', 'hint', fmt(sommeSec(s)) + ' pts'); s.__sp = sp;
+    t.append(ti, sp, bouton('↑', 'Monter la section', () => deplacer(B.sections, si, -1)), bouton('↓', 'Descendre la section', () => deplacer(B.sections, si, 1)), bouton('×', 'Supprimer la section', () => { if (!s.criteres.length || confirm('Supprimer cette section et ses critères ?')) { B.sections.splice(si, 1); dessinerEdition(); } }, true));
+    box.appendChild(t);
+    s.criteres.forEach((c, ci) => {
+      const r = el('div', 'ed-c'), ta = document.createElement('textarea'); ta.value = c.texte; ta.setAttribute('aria-label', 'Texte du critère'); ta.oninput = () => { c.texte = ta.value; };
+      const mx = document.createElement('input'); mx.type = 'number'; mx.step = '0.5'; mx.min = '0'; mx.value = c.max; mx.setAttribute('aria-label', 'Points'); mx.title = 'Points';
+      mx.oninput = () => { c.max = num(mx.value); sp.textContent = fmt(sommeSec(s)) + ' pts'; majTot(); };
+      r.append(ta, mx, bouton('↑', 'Monter', () => deplacer(s.criteres, ci, -1)), bouton('↓', 'Descendre', () => deplacer(s.criteres, ci, 1)), bouton('×', 'Supprimer le critère', () => { s.criteres.splice(ci, 1); dessinerEdition(); }, true));
+      box.appendChild(r);
+    });
+    const a = el('button', 'btn sec', '+ Ajouter un critère'); a.type = 'button'; a.onclick = () => { s.criteres.push({ id: nid(), texte: '', max: 1 }); dessinerEdition(); };
+    box.appendChild(a); E.appendChild(box);
+  });
+  const as = el('button', 'btn sec', '+ Ajouter une section'); as.type = 'button'; as.onclick = () => { B.sections.push({ titre: 'Nouvelle section', criteres: [{ id: nid(), texte: '', max: 1 }] }); dessinerEdition(); };
+  E.appendChild(as); majTot(); E.appendChild(tot);
+  const bar = el('div', 'toolbar'), ok = el('button', 'btn', 'Enregistrer la grille'), no = el('button', 'btn sec', 'Annuler');
+  ok.type = no.type = 'button'; ok.onclick = enregistrerGrille; no.onclick = quitterEdition; bar.append(ok, no); E.appendChild(bar);
+}
+function bouton(txt, titre, f, danger) { const b = el('button', 'ed-b' + (danger ? ' x' : ''), txt); b.type = 'button'; b.title = titre; b.setAttribute('aria-label', titre); b.onclick = f; return b; }
+function deplacer(liste, i, d) { const j = i + d; if (j < 0 || j >= liste.length) return; [liste[i], liste[j]] = [liste[j], liste[i]]; dessinerEdition(); }
+function quitterEdition() {
+  B = null; $('edition').hidden = true; $('corps').hidden = false; $('bEdit').hidden = false; $('bPrint').hidden = false; $('bPlan').hidden = false; $('selClasse').disabled = false; $('selEleve').disabled = false;
+}
+async function enregistrerGrille() {
+  const sections = B.sections.map(s => {
+    const criteres = s.criteres.filter(c => String(c.texte).trim()).map(c => ({ id: c.id || nid(), texte: String(c.texte).trim(), max: num(c.max) }));
+    const p = criteres.reduce((a, c) => a + c.max, 0);
+    return { titre: s.titre.replace(/:\s*[\d,.]+\s*points?\s*$/i, ': ' + fmt(p) + ' point' + (p > 1 ? 's' : '')), criteres };
+  }).filter(s => s.criteres.length);
+  if (!sections.length) { alert('La grille doit contenir au moins un critère.'); return; }
+  const noteMax = sections.reduce((a, s) => a + s.criteres.reduce((b, c) => b + c.max, 0), 0);
+  if (!(noteMax > 0)) { alert('Le total des points doit être supérieur à 0.'); return; }
+  const titre = B.titre.trim() || G.titre;
+  const data = Object.assign({}, D, { consigne: B.consigne, eliminatoire: B.eliminatoire, plafond: Math.min(B.plafond, noteMax), noteMax, sections });
+  try {
+    await api('/rest/v1/grilles?id=eq.' + G.id, { methode: 'PATCH', corps: { titre, data, maj: new Date().toISOString() } });
+    G.titre = titre; G.data = data; construite = null; quitterEdition(); ouvrir(G); etat('Grille enregistrée ✓');
+  } catch (e) { alert('Enregistrement impossible : ' + confirmerErreur(e)); }
+}
 // ------------------------------------------------------------------ branchements
 $('bImport').onclick = () => $('fImport').click();
 $('fImport').onchange = e => { if (e.target.files[0]) importer(e.target.files[0]); e.target.value = ''; };
 $('bRetour').onclick = async () => { await enregistrer(); await enCours; $('vueGrille').hidden = true; $('vueListe').hidden = false; document.title = 'Grilles d\'évaluation'; chargerListe().catch(() => {}); };
 $('selClasse').onchange = async () => { try { localStorage.setItem('mev:grille-classe', $('selClasse').value); } catch (e) { /* rien */ } await enregistrer(); await enCours; remplirEleves(); eleve = null; cur = blanc(); remplirFormulaire(); majAffichage(); etat(''); };
 $('selEleve').onchange = () => choisirEleve($('selEleve').value);
+$('bEdit').onclick = editer;
 $('bPlan').onclick = () => $('fPlan').click();
 $('fPlan').onchange = e => { if (e.target.files[0]) changerPlan(e.target.files[0]); e.target.value = ''; };
 $('bPhoto').onclick = () => $('fPhoto').click();
@@ -573,7 +659,7 @@ $('elim').onchange = () => { cur.elim = $('elim').checked; modifie(); };
 $('rem').oninput = () => { cur.rem = $('rem').value; modifie(); };
 $('grid').addEventListener('click', e => {
   const td = e.target.closest ? e.target.closest('td.lv') : null; if (!td || !eleve) return;
-  const i = +td.dataset.i, l = +td.dataset.l; cur.levels[i] = cur.levels[i] === l ? -1 : l; modifie();
+  const i = +td.dataset.i, l = +td.dataset.l; const k = CR[i].id; cur.lv[k] = cur.lv[k] === l ? -1 : l; modifie();
 });
 $('grid').addEventListener('keydown', e => {
   const b = e.target; if (!b || b.tagName !== 'BUTTON') return;

@@ -101,6 +101,18 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
 #recap tr.moy td{background:var(--gris);font-weight:bold;cursor:default}
 .row-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #copied{font-size:13px;color:#1d6b2f;font-weight:bold}
+.ed-sec{border:1px solid var(--gris-f);border-radius:8px;margin:12px 0;padding:10px;background:#fafafa}
+.ed-sec .ed-t{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ed-sec input[type=text],.ed-sec textarea,.ed-g input,.ed-g textarea{padding:6px 8px;border:1px solid #8a8a8a;border-radius:4px;width:100%;font-size:14px}
+.ed-sec .ed-t input[type=text]{flex:1;min-width:200px;font-weight:bold}
+.ed-c{display:flex;gap:6px;align-items:flex-start;margin:6px 0}
+.ed-c textarea{flex:1;min-height:38px;resize:vertical}
+.ed-c input[type=number]{width:70px;flex:none;padding:6px;border:1px solid #8a8a8a;border-radius:4px}
+.ed-b{border:1px solid var(--bleu);background:#fff;color:var(--bleu);border-radius:5px;min-width:32px;min-height:32px;cursor:pointer;font-weight:bold}
+.ed-b.x{color:#b00020;border-color:#b00020}
+.ed-g{display:grid;gap:8px;margin:10px 0}
+.ed-g label{font-size:12px;font-weight:bold;color:var(--bleu);display:flex;flex-direction:column;gap:3px}
+.ed-tot{font-size:18px;font-weight:bold;color:var(--bleu);margin:10px 0}
 .imprim-seul{display:none}
 @media (max-width:640px){body{font-size:14px}.btn{padding:8px 10px}}
 @media print{
@@ -156,10 +168,12 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
   <label for="selEleve">Élève&nbsp;:</label><select id="selEleve" aria-label="Élève"></select>
   <span id="etat" aria-live="polite"></span>
   <span style="flex:1"></span>
+  <button type="button" class="btn sec" id="bEdit" title="Modifier les critères, les points et les titres de cette grille">Modifier la grille</button>
   <button type="button" class="btn sec" id="bPlan" title="Ajouter ou remplacer l'image du plan de la maquette">Plan…</button>
   <input type="file" id="fPlan" accept="image/*" hidden>
   <button type="button" class="btn sec" id="bPrint">Imprimer / PDF</button>
  </div>
+ <div id="corps">
  <div id="alert" role="alert"></div>
  <h1 id="titre"></h1>
  <div class="entete" id="entete"></div>
@@ -185,6 +199,8 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
   <div class="row-actions"><button type="button" class="btn sec" id="bCopy">Copier</button><span id="copied" aria-live="polite"></span></div>
   <p class="hint">« Copier » place un tableau (colonnes séparées par des tabulations) dans le presse-papiers : à coller dans Excel. Cliquer sur une ligne ouvre l'élève.</p>
  </details>
+ </div>
+ <div id="edition" hidden></div>
 </div>
 </div>
 <div id="lightbox" role="dialog" aria-label="Image agrandie"><button type="button" class="x" aria-label="Fermer">&times;</button><img id="lbImg" alt=""></div>
