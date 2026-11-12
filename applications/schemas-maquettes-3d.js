@@ -256,7 +256,8 @@ window.APPAREILLAGE_GLB = "Z2xURgIAAAAMbgIAuE8AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
             }
           }
         }
-        pts.push({ p: to3({ x: Math.max(pans[ia].x, Math.min(pans[ia].x + pans[ia].w, a.x)), y: Math.max(pans[ia].y, Math.min(pans[ia].y + pans[ia].h, a.y)) }, ia), i: ia });
+        { const pc = { x: Math.max(pans[ia].x, Math.min(pans[ia].x + pans[ia].w, a.x)), y: Math.max(pans[ia].y, Math.min(pans[ia].y + pans[ia].h, a.y)) }, F0 = frame(pc, ia);   // chapeau de gendarme : le tube passe par-dessus celui qu'il croise (a.h = hauteur en cm)
+          pts.push({ p: F0.pos.clone().addScaledVector(F0.n, pans[ia].mode === 'encastre' ? 0 : (a.h || 0)), i: ia }); }
       }
       const kind = l.kind || 'irl', dim = String(l.dim || '20'), couleur = COUL[kind] || 0x888888;
       for (let k = 1; k < pts.length; k++) {
