@@ -154,6 +154,24 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
  .ligne-absent .btn{flex:1 1 100%}
  .ban-absent .btn{min-height:40px;padding:6px 10px;font-size:14px}
  .ed-b{min-width:44px;min-height:44px}
+ /* tableau des critères : une carte par critère, les niveaux en grandes cases (plus de défilement horizontal) */
+ .wrap{overflow:visible;border:0}
+ #grid{min-width:0;display:block;border:0}
+ #grid thead{display:none}
+ #grid tbody{display:block}
+ #grid tr.sec{display:block;margin-top:14px}
+ #grid tr.sec td{display:block}
+ #grid tr:not(.sec){display:grid;grid-template-columns:repeat(var(--nl,5),1fr);border:1px solid #888;border-radius:10px;margin:8px 0;overflow:hidden;background:#fff}
+ #grid td.crit{grid-column:1/-1;border:0;border-bottom:1px solid #ddd;font-size:15px;padding:10px 12px}
+ #grid td.max{grid-column:1/3;order:2;border:0;border-top:1px solid #ddd;width:auto;text-align:left;padding:8px 12px;font-size:13px;color:#555;background:#fafafa}
+ #grid td.max::before{content:"Maximum : ";font-weight:normal}
+ #grid td.pts{grid-column:3/-1;order:2;border:0;border-top:1px solid #ddd;width:auto;text-align:right;padding:8px 12px;font-size:15px;background:#fafafa}
+ #grid td.pts::before{content:"Points : ";font-weight:normal;color:#555;font-size:13px}
+ #grid td.lv{order:1;width:auto;border:0;border-top:1px solid #ddd;border-right:1px solid #ddd}
+ #grid td.lv:last-of-type{border-right:0}
+ #grid td.lv button{min-height:72px;padding:6px 1px}
+ #grid td.lv .nm-niv{display:block;font-size:10.5px;line-height:1.15;min-height:2.4em;color:#333;word-break:break-word}
+ #grid td.lv .g{font-size:24px;line-height:26px}
  .elim label{font-size:15px}.elim input{width:30px;height:30px}
  .photo{width:100%}
  #foot{font-size:18px}
