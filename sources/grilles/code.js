@@ -141,11 +141,31 @@ function ouvrir(g) {
   const cg = classeDe(G); sc.value = cg || ''; sc.hidden = $('lblClasse').hidden = !!cg;      // la classe est celle de la grille ; sans classe attribuée, le choix ici l'attribue
   remplirEleves(); eleve = null; cur = blanc(); evalExiste = false; remplirFormulaire(); majAffichage();
 }
+// État de la notation de chaque élève, affiché dans la liste déroulante : ✅ terminé · 🟠 en cours · ⚪ pas commencé · 🚫 absent
+const ICONES = { fini: '✅', cours: '🟠', rien: '⚪', absent: '🚫' };
+let statuts = {};
+function statutDe(d) {
+  d = d || {};
+  if (d.absent) return 'absent';
+  const lv = d.lv || {}, n = CR.filter(c => (lv[c.id] ?? -1) >= 0).length;
+  if (NC > 0 && n === NC) return 'fini';
+  return (n > 0 || d.elim || d.rem) ? 'cours' : 'rien';
+}
+function majOptionEleve(id) {
+  const o = [...$('selEleve').options].find(x => x.value === id), a = apprenants.find(x => x.id === id);
+  if (o && a) o.textContent = ICONES[statuts[id] || 'rien'] + ' ' + a.nom_affiche;
+}
+async function chargerStatuts() {
+  statuts = {}; if (!G) return;
+  let evs = []; try { evs = await api('/rest/v1/grilles_evaluations?select=apprenant_id,data&grille_id=eq.' + G.id); } catch (e) { /* pas de statut */ }
+  evs.forEach(e => { statuts[e.apprenant_id] = statutDe(e.data); });
+  [...$('selEleve').options].forEach(o => { if (o.value) majOptionEleve(o.value); });
+}
 function remplirEleves() {
   const se = $('selEleve'); se.innerHTML = '';
-  const o0 = el('option', null, '— choisir l\'élève —'); o0.value = ''; se.appendChild(o0);
-  apprenants.filter(a => a.groupe_id === $('selClasse').value).forEach(a => { const o = el('option', null, a.nom_affiche); o.value = a.id; se.appendChild(o); });
-  se.value = ''; recap(); chargerMails();
+  const o0 = el('option', null, '— choisir l\'élève (✅ terminé · 🟠 en cours · ⚪ à faire) —'); o0.value = ''; se.appendChild(o0);
+  apprenants.filter(a => a.groupe_id === $('selClasse').value).forEach(a => { const o = el('option', null, ICONES[statuts[a.id] || 'rien'] + ' ' + a.nom_affiche); o.value = a.id; se.appendChild(o); });
+  se.value = ''; recap(); chargerMails(); chargerStatuts();
 }
 function blanc() {
   const r = { lv: {}, elim: false, absent: false, fields: {}, rem: '', photos: [] };
@@ -246,7 +266,7 @@ function majAffichage() {
 }
 
 // ------------------------------------------------------------------ enregistrement
-function modifie() { majAffichage(); if (!eleve) return; etat('Modifications non enregistrées…'); clearTimeout(timer); timer = setTimeout(enregistrer, 700); }
+function modifie() { majAffichage(); if (!eleve) return; statuts[eleve] = statutDe(cur); majOptionEleve(eleve); etat('Modifications non enregistrées…'); clearTimeout(timer); timer = setTimeout(enregistrer, 700); }
 function enregistrer() {
   clearTimeout(timer); timer = null;
   if (!eleve || !G) return enCours;
