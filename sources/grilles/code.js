@@ -21,7 +21,7 @@ let eleve = null, cur = null, evalExiste = false;       // élève choisi, éval
 let timer = null, enCours = Promise.resolve();
 let construite = null;                                  // id de la grille dont le tableau est dessiné
 
-function etat(msg, erreur) { const s = $('etat'); s.textContent = msg || ''; s.className = erreur ? 'err' : ''; }
+function etat(msg, erreur) { const s = $('etat'); s.textContent = msg || ''; s.className = 'ligne-etat noprint' + (erreur ? ' err' : ''); }
 function message(msg) { const r = $('refus'); r.textContent = msg; r.hidden = !msg; }
 function confirmerErreur(e) { return (e && e.message) || String(e); }
 
@@ -187,7 +187,7 @@ function construire() {
   const head = document.createElement('tr'); head.appendChild(el('th', 'crith', 'Critère')); head.appendChild(el('th', null, 'Max'));
   NIV.forEach((n, l) => { const t = el('th', 'lvh', n.nom); t.style.borderBottomColor = 'var(--c' + Math.min(l, 4) + ')'; head.appendChild(t); });
   head.appendChild(el('th', null, 'Points')); th.appendChild(head);
-  const ncol = NIV.length + 3; let idx = 0;
+  $('grid').style.setProperty('--nl', NIV.length); const ncol = NIV.length + 3; let idx = 0;
   SECS.forEach((s, si) => {
     const tr = el('tr', 'sec'), td = el('td'); td.colSpan = ncol;
     const d = el('div', 'secrow'); d.appendChild(el('span', 'st', s.titre));
@@ -200,7 +200,7 @@ function construire() {
         const cell = el('td', 'lv l' + Math.min(l, 4)); cell.dataset.i = i; cell.dataset.l = l;
         const b = el('button'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
         b.setAttribute('aria-label', cr.texte + ' : ' + NIV[l].nom + ', ' + fmt(ptsDe(i, l)) + ' points');
-        b.appendChild(el('span', 'g', '☐')); b.appendChild(el('span', 'p', fmt(ptsDe(i, l))));
+        b.appendChild(el('span', 'nm-niv', NIV[l].nom)); b.appendChild(el('span', 'g', '☐')); b.appendChild(el('span', 'p', fmt(ptsDe(i, l))));
         cell.appendChild(b); r.appendChild(cell); tds.push(cell);
       }
       const pt = el('td', 'pts'); r.appendChild(pt); tb.appendChild(r); rows[i] = { row: r, tds, pts: pt };
@@ -227,13 +227,13 @@ function remplirFormulaire() {
 }
 function majAffichage() {
   const c = calcul(cur), absent = !!(eleve && cur.absent), actif = !!eleve && !absent;
-  $('absent').disabled = !eleve; $('absent').checked = absent;
+  $('bAbsent').disabled = !eleve; $('bAbsent').hidden = absent; $('banAbsent').hidden = !absent;
   $('grid').style.opacity = actif ? '' : '.45'; $('grid').style.pointerEvents = actif ? '' : 'none';
   $('elim').disabled = !actif; $('rem').disabled = !actif; $('bPhoto').disabled = !actif;
   FIELDS.forEach(f => { const i = $('f_' + f.id); if (i) i.disabled = !actif; });
   rows.forEach((r, i) => {
     const lv = cur.lv[CR[i].id] ?? -1;
-    r.tds.forEach((td, l) => { const on = lv === l; td.classList.toggle('on', on); td.firstChild.setAttribute('aria-pressed', on ? 'true' : 'false'); td.firstChild.firstChild.textContent = on ? '☒' : '☐'; });
+    r.tds.forEach((td, l) => { const on = lv === l; td.classList.toggle('on', on); td.firstChild.setAttribute('aria-pressed', on ? 'true' : 'false'); td.querySelector('.g').textContent = on ? '☒' : '☐'; });
     r.pts.textContent = lv >= 0 ? fmt(ptsDe(i, lv)) : ''; r.row.classList.toggle('todo', lv < 0);
   });
   const smax = SECS.map(() => 0); CR.forEach(x => { smax[x.sec] += x.max; });
@@ -440,7 +440,7 @@ async function chargerEmail() {
 }
 function majMail() {
   const ok = !!eleve && !cur.absent && mailOk($('emailEleve').value.trim());
-  $('barreMail').hidden = !eleve; $('bMail').disabled = !ok;
+  $('barreMail').classList.toggle('cache', !eleve); $('bMail').disabled = !ok;
   if (!$('etatMail').dataset.fige) $('etatMail').textContent = cur.envoye ? 'Dernier envoi le ' + new Date(cur.envoye).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
 }
 async function sauverEmail() {
@@ -570,7 +570,7 @@ async function envoyerClasse() {
 async function chargerMails() {
   const d = $('mails'), tb = document.querySelector('#mtab tbody'), cls = $('selClasse').value;
   const liste = apprenants.filter(a => a.groupe_id === cls);
-  d.hidden = !liste.length; $('barreClasse').hidden = !liste.length; tb.innerHTML = ''; if (!liste.length) return;
+  d.classList.toggle('cache', !liste.length); $('barreClasse').classList.toggle('cache', !liste.length); tb.innerHTML = ''; if (!liste.length) return;
   let rows = []; try { rows = await api('/rest/v1/apprenants_mails?select=apprenant_id,email'); } catch (e) { /* table absente ou vide */ }
   const par = {}; rows.forEach(r => { par[r.apprenant_id] = r.email; });
   liste.forEach(a => {
@@ -605,7 +605,13 @@ $('bPhoto').onclick = () => $('fPhoto').click();
 $('fPhoto').onchange = e => { const l = Array.from(e.target.files); e.target.value = ''; if (l.length) ajouterPhotos(l); };
 $('bPrint').onclick = () => { enregistrer(); window.print(); };
 $('bCopy').onclick = copier;
-$('absent').onchange = () => { cur.absent = $('absent').checked; modifie(); };
+$('bAbsent').onclick = () => {
+  if (!eleve) return;
+  const n = (apprenants.find(x => x.id === eleve) || {}).nom_affiche;
+  if (!confirm('Marquer ' + n + ' absent ?\n\nVous pourrez le remettre présent d\'un clic : ce qui était déjà coché est conservé.')) return;
+  cur.absent = true; modifie();
+};
+$('bPresent').onclick = () => { cur.absent = false; modifie(); };
 $('elim').onchange = () => { cur.elim = $('elim').checked; modifie(); };
 $('rem').oninput = () => { cur.rem = $('rem').value; modifie(); };
 $('grid').addEventListener('click', e => {

@@ -27,8 +27,9 @@ button,select,input,textarea{font-family:inherit;font-size:inherit}
 .btn:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,.planbtn:focus-visible{outline:3px solid var(--jaune);outline-offset:2px;box-shadow:0 0 0 5px var(--bleu)}
 .toolbar select{padding:8px;border:2px solid var(--bleu);border-radius:6px;min-height:40px;max-width:100%;background:#fff}
 .toolbar label{font-size:13px;color:var(--gris-f)}
-#etat{font-size:13px;color:var(--gris-f);min-width:120px}
+.ligne-etat{font-size:13px;color:var(--gris-f);height:22px;line-height:22px;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #etat.err{color:#b00020;font-weight:bold}
+#etatMail{margin:-4px 0 8px}
 h1{color:var(--bleu);font-size:clamp(18px,4vw,24px);margin:6px 0 10px;padding-bottom:6px;border-bottom:4px solid var(--jaune)}
 h2{color:var(--bleu);font-size:17px;margin:18px 0 8px}
 #alert{background:#fde7ea;border:2px solid #b00020;color:#7a0016;padding:8px 12px;margin:8px 0;font-weight:bold;border-radius:6px}
@@ -122,6 +123,54 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
 .fig .planbtn img{width:100%}
 .fig .photos{flex-direction:column;margin:0 0 8px}.fig .photo{width:100%}.fig .photo img{height:auto;max-height:420px;object-fit:contain;background:#f3f6f8}
 .imprim-seul{display:none}
+/* ---- appuis tactiles : pas de zoom au double appui, cibles assez grandes, rien qui bouge sous le doigt */
+html{touch-action:manipulation}
+button,select,input,summary,label,td.lv{touch-action:manipulation}
+.cache{visibility:hidden}
+.ligne-absent{display:flex;align-items:center;gap:10px;height:56px;margin:6px 0}
+.ban-absent{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;width:100%;height:52px;padding:0 10px;border:2px solid #b00020;border-radius:8px;background:#fde7ea;color:#7a0016;font-size:15px}
+#bar{min-height:76px}
+#miss,#moy{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.35em;flex-basis:100%}
+#moy:empty::before{content:" "}
+#bar .sub{min-height:1.3em}
+.nm-niv{display:none}
+@media screen and (max-width:760px){
+ body{font-size:15px}
+ input,select,textarea{font-size:16px!important}
+ .page{padding:0 10px 40px}
+ #bar{padding:6px 10px;margin:0 -10px;gap:2px 10px}
+ #bar .main{font-size:18px;flex-wrap:nowrap;white-space:nowrap}
+ #bar .sub{font-size:12px;flex-basis:100%}
+ .toolbar{gap:10px;margin:10px 0}
+ .toolbar .btn,.toolbar select{min-height:48px;font-size:16px}
+ .toolbar select{flex:1 1 calc(50% - 10px);min-width:0}
+ .toolbar label{font-size:12px}
+ .btn{min-height:48px;padding:10px 14px}
+ .ligne-absent .btn{flex:1 1 100%}
+ .ban-absent .btn{min-height:40px;padding:6px 10px;font-size:14px}
+ .ed-b{min-width:44px;min-height:44px}
+ /* tableau des critères : une carte par critère, les niveaux en grandes cases (plus de défilement horizontal) */
+ .wrap{overflow:visible;border:0}
+ #grid{min-width:0;display:block;border:0}
+ #grid thead{display:none}
+ #grid tbody{display:block}
+ #grid tr.sec{display:block;margin-top:14px}
+ #grid tr.sec td{display:block}
+ #grid tr:not(.sec){display:grid;grid-template-columns:repeat(var(--nl,5),1fr);border:1px solid #888;border-radius:10px;margin:8px 0;overflow:hidden;background:#fff}
+ #grid td.crit{grid-column:1/-1;border:0;border-bottom:1px solid #ddd;font-size:15px;padding:10px 12px}
+ #grid td.max{grid-column:1/3;order:2;border:0;border-top:1px solid #ddd;width:auto;text-align:left;padding:8px 12px;font-size:13px;color:#555;background:#fafafa}
+ #grid td.max::before{content:"Maximum : ";font-weight:normal}
+ #grid td.pts{grid-column:3/-1;order:2;border:0;border-top:1px solid #ddd;width:auto;text-align:right;padding:8px 12px;font-size:15px;background:#fafafa}
+ #grid td.pts::before{content:"Points : ";font-weight:normal;color:#555;font-size:13px}
+ #grid td.lv{order:1;width:auto;border:0;border-top:1px solid #ddd;border-right:1px solid #ddd}
+ #grid td.lv:last-of-type{border-right:0}
+ #grid td.lv button{min-height:72px;padding:6px 1px}
+ #grid td.lv .nm-niv{display:block;font-size:10.5px;line-height:1.15;min-height:2.4em;color:#333;word-break:break-word}
+ #grid td.lv .g{font-size:24px;line-height:26px}
+ .elim label{font-size:15px}.elim input{width:30px;height:30px}
+ .photo{width:100%}
+ #foot{font-size:18px}
+}
 @media (max-width:640px){body{font-size:14px}.btn{padding:8px 10px}}
 @media print{
  @page{size:A4 portrait;margin:9mm}
@@ -177,28 +226,32 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
   <button type="button" class="btn sec" id="bRetour">&larr; Mes grilles</button>
   <label for="selClasse" id="lblClasse">Classe&nbsp;:</label><select id="selClasse" aria-label="Classe"></select>
   <label for="selEleve">Élève&nbsp;:</label><select id="selEleve" aria-label="Élève"></select>
-  <label style="display:flex;gap:6px;align-items:center;font-weight:bold;color:#b00020;font-size:14px"><input type="checkbox" id="absent" style="width:20px;height:20px"> Élève absent</label>
-  <span id="etat" aria-live="polite"></span>
   <span style="flex:1"></span>
   <button type="button" class="btn sec" id="bEdit" title="Modifier les critères, les points et les titres de cette grille">Modifier la grille</button>
   <button type="button" class="btn sec" id="bPlan" title="Ajouter ou remplacer l'image du plan de la maquette">Plan…</button>
   <input type="file" id="fPlan" accept="image/*" hidden>
   <button type="button" class="btn sec" id="bPrint">Imprimer / PDF</button>
  </div>
- <div class="toolbar noprint" id="barreClasse" hidden>
+ <div id="etat" class="ligne-etat noprint" aria-live="polite"></div>
+ <div class="ligne-absent noprint" id="ligneAbsent">
+  <button type="button" class="btn danger" id="bAbsent" disabled>Marquer l'élève absent</button>
+  <div class="ban-absent" id="banAbsent" hidden><b>ÉLÈVE ABSENT</b><button type="button" class="btn" id="bPresent">Remettre présent</button></div>
+ </div>
+ <div class="toolbar noprint cache" id="barreClasse">
   <button type="button" class="btn" id="bClasse" title="Envoie à chaque élève de la classe sa grille remplie, avec photo et plan. Les absents, les élèves non évalués et ceux sans adresse sont laissés de côté.">Envoyer la grille à toute la classe (sauf absents)</button>
   <span id="etatClasse" class="hint"></span>
  </div>
- <details id="mails" class="pliant noprint" hidden><summary>E-mails des élèves de la classe</summary>
+ <details id="mails" class="pliant noprint cache"><summary>E-mails des élèves de la classe</summary>
   <p class="hint">Saisissez ou collez l'adresse de chaque élève : elle est enregistrée toute seule et servira pour l'envoi des grilles.</p>
   <div class="wrap"><table id="mtab" style="min-width:0"><thead><tr><th class="crith">Élève</th><th class="crith">Adresse e-mail</th></tr></thead><tbody></tbody></table></div>
  </details>
- <div class="toolbar noprint" id="barreMail" hidden>
+ <div class="toolbar noprint cache" id="barreMail">
   <label for="emailEleve">E-mail de l'élève&nbsp;:</label>
   <input type="email" id="emailEleve" placeholder="prenom.nom@…" autocomplete="off" style="padding:8px;border:2px solid var(--bleu);border-radius:6px;min-height:40px;min-width:280px">
   <button type="button" class="btn" id="bMail" disabled>Envoyer la grille par mail</button>
-  <span id="etatMail" class="hint"></span>
+
  </div>
+ <div id="etatMail" class="ligne-etat hint noprint"></div>
  <div id="corps">
  <div id="alert" role="alert"></div>
  <h1 id="titre"></h1>
