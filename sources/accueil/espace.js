@@ -294,7 +294,8 @@
       ${groupeCourant ? `<div class="espace-carte"><h2>Apprenants du groupe</h2>
         ${mesApprenants.length ? `<table class="espace-table"><tr><th>Nom</th><th>Identifiant</th><th>E-mail (facultatif)</th><th></th></tr>${mesApprenants.map(a => `<tr><td>${echap(a.nom_affiche)}</td><td><code>${echap(a.identifiant)}</code></td>
           <td><input data-m="${a.id}" type="email" value="${echap(mails[a.id] || '')}" placeholder="adresse e-mail" autocomplete="off" aria-label="Adresse e-mail de ${echap(a.nom_affiche)}" style="width:100%;min-width:210px;padding:6px 8px;border:1px solid #D6DEE4;border-radius:8px;font:inherit"></td>
-          <td class="droite"><button class="e-btn" data-f="${a.id}">Fichiers</button> <button class="e-btn" data-r="${a.id}">Nouveau mot de passe</button> <button class="e-btn danger" data-x="${a.id}">Supprimer</button></td></tr>`).join('')}</table>` : '<p class="espace-note">Aucun apprenant dans ce groupe.</p>'}
+          <td class="droite"><button class="e-btn" data-f="${a.id}">Fichiers</button> <button class="e-btn" data-r="${a.id}">Nouveau mot de passe</button> <button class="e-btn danger" data-x="${a.id}">Supprimer</button></td></tr>`).join('')}</table>
+        <div class="espace-envoi" style="margin-top:12px"><button class="e-btn" id="c-reinit">Nouveaux mots de passe pour toute la classe</button> <button class="e-btn danger" id="c-suppr">Supprimer toute la classe</button></div>` : '<p class="espace-note">Aucun apprenant dans ce groupe.</p>'}
         <h3>Ajouter des apprenants</h3>
         <p class="espace-note">Un apprenant par ligne, vous pouvez coller une liste de classe : <b>NOM Prénom</b> (nom en majuscules) ou <b>Prénom Nom</b>. L'identifiant (prenom.nom) et un mot de passe sont créés automatiquement. Seuls le prénom et l'initiale du nom sont conservés. Vous pouvez ajouter l'adresse e-mail de l'apprenti à la fin de la ligne (facultatif, utile pour lui envoyer ses grilles d'évaluation) ; elle peut aussi être saisie plus tard dans le tableau ci-dessus.</p>
         <textarea id="a-noms" rows="5" placeholder="MARTIN Camille camille.martin@exemple.fr&#10;DE GHELLINCK Malo&#10;Lucas Le Gall lucas@exemple.fr"></textarea>
@@ -338,6 +339,32 @@
         i.style.borderColor = '#23704A'; setTimeout(() => { i.style.borderColor = '#D6DEE4'; }, 1200);
       } catch (e) { i.style.borderColor = '#b00020'; signaler(/apprenants_mails/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase la dernière partie de supabase/schema.sql.' : e.message, true); }
     });
+    // Toute la classe d'un coup : nouveaux mots de passe (affichés dans le tableau des identifiants, à copier ou imprimer) ou suppression des comptes
+    const cr = $('#c-reinit');
+    if (cr) cr.onclick = () => {
+      if (!mesApprenants.length || !confirm('Générer un nouveau mot de passe pour les ' + mesApprenants.length + ' apprenants du groupe « ' + (gc ? gc.nom : '') + ' » ?\n\nLes anciens mots de passe ne fonctionneront plus. Les nouveaux s\'afficheront dans un tableau à copier ou imprimer.')) return;
+      action(async () => {
+        const res = [];
+        for (const a of mesApprenants) {
+          try { const r = await api('reinit', { id: a.id }); res.push({ nom_affiche: a.nom_affiche, identifiant: r.identifiant, motDePasse: r.motDePasse }); }
+          catch (e) { res.push({ nom_affiche: a.nom_affiche, erreur: e.message }); }
+        }
+        resultats = res; dessinerGestion(); zone.querySelector('.resultats') && zone.querySelector('.resultats').scrollIntoView();
+      });
+    };
+    const cs = $('#c-suppr');
+    if (cs) cs.onclick = () => {
+      if (!mesApprenants.length) return;
+      if (!confirm('Supprimer les ' + mesApprenants.length + ' comptes du groupe « ' + (gc ? gc.nom : '') + ' » et tous leurs fichiers ?\n\nCette action est définitive.')) return;
+      const nom = prompt('Pour confirmer, tapez le nom du groupe :\n' + (gc ? gc.nom : ''));
+      if (nom === null || !gc || nom.trim().toLowerCase() !== gc.nom.trim().toLowerCase()) { if (nom !== null) signaler('Le nom saisi ne correspond pas : rien n\'a été supprimé.', true); return; }
+      action(async () => {
+        let ok = 0; const echecs = [];
+        for (const a of mesApprenants) { try { await api('supprimer', { id: a.id }); ok++; } catch (e) { echecs.push(a.nom_affiche); } }
+        await chargerGestion(); dessinerGestion();
+        signaler(ok + ' compte' + (ok > 1 ? 's' : '') + ' supprimé' + (ok > 1 ? 's' : '') + (echecs.length ? ' · échec pour : ' + echecs.join(', ') : '') + '.', !!echecs.length);
+      });
+    };
     const ac = $('#a-creer');
     if (ac) ac.onclick = () => {
       const lignes = $('#a-noms').value.split('\n').map(l => l.trim()).filter(Boolean); if (!lignes.length) return;
