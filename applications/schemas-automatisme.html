@@ -590,6 +590,7 @@
     const tempoDe = new Map();
     for (const a of app) if (a.rep && a.tempo > 0) tempoDe.set(a.rep, Math.max(tempoDe.get(a.rep) || 0, a.tempo));
     const messages = [];
+    let panne = null;                        // dépannage : { type, app | fil } (voir poserPanne)
 
     // paires de bornes (indices dans la liste du symbole) reliées selon l'état
     function pairesFermees(a) {
@@ -601,6 +602,10 @@
         }
         return n === 2 ? [[0, 1]] : [];
       };
+      if (panne && panne.app === a) {
+        if (panne.type === 'contact_ouvert' || panne.type === 'fondu') return [];
+        if (panne.type === 'contact_colle') return s.s1.length ? s.s1 : reposParDefaut();
+      }
       switch (a.role) {
         case 'fil': return n >= 2 ? [[0, 1]] : [];
         case 'protection': return a.etat.ferme ? s.s1 : [];
@@ -613,7 +618,7 @@
     }
     function actionne(a) {
       const m = maitres.get(a.rep); if (!m || m === a) return false;
-      let act = m.role === 'bobine' ? m.etat.alim : m.role === 'thermique' ? m.etat.declenche : m.role === 'protection' ? m.etat.ferme : false;
+      let act = m.role === 'bobine' ? m.etat.alim : m.role === 'thermique' ? (m.etat.declenche || !!(panne && panne.type === 'thermique_decl' && panne.app === m)) : m.role === 'protection' ? m.etat.ferme : false;
       if (a.role === 'tempo' && m.role === 'bobine') act = m.etat.alim && (performance.now() - m.etat.depuis) >= (tempoDe.get(a.rep) || 3) * 1000;
       return act;
     }
@@ -624,7 +629,7 @@
       const trouve = k => { if (!parent.has(k)) parent.set(k, k); while (parent.get(k) !== k) { parent.set(k, parent.get(parent.get(k))); k = parent.get(k); } return k; };
       const unir = (a, b) => { const x = trouve(a), y = trouve(b); if (x !== y) parent.set(x, y); };
       const cle = (id, n) => id + '|' + n;
-      for (const f of folio.fils) unir(cle(f.a.comp, f.a.borne), cle(f.b.comp, f.b.borne));
+      for (const f of folio.fils) if (!(panne && panne.fil === f)) unir(cle(f.a.comp, f.a.borne), cle(f.b.comp, f.b.borne));      // fil coupé : pas de liaison
       for (const a of app) {
         const noms = a.sym.bornes.map(b => b.n);
         for (const [p, q] of pairesFermees(a)) if (noms[p] !== undefined && noms[q] !== undefined) unir(cle(a.id, noms[p]), cle(a.id, noms[q]));
@@ -679,7 +684,7 @@
         let change = false;
         for (const a of app) if (a.role === 'bobine') {
           const ns = a.sym.bornes.map(b => b.n);
-          const v = tension(R, a, ns[0], ns[1]);
+          const v = (panne && panne.type === 'bobine_coupee' && panne.app === a) ? false : tension(R, a, ns[0], ns[1]);
           if (v !== a.etat.alim) { a.etat.alim = v; a.etat.depuis = performance.now(); change = true; }
         }
         if (!change) break;
@@ -718,9 +723,65 @@
       for (const a of app) Object.assign(a.etat, { position: 0, ferme: true, declenche: false, alim: false, depuis: 0 });
       stabiliser();
     }
+    // ------------------------------------------------------------ dépannage : pannes cachées, mesures
+    const nomApp = a => (a.rep || '?') + ' (' + String(a.sym.nom || '').replace(/\.$/, '').toLowerCase() + ')';
+    const decrire = p => {
+      if (p.type === 'fil') { const A = parId.get(p.fil.a.comp), B = parId.get(p.fil.b.comp); return 'Fil coupé (ou borne desserrée) entre ' + nomApp(A) + ', borne ' + p.fil.a.borne + ', et ' + nomApp(B) + ', borne ' + p.fil.b.borne; }
+      if (p.type === 'contact_ouvert') return 'Contact ' + nomApp(p.app) + ' qui ne se ferme plus';
+      if (p.type === 'contact_colle') return 'Contact ' + nomApp(p.app) + ' collé : il reste fermé';
+      if (p.type === 'fondu') return (p.app.sym.simul === 'fusible' ? 'Fusible fondu : ' : 'Protection hors service : ') + nomApp(p.app);
+      if (p.type === 'thermique_decl') return 'Relais thermique ' + (p.app.rep || '') + ' déclenché';
+      return 'Bobine ' + (p.app.rep || '') + ' coupée (enroulement ouvert)';
+    };
+    // signature de comportement : ce que fait le montage quand on manœuvre chaque commande (pour ne choisir que des pannes visibles)
+    function signature() {
+      reinitialiser();
+      const obs = () => app.filter(x => x.role === 'bobine' && x.etat.alim).map(x => x.id).join('.') + '/' + app.filter(x => /^moteur/.test(x.role)).map(x => { const m = moteur(x); return m ? (m.marche ? m.sens + (m.couplage || '') : m.texte) : '-'; }).join('.') + '/' + app.filter(x => x.role === 'lampe' && allumeApp(x)).map(x => x.id).join('.');
+      const sig = [obs()];
+      for (const a of app.filter(x => x.role === 'bp' || x.role === 'inter')) {
+        cliquer(a, true); sig.push(obs()); if (a.role === 'bp') { cliquer(a, false); sig.push(obs()); }
+        reinitialiser();
+      }
+      return sig.join('|');
+    }
+    const allumeApp = a => { const ns = a.sym.bornes.map(b => b.n); return R && tension(R, a, ns[0], ns[1]); };
+    function candidatsPannes(filtre) {
+      const c = [];
+      if (!filtre || filtre === 'fil') for (const f of folio.fils) if (parId.get(f.a.comp) && parId.get(f.b.comp) && parId.get(f.a.comp).role !== 'fil' && parId.get(f.b.comp).role !== 'fil') c.push({ type: 'fil', fil: f });
+      for (const a of app) {
+        if (!filtre || filtre === 'contact') { if (['bp', 'inter', 'esclave', 'tempo'].includes(a.role)) { c.push({ type: 'contact_ouvert', app: a }); c.push({ type: 'contact_colle', app: a }); } }
+        if (!filtre || filtre === 'bobine') if (a.role === 'bobine') c.push({ type: 'bobine_coupee', app: a });
+        if (!filtre || filtre === 'protection') if (a.role === 'protection') c.push({ type: 'fondu', app: a });
+        if (!filtre || filtre === 'thermique') if (a.role === 'thermique') c.push({ type: 'thermique_decl', app: a });
+      }
+      return c;
+    }
+    function poserPanne(p) { panne = p; if (p) p.description = decrire(p); reinitialiser(); return p; }
+    // choisit au hasard une panne qui change réellement le comportement du montage
+    function panneAuHasard(filtre) {
+      panne = null; const ref = signature(), cands = candidatsPannes(filtre);
+      for (let i = cands.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cands[i], cands[j]] = [cands[j], cands[i]]; }
+      for (const p of cands) { panne = p; if (signature() !== ref) { panne = null; return poserPanne(p); } }
+      panne = null; reinitialiser(); return null;
+    }
+    // mesures : points = { app, borne } ou { fil, bout:'a'|'b' }
+    const potPoint = pt => pt.fil ? (R && R.potentiel(pt.fil[pt.bout].comp, pt.fil[pt.bout].borne)) : (R && R.potentiel(pt.app.id, pt.borne));
+    const reseauPoint = pt => pt.fil ? R.trouve(R.cle(pt.fil[pt.bout].comp, pt.fil[pt.bout].borne)) : R.trouve(R.cle(pt.app.id, pt.borne));
+    function voltmetre(A, B) {
+      const p = potPoint(A), q = potPoint(B);
+      if (!p || !q || p.sys !== q.sys || p.lab === q.lab) return 0;
+      if (p.sys === 'reseau') return (p.lab === 'N' || q.lab === 'N') ? 230 : 400;
+      return /^T:/.test(p.sys) && /^L/.test(p.lab) ? 400 : 24;
+    }
+    function continuite(A, B) {
+      if (A.app && B.app && A.app === B.app && A.app.role === 'bobine' && A.borne !== B.borne) return panne && panne.type === 'bobine_coupee' && panne.app === A.app ? { ok: false, texte: 'circuit ouvert (∞) : la bobine est coupée' } : { ok: true, texte: 'bobine : environ 160 Ω (bobine en bon état)' };
+      const ok = reseauPoint(A) === reseauPoint(B);
+      return { ok, texte: ok ? 'continuité (le buzzer sonne)' : 'pas de continuité (circuit ouvert)' };
+    }
     stabiliser();
     return {
       app, parId, cliquer, reinitialiser, stabiliser, actionne, moteur, pairesFermees, messages,
+      panne: () => panne, poserPanne, retirerPanne: () => { panne = null; reinitialiser(); }, panneAuHasard, voltmetre, continuite, pointVivant: pt => !!potPoint(pt), nomApp,
       potentielBorne: (id, n) => R && R.potentiel(id, n),
       allume: a => { const ns = a.sym.bornes.map(b => b.n); return R && tension(R, a, ns[0], ns[1]); },
       tempoEnCours: () => app.some(a => a.role === 'bobine' && a.etat.alim && [...tempoDe.keys()].includes(a.rep) && performance.now() - a.etat.depuis < (tempoDe.get(a.rep) || 3) * 1000 + 200),
@@ -742,12 +803,22 @@
     conteneur.innerHTML = `
       <div class="simsch-barre"><span class="simsch-titre"></span><span class="simsch-folio"></span>
         <button type="button" class="simsch-btn" data-a="raz" title="Remettre tous les appareils au repos">⟲ Remise à zéro</button>
-        <button type="button" class="simsch-btn" data-a="ajuster" title="Voir tout le schéma">Tout voir</button></div>
+        <button type="button" class="simsch-btn" data-a="ajuster" title="Voir tout le schéma">Tout voir</button>
+        <button type="button" class="simsch-btn" data-a="dep" aria-pressed="false" title="Dépannage : une panne cachée est introduite, à trouver avec le voltmètre">🔧 Dépannage</button></div>
+      <div class="simsch-dep" hidden>
+        <div class="simsch-dep-l"><select data-d="type" aria-label="Type de panne"><option value="">Panne au hasard</option><option value="fil">Fil coupé / borne desserrée</option><option value="contact">Contact (ne se ferme plus, collé)</option><option value="bobine">Bobine coupée</option><option value="protection">Fusible fondu</option><option value="thermique">Relais thermique déclenché</option></select>
+          <button type="button" class="simsch-btn principal" data-d="nouvelle">Nouvelle panne</button>
+          <button type="button" class="simsch-btn" data-d="reveler" hidden>Voir la panne</button><button type="button" class="simsch-btn" data-d="reparer" hidden>Réparer</button></div>
+        <div class="simsch-dep-outils" role="group" aria-label="Outils"><button type="button" class="simsch-btn" data-o="manoeuvre" aria-pressed="true">☝ Manœuvrer</button><button type="button" class="simsch-btn" data-o="volt" aria-pressed="false">Voltmètre</button><button type="button" class="simsch-btn" data-o="continuite" aria-pressed="false">Continuité (hors tension)</button><button type="button" class="simsch-btn" data-o="designer" aria-pressed="false">Désigner la panne</button>
+          <button type="button" class="simsch-btn principal" data-d="valider" hidden>Valider mon diagnostic</button></div>
+        <div class="simsch-dep-info" aria-live="polite">Cliquez sur « Nouvelle panne » : une panne cachée est introduite. Manœuvrez le montage, observez ce qui ne va pas, puis cherchez avec le voltmètre.</div>
+      </div>
       <div class="simsch-corps"><svg class="simsch-svg" xmlns="${NS}"></svg>
         <div class="simsch-aide">Cliquez sur les boutons (maintenir appuyé), interrupteurs, fins de course, commutateurs, fusibles et relais thermique. Fils en couleur = sous tension (L1 marron, L2 noir, L3 gris, N bleu ; 24 V : rouge / bleu foncé). Molette = zoom, glisser = déplacer. <button type="button" class="simsch-fermer-aide" aria-label="Masquer l'aide">✕</button></div></div>
       <div class="simsch-etat"></div>`;
     const svg = conteneur.querySelector('svg'), etat = conteneur.querySelector('.simsch-etat');
     let sim = null, folio = null, vue = null, bornesVue = null, minuterie = null;
+    const dep = { actif: false, outil: 'manoeuvre', sondes: [], choix: null, revele: false, essais: 0, resolu: false };   // état du mode dépannage
     let message = null;
     const surMessage = (t, genre) => { message = { t, genre, quand: Date.now() }; };
 
@@ -757,8 +828,8 @@
       // fils colorés selon le potentiel
       for (const f of folio.fils) {
         const p = sim.potentielBorne(f.a.comp, f.a.borne) || sim.potentielBorne(f.b.comp, f.b.borne);
-        const c = p ? (COULEURS[p.lab] || '#d32f2f') : '#aeb6b2';
-        html += `<polyline points="${f.pts.map(q => q.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${p ? 0.55 : 0.3}" stroke-linejoin="round"/>`;
+        const c = dep.actif ? '#8a948f' : p ? (COULEURS[p.lab] || '#d32f2f') : '#aeb6b2';      // en dépannage, les fils ne se colorent plus : il faut mesurer
+        html += `<polyline points="${f.pts.map(q => q.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${dep.actif ? 0.4 : p ? 0.55 : 0.3}" stroke-linejoin="round"/>`;
       }
       for (const a of sim.app) {
         if (a.role === 'fil') {                                          // appareil retiré : un fil direct entre ses deux bornes, coloré selon le potentiel
@@ -776,7 +847,7 @@
         }
         // surbrillances : bobine alimentée, voyant allumé, moteur en marche
         const [x0, y0] = [a.x, a.y], w = a.angle === 90 || a.angle === 270 ? a.H : a.W, h = a.angle === 90 || a.angle === 270 ? a.W : a.H;
-        if (a.role === 'bobine' && a.etat.alim) g = `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="1.5" fill="rgba(46,184,92,.28)"/>` + g;
+        if (a.role === 'bobine' && a.etat.alim && !dep.actif) g =`<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="1.5" fill="rgba(46,184,92,.28)"/>` + g;
         if (a.role === 'lampe' && sim.allume(a)) g = `<circle cx="${x0 + w / 2}" cy="${y0 + h / 2}" r="${Math.min(w, h) * 0.55}" fill="rgba(255,200,40,.75)"/>` + g;
         if (a.role === 'moteur3' || a.role === 'moteur6') {
           const m = sim.moteur(a);
@@ -788,8 +859,92 @@
         if (CLIQUABLES[a.role]) g += `<rect class="simsch-clic" data-id="${a.id}" x="${x0 - 1}" y="${y0 - 1}" width="${w + 2}" height="${h + 2}" rx="1.5"><title>${echap((a.rep ? a.rep + ' : ' : '') + CLIQUABLES[a.role])}</title></rect>`;
         html += `<g>${g}</g>`;
       }
+      if (dep.actif) html += surcouchesDep();
       svg.innerHTML = html;
       majEtat();
+    }
+    // ---------------------------------------------------------------- dépannage : outils, mesures, diagnostic
+    const panneauDep = conteneur.querySelector('.simsch-dep'), infoDep = conteneur.querySelector('.simsch-dep-info');
+    const dimsApp = a => [a.angle === 90 || a.angle === 270 ? a.H : a.W, a.angle === 90 || a.angle === 270 ? a.W : a.H];
+    function surcouchesDep() {
+      let s = '';
+      const cadre = (a, c) => { const [w, h] = dimsApp(a); return `<rect x="${a.x - 0.8}" y="${a.y - 0.8}" width="${w + 1.6}" height="${h + 1.6}" rx="1.2" fill="rgba(255,152,0,.12)" stroke="${c}" stroke-width=".6" pointer-events="none"/>`; };
+      const trait = (f, c) => `<polyline points="${f.pts.map(q => q.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="1.1" stroke-linejoin="round" opacity=".8" pointer-events="none"/>`;
+      const marque = (x, y, c, t) => `<circle cx="${x}" cy="${y}" r="1.1" fill="${c}" stroke="#fff" stroke-width=".35" pointer-events="none"/><text x="${x + 1.5}" y="${y - 1.2}" font-size="2.3" font-weight="700" fill="${c}" font-family="Arial" pointer-events="none">${t}</text>`;
+      if (dep.choix) s += dep.choix.app ? cadre(dep.choix.app, '#ef6c00') : trait(dep.choix.fil, '#ef6c00');
+      const p = sim.panne();
+      if (dep.revele && p) s += p.fil ? trait(p.fil, '#d32f2f') : cadre(p.app, '#d32f2f');
+      dep.sondes.forEach((q, i) => { s += marque(q.p[0], q.p[1], i ? '#d32f2f' : '#1c2226', i ? 'rouge' : 'noire'); });
+      return s;
+    }
+    const pointSvg = e => { const q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; const r = q.matrixTransform(svg.getScreenCTM().inverse()); return [r.x, r.y]; };
+    const distSeg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+    function viser(pt, designer) {
+      let best = null, bd = 2.4;
+      for (const a of sim.app) for (const b of a.bornes) { const d = Math.hypot(b.p[0] - pt[0], b.p[1] - pt[1]); if (d < bd) { bd = d; best = { app: a, borne: b.n, p: b.p }; } }
+      if (best && !designer) return best;
+      let bf = null, bdf = 1.5;
+      for (const f of folio.fils) for (let i = 1; i < f.pts.length; i++) { const d = distSeg(pt, f.pts[i - 1], f.pts[i]); if (d < bdf) { bdf = d; bf = { fil: f, bout: Math.hypot(pt[0] - f.a.p[0], pt[1] - f.a.p[1]) <= Math.hypot(pt[0] - f.b.p[0], pt[1] - f.b.p[1]) ? 'a' : 'b', p: pt }; } }
+      if (designer) {
+        for (const a of sim.app) { if (a.role === 'fil' || a.role === 'borne') continue; const [w, h] = dimsApp(a); if (pt[0] >= a.x && pt[0] <= a.x + w && pt[1] >= a.y && pt[1] <= a.y + h) return { app: a }; }
+        return bf;
+      }
+      return bf;
+    }
+    const nomPoint = q => q.fil ? 'fil' : (q.app.rep || '?') + ' borne ' + q.borne;
+    function infoOutil() {
+      if (dep.resolu) return;
+      const t = { manoeuvre: 'Manœuvrez les commandes (boutons, interrupteurs, protections) et observez le moteur, les voyants. En dépannage, un bouton poussoir reste appuyé jusqu\'au clic suivant : vous pouvez mesurer pendant ce temps.', volt: 'Voltmètre : cliquez sur un premier point (pointe noire), puis sur un second (pointe rouge) : la tension entre les deux s\'affiche. Le circuit doit être sous tension.', continuite: 'Continuité : ouvrez d\'abord le sectionneur Q1 (circuit hors tension), puis cliquez deux points. Sur une bobine, cliquez ses deux bornes : on mesure sa résistance.', designer: 'Cliquez sur l\'appareil ou le fil que vous accusez, puis « Valider mon diagnostic ».' }[dep.outil];
+      infoDep.textContent = t;
+    }
+    function choisirOutil(o) {
+      dep.outil = o; dep.sondes = []; if (o !== 'designer') dep.choix = null;
+      for (const b of panneauDep.querySelectorAll('[data-o]')) b.setAttribute('aria-pressed', b.dataset.o === o);
+      panneauDep.querySelector('[data-d="valider"]').hidden = o !== 'designer' || !sim.panne();
+      svg.style.cursor = o === 'manoeuvre' ? 'grab' : 'crosshair'; infoOutil(); dessiner();
+    }
+    function actionOutil(pt) {
+      if (dep.outil === 'designer') {
+        const c = viser(pt, true); dep.choix = c ? (c.app ? { app: c.app } : { fil: c.fil }) : null;
+        infoDep.textContent = dep.choix ? 'Vous accusez : ' + (dep.choix.app ? sim.nomApp(dep.choix.app) : 'un fil') + '. Validez ou choisissez autre chose.' : 'Rien à cet endroit : visez un appareil ou un fil.';
+        dessiner(); return;
+      }
+      const c = viser(pt, false);
+      if (!c) { infoDep.textContent = 'Visez une borne d\'appareil ou un fil.'; return; }
+      if (dep.outil === 'continuite' && sim.pointVivant(c)) { infoDep.textContent = 'Danger : ce point est sous tension. Ne mesurez jamais la continuité sous tension : ouvrez d\'abord le sectionneur Q1 (clic dessus, en mode « Manœuvrer »), puis recommencez.'; return; }
+      if (dep.sondes.length >= 2) dep.sondes = [];
+      dep.sondes.push(c);
+      if (dep.sondes.length === 1) infoDep.textContent = 'Pointe noire posée sur ' + nomPoint(c) + '. Cliquez le second point.';
+      else {
+        const [A, B] = dep.sondes;
+        if (dep.outil === 'volt') { const u = sim.voltmetre(A, B); infoDep.innerHTML = 'Entre ' + echap(nomPoint(A)) + ' et ' + echap(nomPoint(B)) + ' : <b>' + u + ' V</b>' + (u ? '' : ' (aucune tension)'); }
+        else { const r = sim.continuite(A, B); infoDep.innerHTML = 'Entre ' + echap(nomPoint(A)) + ' et ' + echap(nomPoint(B)) + ' : <b>' + echap(r.texte) + '</b>'; }
+      }
+      dessiner();
+    }
+    function nouvellePanne() {
+      const filtre = panneauDep.querySelector('[data-d="type"]').value;
+      const p = sim.panneAuHasard(filtre);
+      dep.sondes = []; dep.choix = null; dep.revele = false; dep.resolu = false; dep.essais = 0;
+      if (!p) { infoDep.textContent = 'Aucune panne de ce type ne change le comportement de ce montage : choisissez un autre type.'; panneauDep.querySelector('[data-d="reveler"]').hidden = true; dessiner(); return; }
+      panneauDep.querySelector('[data-d="reveler"]').hidden = false; panneauDep.querySelector('[data-d="reparer"]').hidden = true;
+      message = null; choisirOutil('manoeuvre');
+      infoDep.textContent = 'Une panne a été introduite. Essayez de démarrer le montage : qu\'est-ce qui ne va pas ? Puis mesurez pour trouver la cause.';
+    }
+    function valider() {
+      const p = sim.panne(), c = dep.choix; if (!p || !c) { infoDep.textContent = 'Choisissez d\'abord un appareil ou un fil.'; return; }
+      dep.essais++;
+      const bon = p.fil ? c.fil === p.fil : c.app === p.app;
+      if (bon) { dep.resolu = true; dep.revele = true; infoDep.innerHTML = '<b>Bravo !</b> C\'est bien cela : ' + echap(p.description) + '. (' + dep.essais + ' essai' + (dep.essais > 1 ? 's' : '') + ')'; panneauDep.querySelector('[data-d="reparer"]').hidden = false; }
+      else infoDep.innerHTML = '<b>Ce n\'est pas la panne.</b> Revenez à vos mesures : où la tension disparaît-elle ?';
+      dessiner();
+    }
+    function basculerDep() {
+      dep.actif = !dep.actif; const b = conteneur.querySelector('[data-a="dep"]');
+      b.setAttribute('aria-pressed', dep.actif); panneauDep.hidden = !dep.actif;
+      if (!dep.actif) { sim.retirerPanne(); dep.sondes = []; dep.choix = null; dep.revele = false; dep.outil = 'manoeuvre'; svg.style.cursor = ''; message = null; }
+      else { infoDep.textContent = 'Cliquez sur « Nouvelle panne » : une panne cachée est introduite. Manœuvrez le montage, observez ce qui ne va pas, puis cherchez avec le voltmètre.'; }
+      dessiner();
     }
     function majEtat() {
       const lignes = [];
@@ -798,7 +953,7 @@
         if (a.role === 'moteur3' || a.role === 'moteur6') { const m = sim.moteur(a); lignes.push(`<div><b>${echap(a.rep || 'Moteur')}</b> : ${m && m.marche ? 'tourne ' + (m.sens > 0 ? 'dans le sens 1 ↻' : 'dans le sens 2 ↺') + (m.couplage ? ' (' + m.couplage + ')' : '') : m ? m.texte : 'à l\'arrêt'}</div>`); }
       }
       const bobines = sim.app.filter(a => a.role === 'bobine');
-      if (bobines.length) lignes.push('<div>Bobines alimentées : ' + (bobines.filter(a => a.etat.alim).map(a => '<b>' + echap(a.rep) + '</b>').join(', ') || 'aucune') + '</div>');
+      if (bobines.length && !dep.actif) lignes.push('<div>Bobines alimentées : ' + (bobines.filter(a => a.etat.alim).map(a => '<b>' + echap(a.rep) + '</b>').join(', ') || 'aucune') + '</div>');
       const voyants = sim.app.filter(a => a.role === 'lampe');
       if (voyants.length) lignes.push('<div>Voyants allumés : ' + (voyants.filter(a => sim.allume(a)).map(a => '<b>' + echap(a.rep) + '</b>').join(', ') || 'aucun') + '</div>');
       const ouverts = sim.app.filter(a => a.role === 'protection' && !a.etat.ferme);
@@ -820,7 +975,10 @@
     let appuye = null, glisse = null;
     svg.addEventListener('pointerdown', e => {
       const c = e.target.closest('.simsch-clic');
-      if (c && e.button === 0) { const a = sim.parId.get(c.dataset.id); sim.cliquer(a, true); if (a.role === 'bp') { appuye = a; svg.setPointerCapture(e.pointerId); } dessiner(); return; }
+      if (c && e.button === 0 && !(dep.actif && dep.outil !== 'manoeuvre')) { const a = sim.parId.get(c.dataset.id);
+        if (a.role === 'bp' && dep.actif) sim.cliquer(a, !a.etat.position);      // dépannage : le bouton reste appuyé jusqu'au clic suivant (on peut mesurer pendant ce temps)
+        else { sim.cliquer(a, true); if (a.role === 'bp') { appuye = a; svg.setPointerCapture(e.pointerId); } }
+        dessiner(); return; }
       glisse = { x: e.clientX, y: e.clientY, v: Object.assign({}, vue) }; svg.setPointerCapture(e.pointerId);
     });
     svg.addEventListener('pointermove', e => {
@@ -829,7 +987,8 @@
       vue.x = glisse.v.x - (e.clientX - glisse.x) * k; vue.y = glisse.v.y - (e.clientY - glisse.y) * k; appliquerVue();
     });
     const fin = () => { if (appuye) { sim.cliquer(appuye, false); appuye = null; dessiner(); } glisse = null; };
-    svg.addEventListener('pointerup', fin); svg.addEventListener('pointercancel', fin);
+    svg.addEventListener('pointerup', e => { const g = glisse; fin(); if (g && dep.actif && dep.outil !== 'manoeuvre' && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) actionOutil(pointSvg(e)); });
+    svg.addEventListener('pointercancel', fin);
     svg.addEventListener('wheel', e => {
       e.preventDefault(); if (!vue) return;
       const r = svg.getBoundingClientRect(), k = e.deltaY > 0 ? 1.15 : 1 / 1.15;
@@ -839,6 +998,16 @@
     conteneur.querySelector('[data-a="raz"]').addEventListener('click', () => { if (sim) { message = null; sim.reinitialiser(); dessiner(); } });
     conteneur.querySelector('[data-a="ajuster"]').addEventListener('click', ajuster);
     conteneur.querySelector('.simsch-fermer-aide').addEventListener('click', () => { conteneur.querySelector('.simsch-aide').hidden = true; });
+    conteneur.querySelector('[data-a="dep"]').addEventListener('click', () => { if (sim) basculerDep(); });
+    panneauDep.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || !sim) return;
+      if (b.dataset.o) { choisirOutil(b.dataset.o); return; }
+      const d = b.dataset.d;
+      if (d === 'nouvelle') nouvellePanne();
+      else if (d === 'valider') valider();
+      else if (d === 'reveler') { const p = sim.panne(); if (p) { dep.revele = true; infoDep.innerHTML = 'La panne était : <b>' + echap(p.description) + '</b>.'; panneauDep.querySelector('[data-d="reparer"]').hidden = false; dessiner(); } }
+      else if (d === 'reparer') { sim.retirerPanne(); dep.revele = false; dep.choix = null; dep.sondes = []; dep.resolu = false; message = null; panneauDep.querySelector('[data-d="reparer"]').hidden = true; panneauDep.querySelector('[data-d="reveler"]').hidden = true; panneauDep.querySelector('[data-d="valider"]').hidden = true; infoDep.textContent = 'Panne réparée : le montage fonctionne de nouveau. Cliquez sur « Nouvelle panne » pour continuer.'; dessiner(); }
+    });
     if (global.ResizeObserver) new ResizeObserver(() => { if (vue) { const r = svg.getBoundingClientRect(); if (r.width) { vue.h = vue.w * r.height / r.width; appliquerVue(); } } }).observe(svg);
 
     function ouvrir(texteXml, nom) {
@@ -850,6 +1019,8 @@
       if (retirer.length) for (const a of folio.appareils) a.fil = !!(a.rep && retirer.includes(a.rep));
       message = null;
       sim = creerSimulation(folio, surMessage);
+      dep.sondes = []; dep.choix = null; dep.revele = false; dep.resolu = false; dep.outil = 'manoeuvre';       // nouveau schéma : plus de panne en cours
+      if (dep.actif) { for (const x of panneauDep.querySelectorAll('[data-o]')) x.setAttribute('aria-pressed', x.dataset.o === 'manoeuvre'); for (const x of panneauDep.querySelectorAll('[data-d="reveler"],[data-d="reparer"],[data-d="valider"]')) x.hidden = true; infoDep.textContent = 'Cliquez sur « Nouvelle panne » : une panne cachée est introduite.'; }
       const xs = [], ys = [];
       for (const a of folio.appareils) for (const b of a.bornes) { xs.push(b.p[0]); ys.push(b.p[1]); }
       for (const a of folio.appareils) { xs.push(a.x, a.x + Math.max(a.W, a.H)); ys.push(a.y, a.y + Math.max(a.W, a.H)); }
@@ -880,7 +1051,15 @@
   .simsch-fermer-aide { float: right; border: 0; background: none; cursor: pointer; color: #5b666c; }
   .simsch-etat { padding: 8px 12px; border-top: 1px solid var(--line, #d3d9d6); font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 2px; max-height: 30vh; overflow: auto; }
   .simsch-msg { border-radius: 8px; padding: 5px 9px; background: var(--warn-bg, #fbf0d9); color: var(--warn, #9a5b00); }
-  .simsch-msg.erreur { background: var(--err-bg, #f8e1df); color: var(--err, #b3261e); }`;
+  .simsch-msg.erreur { background: var(--err-bg, #f8e1df); color: var(--err, #b3261e); }
+  .simsch-btn[aria-pressed="true"] { background: var(--primary, #23704a); color: #fff; border-color: var(--primary, #23704a); }
+  .simsch-btn.principal { background: var(--primary, #23704a); color: #fff; border-color: var(--primary, #23704a); }
+  .simsch-btn[hidden] { display: none; }
+  .simsch-dep { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line, #d3d9d6); background: #fff8e6; }
+  .simsch-dep[hidden] { display: none; }
+  .simsch-dep-l, .simsch-dep-outils { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+  .simsch-dep select { padding: 6px 8px; border: 1px solid var(--line, #d3d9d6); border-radius: 8px; background: #fff; font: inherit; }
+  .simsch-dep-info { font-size: 14px; line-height: 1.4; min-height: 2.8em; }`;
   function installerCss() { if (document.getElementById('simsch-css')) return; const s = document.createElement('style'); s.id = 'simsch-css'; s.textContent = CSS; document.head.appendChild(s); }
 
   // ---------------------------------------------------------------- panneau complet : liste d'exemples + ouverture d'un fichier + simulateur

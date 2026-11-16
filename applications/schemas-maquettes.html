@@ -269,7 +269,7 @@ const SNAPS = [0.5, 1, 2, 5];
 
 /* ---------- État ---------- */
 let doc, sel = null, tool = 'select', linkKind = 'irl', pending = null, pendingDim = null,
-    drag = null, hover = null, hist = [], lastDown = {t:0, key:''};
+    drag = null, hover = null, hoverIt = null, hist = [], lastDown = {t:0, key:''};
 // Sélection multiple (appareils et textes), coude de liaison sélectionné, presse-papiers
 let multi = new Set(), selPt = null, clip = null;
 const defaults = {dim:{irl:'20',icta:'20',goulotte:'40x16',cdc:'50x30',cable:'U1000R2V'}};
@@ -2506,7 +2506,8 @@ function renderStatus(){
   if (tool === 'dim') msg = pendingDim ? 'Cliquez le second point de la cote.' : 'Cliquez le premier point de la cote (accroche au centre des appareils).';
   if (tool === 'text') msg = 'Cliquez où placer le texte.';
   document.getElementById('stTool').textContent = msg;
-  document.getElementById('stPos').innerHTML = hover ? `X <b>${fmt(hover.x)}</b> cm · hauteur <b>${fmt(hover.y)}</b> cm` : '';
+  const hi = hoverIt && byId(hoverIt);
+  document.getElementById('stPos').innerHTML = hi ? `<b>${esc(hi.label || TYPES[hi.type].nom)}</b> · centre : X <b>${fmt(hi.x)}</b> cm · hauteur <b>${fmt(hi.y)}</b> cm` : hover ? `X <b>${fmt(hover.x)}</b> cm · hauteur <b>${fmt(hover.y)}</b> cm` : '';
 }
 
 /* ---------- Souris ---------- */
@@ -2639,6 +2640,7 @@ svg.addEventListener('pointermove', e => {
   const c = toCm(svgPt(e)); let sc = snapPt(c);
   if (pending && e.shiftKey){ const prev = pending.pts.length ? pending.pts[pending.pts.length - 1] : byId(pending.from); sc = ortho(sc, prev); }
   hover = tool === 'dim' ? snapAny(c) : sc;
+  { const th = (tool === 'select' && e.target.closest) ? e.target.closest('[data-kind="item"]') : null; hoverIt = drag && drag.t === 'move' ? drag.o.id : (th ? th.dataset.id : null); }      // coordonnées de l'appareil survolé (ou déplacé), pas de la souris
   if (pendingDim && e.shiftKey) hover = ortho(hover, pendingDim.a);
   if (drag){
     if (drag.t === 'move'){
@@ -2725,7 +2727,7 @@ holeMenu.addEventListener('click', e => {
 });
 document.addEventListener('pointerdown', e => { if (!holeMenu.hidden && !holeMenu.contains(e.target)) closeHoleMenu(); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeHoleMenu(); });
-svg.addEventListener('pointerleave', () => { if (!drag){ hover = null; render(); } });
+svg.addEventListener('pointerleave', () => { if (!drag){ hover = null; hoverIt = null; render(); } });
 
 document.addEventListener('keydown', e => {
   if (dlg.open) return;
