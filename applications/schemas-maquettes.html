@@ -1044,8 +1044,10 @@ function render(){
   s += `<rect x="${X(0)}" y="${Y(B.h)}" width="${B.w * S}" height="${B.h * S}" fill="#fff"/>`;
   if (doc.view.grid){
     s += '<g pointer-events="none">';
-    for (let x = 5; x < B.w; x += 5) s += `<line x1="${X(x)}" y1="${Y(B.h)}" x2="${X(x)}" y2="${Y(0)}" stroke="${x % 10 ? '#eeeeee' : '#dddddd'}" stroke-width=".7"/>`;
-    for (let y = 5; y < B.h; y += 5) s += `<line x1="${X(0)}" y1="${Y(y)}" x2="${X(B.w)}" y2="${Y(y)}" stroke="${y % 10 ? '#eeeeee' : '#dddddd'}" stroke-width=".7"/>`;
+    // la grille dessinée suit le pas d'accroche choisi (0,5 / 1 / 2 / 5 cm) ; traits plus marqués tous les 5 cm et tous les 10 cm
+    const g = doc.grid || 1, col = v => { const m = Math.round(v * 100) % 1000 === 0 ? '#c9c9c9' : (Math.round(v * 100) % 500 === 0 ? '#d9d9d9' : (g < 1 ? '#f1f1f1' : '#e8e8e8')); return m; };
+    for (let i = 1; i * g < B.w - 1e-6; i++){ const x = i * g; s += `<line x1="${X(x)}" y1="${Y(B.h)}" x2="${X(x)}" y2="${Y(0)}" stroke="${col(x)}" stroke-width=".7"/>`; }
+    for (let i = 1; i * g < B.h - 1e-6; i++){ const y = i * g; s += `<line x1="${X(0)}" y1="${Y(y)}" x2="${X(B.w)}" y2="${Y(y)}" stroke="${col(y)}" stroke-width=".7"/>`; }
     s += '</g>';
   }
   if (B.pans){

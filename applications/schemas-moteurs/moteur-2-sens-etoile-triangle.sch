@@ -4201,7 +4201,7 @@
           </Reperage_comp>
           <repère_électrique>
             <caractères>KM</caractères>
-            <index>3</index>
+            <index>4</index>
           </repère_électrique>
           <Les_bornes>
             <string>1</string>
@@ -4317,7 +4317,7 @@
           </Reperage_comp>
           <repère_électrique>
             <caractères>KM</caractères>
-            <index>4</index>
+            <index>3</index>
           </repère_électrique>
           <Les_bornes>
             <string>1</string>

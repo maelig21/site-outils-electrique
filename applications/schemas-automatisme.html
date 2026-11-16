@@ -557,6 +557,7 @@
   // rôle de chaque appareil, d'après typ_ele / type_simul (et le nom du symbole pour les contacts NO / NF)
   function role(a) {
     const s = a.sym, nom = sansAccent(s.nom);
+    if (a.fil) return 'fil';                                            // appareil retiré du montage : remplacé par un simple fil
     if (s.typ === 'source') return 'source';
     if (s.typ === 'transfo_mono') return /tri/.test(s.simul) || a.sym.bornes.length >= 6 ? 'transfoTri' : 'transfo';
     if (/^moteur_tri_6/.test(s.typ)) return 'moteur6';
@@ -574,6 +575,9 @@
     if (s.typ === 'contact' || /^borne/.test(nom)) return 'borne';
     return 'autre';
   }
+  // Appareils des montages d'exemple qui n'ont pas lieu d'être autour du transformateur de commande (le disjoncteur Q2 le protège déjà) : remplacés par un fil.
+  const RETIRER = {};
+  for (const f of ['moteur-1-sens-automaintien', 'moteur-2-sens-automaintien', 'moteur-2-sens-manu', 'moteur-2-sens-auto', 'moteur-2-sens-auto-manu', 'moteur-2-sens-auto-manu-cellule', 'etoile-triangle', 'moteur-2-sens-etoile-triangle']) RETIRER[f] = ['Q3', 'Q4'];
   const PHASES = { ph1: 'L1', ph2: 'L2', ph3: 'L3', n: 'N' };
   const COULEURS = { L1: '#8B4513', L2: '#1C2226', L3: '#7d8890', N: '#1f6fd1', '+': '#d32f2f', '-': '#3949ab' };
 
@@ -598,6 +602,7 @@
         return n === 2 ? [[0, 1]] : [];
       };
       switch (a.role) {
+        case 'fil': return n >= 2 ? [[0, 1]] : [];
         case 'protection': return a.etat.ferme ? s.s1 : [];
         case 'thermique': return s.s1;
         case 'bp': case 'inter': return a.etat.position ? (s.s1.length ? s.s1 : []) : reposParDefaut();
@@ -756,8 +761,13 @@
         html += `<polyline points="${f.pts.map(q => q.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${p ? 0.55 : 0.3}" stroke-linejoin="round"/>`;
       }
       for (const a of sim.app) {
+        if (a.role === 'fil') {                                          // appareil retiré : un fil direct entre ses deux bornes, coloré selon le potentiel
+          const p = a.bornes.length >= 2 ? (sim.potentielBorne(a.id, a.sym.bornes[0].n) || sim.potentielBorne(a.id, a.sym.bornes[1].n)) : null;
+          if (a.bornes.length >= 2) html += `<line x1="${a.bornes[0].p[0]}" y1="${a.bornes[0].p[1]}" x2="${a.bornes[1].p[0]}" y2="${a.bornes[1].p[1]}" stroke="${p ? (COULEURS[p.lab] || '#d32f2f') : '#aeb6b2'}" stroke-width="${p ? 0.55 : 0.3}" stroke-linecap="round"/>`;
+          continue;
+        }
         const actionne = a.role === 'bp' || a.role === 'inter' ? a.etat.position > 0 : a.role === 'inter3' ? a.etat.position : a.role === 'esclave' || a.role === 'tempo' ? sim.actionne(a)
-          : a.role === 'protection' ? !a.etat.ferme : a.role === 'thermique' ? a.etat.declenche : false;
+          : a.role === 'protection' ? a.etat.ferme : a.role === 'thermique' ? a.etat.declenche : false;   // protection fermée = dessin « actionné » (contacts reliés, comme les paires simul_1) ; ouverte = dessin au repos
         let g = '';
         for (const m of a.macros) {
           const T = (px, py) => a.T(px + m.ox, py + m.oy);
@@ -835,6 +845,9 @@
       const modele = lire(texteXml);
       folio = modele.folios.find(f => f.appareils.length) || modele.folios[0];
       if (!folio) throw new Error('schéma vide');
+      // montages d'exemple : certains appareils sont retirés (remplacés par un fil), voir RETIRER
+      const retirer = RETIRER[String(nom || '').toLowerCase().replace(/\.sch$/, '')] || [];
+      if (retirer.length) for (const a of folio.appareils) a.fil = !!(a.rep && retirer.includes(a.rep));
       message = null;
       sim = creerSimulation(folio, surMessage);
       const xs = [], ys = [];
@@ -891,7 +904,7 @@
     { nom: 'Moteur 2 sens automatique', fichier: 'moteur-2-sens-auto.sch', note: 'Fins de course : cliquez dessus' },
     { nom: 'Moteur 2 sens auto / manu', fichier: 'moteur-2-sens-auto-manu.sch', note: 'Sélecteur S6 : 1 = auto, 2 = manu' },
     { nom: 'Moteur 2 sens auto / manu + cellule', fichier: 'moteur-2-sens-auto-manu-cellule.sch', note: 'Avec cellule de détection' },
-    { nom: 'Démarrage étoile-triangle', fichier: 'etoile-triangle.sch', note: 'Temporisation de passage' },
+    { nom: 'Moteur 2 sens, variante auto / manu', fichier: 'etoile-triangle.sch', note: 'Ce fichier ne contient pas d’étoile-triangle : voir « Moteur 2 sens + étoile-triangle »' },
     { nom: 'Moteur 2 sens + étoile-triangle', fichier: 'moteur-2-sens-etoile-triangle.sch', note: 'Couplage affiché sur le moteur' }
   ];
 

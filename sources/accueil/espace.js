@@ -102,10 +102,20 @@
     return { prenom: mots[0], nom: mots.slice(1).join(' ') };
   }
 
+  // Tri par nom de famille : on ne garde que « prénom + initiale », mais l'identifiant (prenom.nom) contient le nom complet.
+  const comparer = (a, b) => String(a).localeCompare(String(b), 'fr', { sensitivity: 'base', numeric: true });
+  const cleNom = a => { const i = String(a.identifiant || ''), p = i.indexOf('.'); return p > 0 ? i.slice(p + 1) : String(a.nom_affiche || ''); };
+  const parNom = (a, b) => comparer(cleNom(a), cleNom(b)) || comparer(a.nom_affiche, b.nom_affiche);
+  // Liste collée « NOM Prénom » ou « Prénom Nom » (adresse e-mail facultative en fin de ligne) : triée par nom de famille, puis prénom.
+  function trierLignes(lignes) {
+    const cle = l => { const m = l.match(/[^\s,;<>()]+@[^\s,;<>()]+\.[^\s,;<>()]+/), s = separerNom(m ? l.replace(m[0], ' ').replace(/\s+/g, ' ').trim() : l); return [s.nom || '', s.prenom || '']; };
+    return lignes.slice().sort((x, y) => { const a = cle(x), b = cle(y); return comparer(a[0], b[0]) || comparer(a[1], b[1]); });
+  }
+
   // ------------------------------------------------------------------ gestion formateur
   async function chargerGestion() {
     groupes = await brut('/rest/v1/groupes?select=*&order=nom');
-    apprenants = await brut('/rest/v1/profils?select=*&role=eq.apprenant&order=nom_affiche');
+    apprenants = (await brut('/rest/v1/profils?select=*&role=eq.apprenant&order=nom_affiche')).sort(parNom);      // ordre alphabétique des noms de famille
     mails = {}; try { (await brut('/rest/v1/apprenants_mails?select=apprenant_id,email')).forEach(r => { mails[r.apprenant_id] = r.email; }); } catch (e) { mails = {}; }      // adresses facultatives (table absente : on les ignore)
     if (!groupes.some(g => g.id === groupeCourant)) groupeCourant = groupes[0] ? groupes[0].id : null;
   }
@@ -299,13 +309,13 @@
         <h3>Ajouter des apprenants</h3>
         <p class="espace-note">Un apprenant par ligne, vous pouvez coller une liste de classe : <b>NOM Prénom</b> (nom en majuscules) ou <b>Prénom Nom</b>. L'identifiant (prenom.nom) et un mot de passe sont créés automatiquement. Seuls le prénom et l'initiale du nom sont conservés. Vous pouvez ajouter l'adresse e-mail de l'apprenti à la fin de la ligne (facultatif, utile pour lui envoyer ses grilles d'évaluation) ; elle peut aussi être saisie plus tard dans le tableau ci-dessus.</p>
         <textarea id="a-noms" rows="5" placeholder="MARTIN Camille camille.martin@exemple.fr&#10;DE GHELLINCK Malo&#10;Lucas Le Gall lucas@exemple.fr"></textarea>
-        <button class="e-btn principal" id="a-creer">Créer les comptes</button></div>` : '<p class="espace-note">Créez d\'abord un groupe.</p>'}
+        <button class="e-btn" id="a-trier" title="Range les lignes de la liste dans l'ordre alphabétique des noms de famille">Trier par nom de famille (A → Z)</button> <button class="e-btn principal" id="a-creer">Créer les comptes</button></div>` : '<p class="espace-note">Créez d\'abord un groupe.</p>'}
       <div class="espace-carte"><h2>Ajouter un collègue formateur</h2>
         <p class="espace-note">Il se connectera avec son adresse e-mail et le mot de passe affiché ci-dessous (à lui transmettre ; il pourra le changer). Il aura les mêmes droits que vous, sur ses propres groupes.</p>
         <div class="espace-envoi"><input id="f-nom" placeholder="Prénom Nom" maxlength="60"><input id="f-mail" type="email" placeholder="adresse e-mail" maxlength="120"><button class="e-btn" id="f-creer">Créer le compte</button></div></div>
       ${resultats ? `<div class="espace-carte resultats"><h2>Comptes créés</h2><p class="espace-note"><b>Notez-les maintenant :</b> les mots de passe ne seront plus affichés (vous pourrez en générer de nouveaux).</p>
         <table class="espace-table"><tr><th>Nom</th><th>Identifiant</th><th>Mot de passe</th></tr>${resultats.map(r => `<tr><td>${echap(r.nom_affiche || '')}</td><td><code>${echap(r.identifiant || '')}</code></td><td>${r.erreur ? '<span class="err">' + echap(r.erreur) + '</span>' : '<code>' + echap(r.motDePasse) + '</code>'}</td></tr>`).join('')}</table>
-        <button class="e-btn" id="r-copier">Copier</button> <button class="e-btn" id="r-imprimer">Imprimer</button> <button class="e-btn" id="r-fermer">Fermer</button></div>` : ''}`;
+        ${resultats.some(r => r.id && r.motDePasse && !r.erreur) ? '<button class="e-btn principal" id="r-mail" title="Envoie à chaque apprenant son identifiant et son mot de passe, à l\'adresse e-mail enregistrée dans la liste ci-dessus">Envoyer à chacun par mail</button> ' : ''}<button class="e-btn" id="r-copier">Copier</button> <button class="e-btn" id="r-imprimer">Imprimer</button> <button class="e-btn" id="r-fermer">Fermer</button> <span class="espace-note" id="r-etat"></span></div>` : ''}`;
 
     const ga = $('#g-apps');
     if (ga) ga.onclick = () => {
@@ -322,7 +332,7 @@
       if (g && confirm('Supprimer le groupe « ' + g.nom + ' » ?' + (n ? '\nLes ' + n + ' apprenants restent mais ne sont plus dans aucun groupe : supprimez-les d\'abord si besoin.' : ''))) action(async () => { await brut('/rest/v1/groupes?id=eq.' + g.id, { methode: 'DELETE' }); await chargerGestion(); dessinerGestion(); });
     };
     zone.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.f); voir = { id: a.id, nom: a.nom_affiche }; dessiner(); });
-    zone.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.r); if (confirm('Générer un nouveau mot de passe pour ' + a.nom_affiche + ' ?')) action(async () => { const r = await api('reinit', { id: a.id }); resultats = [{ nom_affiche: a.nom_affiche, identifiant: r.identifiant, motDePasse: r.motDePasse }]; dessinerGestion(); }); });
+    zone.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.r); if (confirm('Générer un nouveau mot de passe pour ' + a.nom_affiche + ' ?')) action(async () => { const r = await api('reinit', { id: a.id }); resultats = [{ id: a.id, nom_affiche: a.nom_affiche, identifiant: r.identifiant, motDePasse: r.motDePasse }]; dessinerGestion(); }); });
     zone.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const a = apprenants.find(x => x.id === b.dataset.x); if (confirm('Supprimer le compte de ' + a.nom_affiche + ' et tous ses fichiers ? Cette action est définitive.')) action(async () => { await api('supprimer', { id: a.id }); await chargerGestion(); dessinerGestion(); }); });
     $('#f-creer').onclick = () => {
       const nom = $('#f-nom').value.trim(), email = $('#f-mail').value.trim(); if (!nom || !email) return;
@@ -346,7 +356,7 @@
       action(async () => {
         const res = [];
         for (const a of mesApprenants) {
-          try { const r = await api('reinit', { id: a.id }); res.push({ nom_affiche: a.nom_affiche, identifiant: r.identifiant, motDePasse: r.motDePasse }); }
+          try { const r = await api('reinit', { id: a.id }); res.push({ id: a.id, nom_affiche: a.nom_affiche, identifiant: r.identifiant, motDePasse: r.motDePasse }); }
           catch (e) { res.push({ nom_affiche: a.nom_affiche, erreur: e.message }); }
         }
         resultats = res; dessinerGestion(); zone.querySelector('.resultats') && zone.querySelector('.resultats').scrollIntoView();
@@ -365,9 +375,11 @@
         signaler(ok + ' compte' + (ok > 1 ? 's' : '') + ' supprimé' + (ok > 1 ? 's' : '') + (echecs.length ? ' · échec pour : ' + echecs.join(', ') : '') + '.', !!echecs.length);
       });
     };
+    const at = $('#a-trier');
+    if (at) at.onclick = () => { const l = $('#a-noms').value.split('\n').map(x => x.trim()).filter(Boolean); if (l.length) $('#a-noms').value = trierLignes(l).join('\n'); };
     const ac = $('#a-creer');
     if (ac) ac.onclick = () => {
-      const lignes = $('#a-noms').value.split('\n').map(l => l.trim()).filter(Boolean); if (!lignes.length) return;
+      const lignes = trierLignes($('#a-noms').value.split('\n').map(l => l.trim()).filter(Boolean)); if (!lignes.length) return;
       action(async () => {
         const res = [];
         for (const l of lignes) {
@@ -392,6 +404,32 @@
         w.document.close(); w.print();
       };
       $('#r-fermer').onclick = () => { resultats = null; dessinerGestion(); };
+      // Envoi des identifiants : un mail par apprenant (fonction api/envoyer-identifiants.js), à l'adresse enregistrée dans la liste
+      const rm = $('#r-mail');
+      if (rm) rm.onclick = async () => {
+        const liste = resultats.filter(r => r.id && r.motDePasse && !r.erreur), avec = liste.filter(r => mails[r.id]), sans = liste.filter(r => !mails[r.id]);
+        if (!avec.length) { signaler('Aucune adresse e-mail enregistrée pour ces apprenants : saisissez-les dans la colonne « E-mail » de la liste ci-dessus, puis réessayez.', true); return; }
+        if (!confirm('Envoyer son identifiant et son mot de passe à ' + avec.length + ' apprenant' + (avec.length > 1 ? 's' : '') + ' ?\n\n' + avec.map(r => '• ' + r.nom_affiche + ' : ' + mails[r.id]).join('\n') + (sans.length ? '\n\nSans adresse (rien ne sera envoyé) :\n' + sans.map(r => '• ' + r.nom_affiche).join('\n') : ''))) return;
+        rm.disabled = true; const etat = $('#r-etat'); let ok = 0; const echecs = [];
+        for (const r of avec) {
+          etat.textContent = 'Envoi ' + (ok + echecs.length + 1) + ' / ' + avec.length + ' : ' + r.nom_affiche + '…';
+          try {
+            const j = await jeton(); if (!j) throw new Error('session expirée : reconnectez-vous');
+            let rep, corps = {};
+            for (let essai = 0; essai < 3; essai++) {
+              rep = await fetch('/api/envoyer-identifiants', { method: 'POST', headers: { Authorization: 'Bearer ' + j, 'Content-Type': 'application/json' }, body: JSON.stringify({ apprenant_id: r.id, mot_de_passe: r.motDePasse }) });
+              corps = await rep.json().catch(() => ({}));
+              if (rep.status === 429) { await new Promise(res => setTimeout(res, 1500)); continue; }
+              break;
+            }
+            if (!rep.ok) throw new Error(corps.erreur || 'erreur ' + rep.status);
+            ok++;
+          } catch (e) { echecs.push(r.nom_affiche + ' (' + e.message + ')'); }
+          await new Promise(res => setTimeout(res, 700));      // le service d'envoi limite le rythme
+        }
+        rm.disabled = false; etat.textContent = '';
+        signaler(ok + ' mail' + (ok > 1 ? 's' : '') + ' envoyé' + (ok > 1 ? 's' : '') + (echecs.length ? ' · échec : ' + echecs.join(' ; ') : ' ✓') + (sans.length ? ' · sans adresse : ' + sans.map(r => r.nom_affiche).join(', ') : ''), !!echecs.length);
+      };
     }
   }
 

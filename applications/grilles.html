@@ -376,7 +376,9 @@ async function demarrer() {
   try {
     [groupes, apprenants] = await Promise.all([
       api('/rest/v1/groupes?select=id,nom&order=nom'),
-      api('/rest/v1/profils?select=id,nom_affiche,groupe_id&role=eq.apprenant&order=nom_affiche')]);
+      api('/rest/v1/profils?select=id,nom_affiche,groupe_id,identifiant&role=eq.apprenant&order=nom_affiche')]);
+    const cleNom = a => { const i = String(a.identifiant || ''), p = i.indexOf('.'); return p > 0 ? i.slice(p + 1) : String(a.nom_affiche || ''); };      // le nom de famille complet est dans l'identifiant prenom.nom
+    apprenants.sort((a, b) => String(cleNom(a)).localeCompare(String(cleNom(b)), 'fr', { sensitivity: 'base', numeric: true }) || String(a.nom_affiche).localeCompare(String(b.nom_affiche), 'fr'));
     await chargerListe();
   } catch (e) {
     return message(/grilles/.test(confirmerErreur(e)) ? 'La base n\'est pas à jour : lancez dans Supabase (SQL Editor) la dernière partie de supabase/schema.sql (grilles d\'évaluation).' : confirmerErreur(e));
