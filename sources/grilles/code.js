@@ -152,7 +152,7 @@ function statutDe(d) {
   if (d.absent) return 'absent';
   const lv = d.lv || {}, n = CR.filter(c => (lv[c.id] ?? -1) >= 0).length;
   if (NC > 0 && n === NC) return 'fini';
-  return (n > 0 || d.elim || d.rem || Object.values(d.malus || {}).some(Boolean)) ? 'cours' : 'rien';
+  return (n > 0 || d.elim || d.rem || Object.values(d.malus || {}).some(v => Number(v) > 0)) ? 'cours' : 'rien';
 }
 function majOptionEleve(id) {
   const o = [...$('selEleve').options].find(x => x.value === id), a = apprenants.find(x => x.id === id);
@@ -184,7 +184,7 @@ function calcul(r) {
   if (r.elim && t > PLAF) { t = PLAF; plafonne = true; }
   // pénalités cumulables (pas d'EPI, poste non rangé…) : points retirés d'un coup sur le résultat final
   let penal = 0; const penalNoms = [];
-  MALUS.forEach(m => { if (r.malus && r.malus[m.id]) { penal += Number(m.pts) || 0; penalNoms.push(m.label); } });
+  MALUS.forEach(m => { const n = Math.max(0, Math.floor(Number(r.malus && r.malus[m.id]) || 0)); if (n) { penal += (Number(m.pts) || 0) * n; penalNoms.push(m.label + (n > 1 ? ' ×' + n : '')); } });      // une pénalité peut se répéter (EPI oubliés plusieurs fois)
   t = Math.max(0, t - penal);
   const total = Math.round(t * 2) / 2;
   return { total, note: Math.round(total / NOTEMAX * 20 * 2) / 2, plafonne, manquants: NC - remplis, sub, penal, penalNoms };
@@ -239,9 +239,13 @@ function construire() {
   // boutons de pénalités (rouges, cumulables)
   const mb = $('malusBtns'); mb.innerHTML = ''; $('malusBox').hidden = !MALUS.length;
   MALUS.forEach(m => {
-    const b = el('button', 'malus-btn'); b.type = 'button'; b.dataset.id = m.id;
-    b.onclick = () => { if (!eleve || cur.absent) return; cur.malus = Object.assign({}, cur.malus); cur.malus[m.id] = !cur.malus[m.id]; modifie(); };
-    mb.appendChild(b);
+    // un appui = une fois de plus ; le petit bouton « − » en retire une (erreur d'appui)
+    const grp = el('div', 'malus-grp'), moins = el('button', 'malus-moins', '−'), b = el('button', 'malus-btn');
+    moins.type = b.type = 'button'; moins.dataset.id = b.dataset.id = m.id; moins.title = 'Retirer une fois'; moins.setAttribute('aria-label', 'Retirer une fois : ' + m.label);
+    const nb = () => Math.max(0, Math.floor(Number(cur.malus && cur.malus[m.id]) || 0));
+    b.onclick = () => { if (!eleve || cur.absent) return; cur.malus = Object.assign({}, cur.malus); cur.malus[m.id] = nb() + 1; modifie(); };
+    moins.onclick = () => { if (!eleve || cur.absent || !nb()) return; cur.malus = Object.assign({}, cur.malus); cur.malus[m.id] = nb() - 1; modifie(); };
+    grp.append(moins, b); mb.appendChild(grp);
   });
   $('elimTxt').textContent = 'Critère éliminatoire : ' + (D.eliminatoire || 'faute grave de sécurité') + ' (note plafonnée à ' + fmt(PLAF) + '/' + fmt(NOTEMAX) + ')';
   document.querySelectorAll('.nm').forEach(n => { n.textContent = fmt(NOTEMAX); });
@@ -280,10 +284,10 @@ function majAffichage() {
   $('fTot').textContent = l1; $('fNote').textContent = '— ' + l2; $('fCap').hidden = !c.plafonne;
   // pénalités : boutons enfoncés, pastille rouge à côté de la note, ligne rouge sous le total
   MALUS.forEach(m => {
-    const b = document.querySelector('#malusBtns [data-id="' + m.id + '"]'); if (!b) return;
-    const on = !!(cur.malus && cur.malus[m.id]);
-    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.disabled = !actif;
-    b.textContent = (on ? '✔ ' : '⚠ ') + m.label + '  −' + fmt(Number(m.pts) || 0);
+    const b = document.querySelector('#malusBtns .malus-btn[data-id="' + m.id + '"]'), moins = document.querySelector('#malusBtns .malus-moins[data-id="' + m.id + '"]'); if (!b) return;
+    const n = Math.max(0, Math.floor(Number(cur.malus && cur.malus[m.id]) || 0)), on = n > 0, pts = Number(m.pts) || 0;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.disabled = !actif; moins.disabled = !actif || !on;
+    b.textContent = (on ? '✔ ' : '⚠ ') + m.label + '  −' + fmt(pts) + (n > 1 ? '   ×' + n + ' = −' + fmt(pts * n) : '');
   });
   $('malusBar').hidden = !c.penal || absent; $('malusBar').textContent = '−' + fmt(c.penal) + ' pts';
   $('fMalus').hidden = !c.penal; $('fMalus').textContent = 'Pénalités : −' + fmt(c.penal) + ' point' + (c.penal > 1 ? 's' : '') + ' (' + c.penalNoms.join(', ') + ')';
