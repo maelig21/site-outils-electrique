@@ -147,6 +147,7 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-b
     <button class="btn" id="bUndo" title="Ctrl+Z">Annuler</button>
     <button class="btn" id="bPreview">Voir la feuille</button>
     <button class="btn" id="b3d" title="Voir le box en 3D : murs, plafond, appareillage et liaisons">Vue 3D</button>
+    <button class="btn" id="bMiroir" title="Retourne toute la maquette gauche-droite (appareils, liaisons, cotes, murs) : pour le poste voisin, monté en miroir. Un second clic revient à l'original.">⇋ Miroir</button>
     <button class="btn" id="bPng">Image PNG</button>
     <button class="btn primary" id="bPrint">Imprimer / PDF</button>
   </div>
@@ -374,10 +375,34 @@ function clampB(x, y){                                  // ramène un point dans
   }
   return best;
 }
+// Version miroir de toute la maquette (symétrie gauche-droite) : appareils, liaisons, cotes, textes et murs. Deux appels redonnent exactement l'original.
+function mirrorDoc(){
+  const B = doc.board, W = B.w, mx = x => r2(W - x);
+  for (const i of doc.items) i.x = mx(i.x);
+  for (const l of doc.links){
+    for (const p of l.pts || []) p.x = mx(p.x);
+    for (const k of ['a1', 'a2']){ const a = l[k]; if (!a) continue; if (a.u !== undefined) a.u = -a.u; if (a.ang !== undefined) a.ang = 180 - a.ang; }
+    l.flip = !l.flip; l.hatSide = !l.hatSide;                                  // le côté du texte et des chapeaux suit la symétrie
+    if (l.lab) l.lab.dx = -l.lab.dx;
+    if (l.rot !== undefined && l.rot !== 'auto' && +l.rot) l.rot = typeof l.rot === 'number' ? -l.rot : String(-l.rot);
+  }
+  for (const d of doc.dims) for (const k of ['a', 'b']) if (d[k]) d[k].x = mx(d[k].x);
+  for (const t of doc.texts) t.x = mx(t.x);
+  if (B.pans){
+    if (B.type === '2'){ [B.l1, B.l2] = [B.l2, B.l1]; if (B.poses) B.poses = B.poses.slice(0, 2).reverse(); if (B.actif !== undefined) B.actif = 1 - B.actif; }
+    else {
+      [B.l1, B.l3] = [B.l3, B.l1]; [B.a1, B.a2] = [B.a2, B.a1];
+      if (B.poses && B.poses.length >= 3){ const p = B.poses.slice(); [p[0], p[2]] = [p[2], p[0]]; B.poses = p; }
+      if (B.actif === 0) B.actif = 2; else if (B.actif === 2) B.actif = 0;
+    }
+    applyBox(B); syncMode();
+  }
+  doc.miroir = !doc.miroir;
+}
 function boxDesc(){
   const B = doc.board;
   const ang = [B.a1, B.a2].filter(a => a != null && a !== 90 && !isNaN(a)).length ? ' · angles ' + [B.a1 ?? 90, ...(B.type === '2' ? [] : [B.a2 ?? 90])].map(a => fmt(a) + '°').join(' / ') : '';
-  return (B.pans ? B.pans.map(p => `${p.nom} ${fmt(p.w)} × ${fmt(p.h)}`).join(' · ') + ' cm' : `${fmt(B.w)} × ${fmt(B.h)} cm`) + ang;
+  return (B.pans ? B.pans.map(p => `${p.nom} ${fmt(p.w)} × ${fmt(p.h)}`).join(' · ') + ' cm' : `${fmt(B.w)} × ${fmt(B.h)} cm`) + ang + (doc.miroir ? ' · version miroir' : '');
 }
 function shiftAll(dx, dy){
   for (const i of doc.items){ i.x += dx; i.y += dy; }
@@ -2785,6 +2810,7 @@ document.getElementById('fileIn').onchange = e => {
 function pngName(){
   return ((doc.meta.titre || 'maquette').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'maquette') + (doc.view.eleve ? '-sujet' : '') + '.png';
 }
+document.getElementById('bMiroir').onclick = () => { pushHist(); mirrorDoc(); sel = null; multi.clear(); selPt = null; hover = null; commit(); renderProps(); };
 document.getElementById('bPng').onclick = () => downloadPages();
 
 /* ---------- Vue « Feuille » : la page A4 à l'écran, à arranger, imprimer ou projeter ---------- */
