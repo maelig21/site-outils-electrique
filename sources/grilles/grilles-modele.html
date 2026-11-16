@@ -111,6 +111,7 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
 .ed-sec .ed-t input[type=text]{flex:1;min-width:200px;font-weight:bold}
 .ed-c{display:flex;gap:6px;align-items:flex-start;margin:6px 0}
 .ed-c textarea{flex:1;min-height:38px;resize:vertical}
+.ed-c input[type=text]{flex:1;padding:6px 8px;border:1px solid #8a8a8a;border-radius:4px;font-size:14px}
 .ed-c input[type=number]{width:70px;flex:none;padding:6px;border:1px solid #8a8a8a;border-radius:4px}
 .ed-b{border:1px solid var(--bleu);background:#fff;color:var(--bleu);border-radius:5px;min-width:32px;min-height:32px;cursor:pointer;font-weight:bold}
 .ed-b.x{color:#b00020;border-color:#b00020}
@@ -122,6 +123,15 @@ details#recap summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding:
 .fig h3{font-size:13px;color:var(--bleu);margin:0 0 6px;text-transform:uppercase;letter-spacing:.3px}
 .fig .planbtn img{width:100%}
 .fig .photos{flex-direction:column;margin:0 0 8px}.fig .photo{width:100%}.fig .photo img{height:auto;max-height:420px;object-fit:contain;background:#f3f6f8}
+/* pénalités : gros boutons rouges, pastille à côté de la note, ligne rouge sous le total */
+.malus{margin:14px 0 0}
+.malus h2{margin:0 0 8px}
+.malus-btns{display:flex;flex-wrap:wrap;gap:10px}
+.malus-btn{border:3px solid #b00020;background:#fff;color:#b00020;font-weight:bold;border-radius:10px;padding:12px 18px;font-size:18px;min-height:60px;cursor:pointer;flex:1 1 220px}
+.malus-btn.on{background:#b00020;color:#fff}
+.malus-btn:disabled{opacity:.45;cursor:default}
+.malus-chip{background:#ff3b3b;color:#fff;border-radius:14px;padding:2px 12px;font-size:.7em;font-weight:bold;border:2px solid #fff}
+#foot .malus-ligne{flex-basis:100%;color:#b00020;font-size:18px}
 .imprim-seul{display:none}
 /* ---- appuis tactiles : pas de zoom au double appui, cibles assez grandes, rien qui bouge sous le doigt */
 html{touch-action:manipulation}
@@ -221,7 +231,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
 
 <!-- Grille ouverte -->
 <div id="vueGrille" hidden>
- <div id="bar" role="status" aria-live="polite"><div class="main"><span id="tot"></span><span>&mdash;</span><span id="note"></span><span id="cap" class="badge" hidden>plafonné</span></div><div class="sub" id="miss"></div><div class="sub" id="moy" style="flex-basis:100%"></div></div>
+ <div id="bar" role="status" aria-live="polite"><div class="main"><span id="tot"></span><span>&mdash;</span><span id="note"></span><span id="cap" class="badge" hidden>plafonné</span><span id="malusBar" class="malus-chip" hidden></span></div><div class="sub" id="miss"></div><div class="sub" id="moy" style="flex-basis:100%"></div></div>
  <div class="toolbar">
   <button type="button" class="btn sec" id="bRetour">&larr; Mes grilles</button>
   <label for="selClasse" id="lblClasse">Classe&nbsp;:</label><select id="selClasse" aria-label="Classe"></select>
@@ -273,8 +283,9 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
  </div>
  <p class="explic" id="explic"></p>
  <div class="wrap"><table id="grid"><thead></thead><tbody></tbody></table></div>
+ <div class="malus noprint" id="malusBox"><h2>Pénalités (cumulables)</h2><div class="malus-btns" id="malusBtns"></div></div>
  <div class="elim"><label><input type="checkbox" id="elim"><span id="elimTxt"></span></label></div>
- <div id="foot"><span id="fTot"></span><span id="fNote"></span><span id="fCap" class="badge" hidden>plafonné</span></div>
+ <div id="foot"><span id="fMalus" class="malus-ligne" hidden></span><span id="fTot"></span><span id="fNote"></span><span id="fCap" class="badge" hidden>plafonné</span></div>
  <h2>Remarques</h2>
  <textarea id="rem" placeholder="Remarques sur le travail de l'élève…" aria-label="Remarques"></textarea>
  <details id="recap"><summary>Récap de la classe</summary>

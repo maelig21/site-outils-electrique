@@ -127,6 +127,7 @@ function ouvrir(g) {
   G = g; D = g.data || {};
   NIV = arr(D.niveaux).length ? arr(D.niveaux) : NIVEAUX_DEFAUT;
   SECS = arr(D.sections).map(s => ({ titre: s.titre, criteres: arr(s.criteres) }));
+  MALUS = Array.isArray(D.malus) ? D.malus : MALUS_DEFAUT;
   NOTEMAX = Number(D.noteMax) || 50; PLAF = D.plafond != null ? Number(D.plafond) : NOTEMAX / 4;
   const champs = (D.entete && arr(D.entete.champs)) || [];
   FIELDS = (champs.length ? champs : [{ id: 'date', label: 'Date', type: 'date', garder: true }, { id: 'evaluateur', label: 'Évaluateur', garder: true }])
@@ -151,7 +152,7 @@ function statutDe(d) {
   if (d.absent) return 'absent';
   const lv = d.lv || {}, n = CR.filter(c => (lv[c.id] ?? -1) >= 0).length;
   if (NC > 0 && n === NC) return 'fini';
-  return (n > 0 || d.elim || d.rem) ? 'cours' : 'rien';
+  return (n > 0 || d.elim || d.rem || Object.values(d.malus || {}).some(Boolean)) ? 'cours' : 'rien';
 }
 function majOptionEleve(id) {
   const o = [...$('selEleve').options].find(x => x.value === id), a = apprenants.find(x => x.id === id);
@@ -170,7 +171,7 @@ function remplirEleves() {
   se.value = ''; recap(); chargerMails(); chargerStatuts();
 }
 function blanc() {
-  const r = { lv: {}, elim: false, absent: false, fields: {}, rem: '', photos: [] };
+  const r = { lv: {}, elim: false, absent: false, malus: {}, fields: {}, rem: '', photos: [] };
   FIELDS.forEach(f => { r.fields[f.id] = ''; });
   if ('date' in r.fields) r.fields.date = today();
   try { const m = JSON.parse(localStorage.getItem('mev:grille-garde') || '{}'); FIELDS.forEach(f => { if (f.garder && f.id !== 'date' && m[f.id]) r.fields[f.id] = m[f.id]; }); } catch (e) { /* rien */ }
@@ -181,9 +182,16 @@ function calcul(r) {
   CR.forEach((cr, i) => { const l = r.lv[cr.id] ?? -1; if (l >= 0) { const v = Math.round(CR[i].max * NIV[l].pct); brut += v; sub[CR[i].sec] += v; remplis++; } });
   let t = brut / 100, plafonne = false;
   if (r.elim && t > PLAF) { t = PLAF; plafonne = true; }
+  // pénalités cumulables (pas d'EPI, poste non rangé…) : points retirés d'un coup sur le résultat final
+  let penal = 0; const penalNoms = [];
+  MALUS.forEach(m => { if (r.malus && r.malus[m.id]) { penal += Number(m.pts) || 0; penalNoms.push(m.label); } });
+  t = Math.max(0, t - penal);
   const total = Math.round(t * 2) / 2;
-  return { total, note: Math.round(total / NOTEMAX * 20 * 2) / 2, plafonne, manquants: NC - remplis, sub };
+  return { total, note: Math.round(total / NOTEMAX * 20 * 2) / 2, plafonne, manquants: NC - remplis, sub, penal, penalNoms };
 }
+// pénalités proposées par défaut (modifiables avec « Modifier la grille »)
+const MALUS_DEFAUT = [{ id: 'epi', label: 'Pas d\'EPI', pts: 2 }, { id: 'rangement', label: 'Poste non rangé', pts: 2 }];
+let MALUS = MALUS_DEFAUT;
 const ptsDe = (i, l) => Math.round(CR[i].max * NIV[l].pct) / 100;
 
 function construire() {
@@ -228,6 +236,13 @@ function construire() {
       const pt = el('td', 'pts'); r.appendChild(pt); tb.appendChild(r); rows[i] = { row: r, tds, pts: pt };
     });
   });
+  // boutons de pénalités (rouges, cumulables)
+  const mb = $('malusBtns'); mb.innerHTML = ''; $('malusBox').hidden = !MALUS.length;
+  MALUS.forEach(m => {
+    const b = el('button', 'malus-btn'); b.type = 'button'; b.dataset.id = m.id;
+    b.onclick = () => { if (!eleve || cur.absent) return; cur.malus = Object.assign({}, cur.malus); cur.malus[m.id] = !cur.malus[m.id]; modifie(); };
+    mb.appendChild(b);
+  });
   $('elimTxt').textContent = 'Critère éliminatoire : ' + (D.eliminatoire || 'faute grave de sécurité') + ' (note plafonnée à ' + fmt(PLAF) + '/' + fmt(NOTEMAX) + ')';
   document.querySelectorAll('.nm').forEach(n => { n.textContent = fmt(NOTEMAX); });
   const somme = CR.reduce((a, x) => a + x.max, 0);
@@ -263,6 +278,15 @@ function majAffichage() {
   const l1 = 'TOTAL : ' + fmt(c.total) + ' / ' + fmt(NOTEMAX), l2 = 'Note : ' + fmt(c.note) + ' / 20';
   $('tot').textContent = absent ? 'ABSENT' : l1; $('note').textContent = absent ? '' : l2; $('cap').hidden = !c.plafonne || absent;
   $('fTot').textContent = l1; $('fNote').textContent = '— ' + l2; $('fCap').hidden = !c.plafonne;
+  // pénalités : boutons enfoncés, pastille rouge à côté de la note, ligne rouge sous le total
+  MALUS.forEach(m => {
+    const b = document.querySelector('#malusBtns [data-id="' + m.id + '"]'); if (!b) return;
+    const on = !!(cur.malus && cur.malus[m.id]);
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.disabled = !actif;
+    b.textContent = (on ? '✔ ' : '⚠ ') + m.label + '  −' + fmt(Number(m.pts) || 0);
+  });
+  $('malusBar').hidden = !c.penal || absent; $('malusBar').textContent = '−' + fmt(c.penal) + ' pts';
+  $('fMalus').hidden = !c.penal; $('fMalus').textContent = 'Pénalités : −' + fmt(c.penal) + ' point' + (c.penal > 1 ? 's' : '') + ' (' + c.penalNoms.join(', ') + ')';
   majMail();
   $('miss').textContent = !actif ? 'Choisissez la classe puis l\'élève' : (c.manquants === 0 ? 'Tous les critères sont renseignés' : c.manquants + (c.manquants > 1 ? ' critères non renseignés' : ' critère non renseigné'));
 }
@@ -389,7 +413,7 @@ const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isF
 const sommeSec = s => s.criteres.reduce((a, c) => a + num(c.max), 0);
 async function editer() {
   await enregistrer(); await enCours;
-  B = { titre: G.titre, consigne: D.consigne || '', eliminatoire: D.eliminatoire || '', plafond: PLAF,
+  B = { titre: G.titre, consigne: D.consigne || '', eliminatoire: D.eliminatoire || '', plafond: PLAF, malus: MALUS.map(m => ({ id: m.id, label: m.label, pts: m.pts })),
         sections: SECS.map(s => ({ titre: s.titre, criteres: s.criteres.map((c, i) => ({ id: c.id || null, texte: c.texte, max: c.max })) })) };
   CR.forEach(c => { /* les identifiants des critères existants sont conservés : les évaluations déjà saisies restent valables */ });
   let k = 0; B.sections.forEach((s, si) => s.criteres.forEach((c, ci) => { c.id = CR[k++].id; }));
@@ -409,6 +433,14 @@ function dessinerEdition() {
   const tot = el('div', 'ed-tot'); const majTot = () => { const t = B.sections.reduce((a, s) => a + sommeSec(s), 0); tot.textContent = 'Total de la grille : ' + fmt(t) + ' points'; return t; };
   const pl = el('label', null, 'Note maximale si faute éliminatoire (en points)'); pl.style.cssText = 'font-size:12px;font-weight:bold;color:var(--bleu);display:flex;flex-direction:column;gap:3px;max-width:260px';
   const pi = document.createElement('input'); pi.type = 'number'; pi.step = '0.5'; pi.min = '0'; pi.value = B.plafond; pi.style.cssText = 'padding:6px;border:1px solid #8a8a8a;border-radius:4px'; pi.oninput = () => { B.plafond = num(pi.value); }; pl.appendChild(pi); E.appendChild(pl);
+  // pénalités : un bouton rouge par ligne, cumulables, qui retirent leurs points d'un coup sur le résultat final
+  const mh = el('h2', null, 'Pénalités (boutons rouges, cumulables)'); E.appendChild(mh);
+  B.malus.forEach((m, mi) => {
+    const r = el('div', 'ed-c'), ti = document.createElement('input'); ti.type = 'text'; ti.value = m.label; ti.setAttribute('aria-label', 'Intitulé de la pénalité'); ti.oninput = () => { m.label = ti.value; };
+    const mx = document.createElement('input'); mx.type = 'number'; mx.step = '0.5'; mx.min = '0'; mx.value = m.pts; mx.title = 'Points retirés'; mx.setAttribute('aria-label', 'Points retirés'); mx.oninput = () => { m.pts = num(mx.value); };
+    r.append(ti, mx, bouton('×', 'Supprimer la pénalité', () => { B.malus.splice(mi, 1); dessinerEdition(); }, true)); E.appendChild(r);
+  });
+  const am = el('button', 'btn sec', '+ Ajouter une pénalité'); am.type = 'button'; am.onclick = () => { B.malus.push({ id: nid(), label: '', pts: 1 }); dessinerEdition(); }; E.appendChild(am);
   B.sections.forEach((s, si) => {
     const box = el('div', 'ed-sec'), t = el('div', 'ed-t');
     const ti = document.createElement('input'); ti.type = 'text'; ti.value = s.titre; ti.setAttribute('aria-label', 'Titre de la section'); ti.oninput = () => { s.titre = ti.value; };
@@ -445,7 +477,8 @@ async function enregistrerGrille() {
   const noteMax = sections.reduce((a, s) => a + s.criteres.reduce((b, c) => b + c.max, 0), 0);
   if (!(noteMax > 0)) { alert('Le total des points doit être supérieur à 0.'); return; }
   const titre = B.titre.trim() || G.titre;
-  const data = Object.assign({}, D, { consigne: B.consigne, eliminatoire: B.eliminatoire, plafond: Math.min(B.plafond, noteMax), noteMax, sections });
+  const malus = B.malus.filter(m => String(m.label).trim()).map(m => ({ id: m.id || nid(), label: String(m.label).trim(), pts: num(m.pts) }));
+  const data = Object.assign({}, D, { consigne: B.consigne, eliminatoire: B.eliminatoire, plafond: Math.min(B.plafond, noteMax), noteMax, sections, malus });
   try {
     await api('/rest/v1/grilles?id=eq.' + G.id, { methode: 'PATCH', corps: { titre, data, maj: new Date().toISOString() } });
     G.titre = titre; G.data = data; construite = null; quitterEdition(); ouvrir(G); etat('Grille enregistrée ✓');
@@ -512,6 +545,7 @@ function corpsMail(rec, appId) {
     + '<p ' + S('font-size:12.5px;margin:8px 0') + '>' + legende + '</p>'
     + '<table width="100%" cellspacing="0" cellpadding="0" ' + S('border-collapse:collapse') + '><thead><tr>' + th('Critère', 'text-align:left;padding-left:8px') + th('Max') + NIV.map((n, l) => th(esc(n.nom), 'border-bottom:5px solid ' + NIV_COUL[Math.min(l, 4)])).join('') + th('Points') + '</tr></thead><tbody>' + rows + '</tbody></table>'
     + '<p ' + S('margin:10px 0;padding:8px 12px;border:2px solid #b00020;border-radius:6px;background:#fff6f6;font-size:13px') + '>' + (rec.elim ? '&#9746;' : '&#9744;') + ' <b>Critère éliminatoire :</b> ' + esc(D.eliminatoire || 'faute grave de sécurité') + ' (note plafonnée à ' + fmt(PLAF) + ' / ' + fmt(NOTEMAX) + ')</p>'
+    + (c.penal ? '<p ' + S('margin:10px 0;padding:8px 12px;border:2px solid #b00020;border-radius:6px;background:#b00020;color:#fff;font-size:16px;font-weight:bold') + '>Pénalités : &minus;' + fmt(c.penal) + ' point' + (c.penal > 1 ? 's' : '') + ' (' + esc(c.penalNoms.join(', ')) + ')</p>' : '')
     + '<p ' + S('margin:12px 0;padding:10px 12px;border:2px solid #1F2529;border-radius:6px;font-size:20px;font-weight:bold;color:#1F2529') + '>TOTAL : ' + fmt(c.total) + ' / ' + fmt(NOTEMAX) + ' &mdash; Note : ' + fmt(c.note) + ' / 20' + (c.plafonne ? ' <span ' + S('font-size:13px;color:#b00020') + '>(plafonnée)</span>' : '') + '</p>'
     + (rec.rem ? '<p><b>Remarques</b><br>' + esc(rec.rem).replace(/\n/g, '<br>') + '</p>' : '')
     + '<p>' + ((arr(rec.photos).length || D.plan) ? 'La photo de votre installation et le plan de la maquette sont en pièces jointes. ' : '') + 'Pour toute question, répondez à ce message.</p>'
