@@ -3268,17 +3268,20 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
     if (autres.length) cmds.push({ txt: 'Prises et RJ45 non commandées (' + autres.map(i => i.label).join(', ') + ')', nom: 'Prises et RJ45', prises: true });
     if (!cmds.length) cmds.push({ txt: 'Circuits de la maquette', nom: 'Circuits' });
     const n = cmds.length, ptsC = 6 * n;                              // 6 points par circuit : 3 fonctionnement + 1 pose / cotes de l'appareillage + 2 propreté des conduits et des fils
+    const enc = !hasApparent();                                       // maquette entièrement encastrée : pas de conduits ni de chapeaux à évaluer (tout passe dans le mur)
     const conduits = [...new Set(doc.links.map(dimLabel))];
-    const chapeaux = doc.links.reduce((a, l) => a + ((geom(l) || {}).hats || 0), 0);
+    const chapeaux = enc ? 0 : doc.links.reduce((a, l) => a + ((geom(l) || {}).hats || 0), 0);
     const crit = [];
     cmds.forEach((c, i) => {
       const apps = c.prises ? c.nom : (c.nom.replace(/\s*\([^)]*\)/g, '') + ', ' + c.txt.split(' → ')[1]);
       crit.push({ texte: c.txt + (c.prises ? ' : alimentées, bien raccordées, terre en place' : ' : le circuit fonctionne'), max: 3 });
       crit.push({ texte: apps + ' : appareillage fixé aux bonnes cotes (± 1 cm, hauteur et position du plan), d\'aplomb, bien aligné', max: 1 });
-      crit.push({ texte: c.nom.replace(/\s*\([^)]*\)/g, '') + ' : fils et conduits propres (couleurs, sections, cuivre non apparent, colliers et fixation, alignement, rayons de courbure)', max: 2 });
+      crit.push({ texte: c.nom.replace(/\s*\([^)]*\)/g, '') + ' : ' + (enc ? ' : fils propres dans les boîtes (couleurs, sections, cuivre non apparent, longueurs, repérage)' : ' : fils et conduits propres (couleurs, sections, cuivre non apparent, colliers et fixation, alignement, rayons de courbure)'), max: 2 });
     });
     const ptsB = 7 + (chapeaux ? 2 : 0), noteMax = 3 + ptsB + ptsC + 7 + 3 + 4;
-    const critB = [
+    const critB = enc ? [
+      { texte: 'Tableau et boîtes d'encastrement fixés aux bonnes cotes (± 1 cm, hauteur et position du plan), d'aplomb', max: 4 },
+      { texte: 'Boîtes bien enfoncées et affleurantes, gaines ICTA entrées proprement dans les boîtes', max: 3 }] : [
       { texte: 'Tableau et boîtes de dérivation fixés aux bonnes cotes (± 1 cm), d\'aplomb', max: 2 },
       { texte: 'Bon cheminement pour chaque liaison' + (conduits.length ? ' : ' + conduits.join(', ') : ''), max: 3 },
       { texte: 'Tracé du plan suivi : parcours, longueurs et rayons de courbure conformes', max: 2 }];
