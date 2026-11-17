@@ -2182,119 +2182,8 @@
             </Reperage>
           </Reperage_comp>
           <repère_électrique>
-            <caractères>Q</caractères>
-            <index>3</index>
-          </repère_électrique>
-          <Les_bornes>
-            <string>1</string>
-            <string>2</string>
-          </Les_bornes>
-          <Inominal>10</Inominal>
-          <xnominal>2</xnominal>
-          <Numéro_zone>0</Numéro_zone>
-          <Seuil_bas>0</Seuil_bas>
-          <Seuil_haut>0</Seuil_haut>
-          <valeur_en_cours>0</valeur_en_cours>
-          <num_cable>-1</num_cable>
-          <Ext_armoire>false</Ext_armoire>
-          <consigne_tempo>0</consigne_tempo>
-          <Miroir>false</Miroir>
-          <rectan>
-            <alpha_ligne>0</alpha_ligne>
-            <alpha_fond>0</alpha_fond>
-            <x1>0</x1>
-            <y1>0</y1>
-            <x2>0</x2>
-            <y2>0</y2>
-            <largeur>0</largeur>
-            <hauteur>0</hauteur>
-            <épaisseur>0</épaisseur>
-            <style_ligne>0</style_ligne>
-            <style_fond>0</style_fond>
-            <fleche>false</fleche>
-            <taille_fleche>0</taille_fleche>
-            <plein>false</plein>
-            <coins>0</coins>
-            <selection>Rien</selection>
-          </rectan>
-          <Références>
-            <Constructeur>
-              <Référence />
-            </Constructeur>
-          </Références>
-        </symb_comp>
-        <symb_comp>
-          <n_macro>21</n_macro>
-          <x>138</x>
-          <y>17</y>
-          <largeur>10</largeur>
-          <hauteur>8</hauteur>
-          <angle>0</angle>
-          <tab_macro>
-            <Macro_Symb>
-              <visible>true</visible>
-              <n_bibli>17</n_bibli>
-              <x>0</x>
-              <y>0</y>
-              <état>initial</état>
-              <val_analogique>0</val_analogique>
-              <simulation>0</simulation>
-              <pression_chambre1>0</pression_chambre1>
-              <pression_chambre2>0</pression_chambre2>
-              <débit_chambre1>0</débit_chambre1>
-              <débit_chambre2>0</débit_chambre2>
-              <pression_entrée_chambre1>0</pression_entrée_chambre1>
-              <pression_entrée_chambre2>0</pression_entrée_chambre2>
-              <valeur1>0</valeur1>
-              <valeur2>0</valeur2>
-              <position_initiale>0</position_initiale>
-              <energie>electrique</energie>
-              <état_sous_éléménts>
-                <boolean>false</boolean>
-                <boolean>false</boolean>
-                <boolean>false</boolean>
-                <boolean>false</boolean>
-                <boolean>false</boolean>
-                <boolean>false</boolean>
-                <boolean>false</boolean>
-                <boolean>false</boolean>
-                <boolean>false</boolean>
-                <boolean>false</boolean>
-                <boolean>false</boolean>
-              </état_sous_éléménts>
-              <P>0</P>
-              <U>0</U>
-              <cos>0</cos>
-              <rendement>1</rendement>
-              <Pu>0</Pu>
-              <Charge>100</Charge>
-              <Ucourant>0</Ucourant>
-              <Icourant>0</Icourant>
-              <coscourant>0</coscourant>
-              <n_bibli_base>0</n_bibli_base>
-              <ID>afd90ade-42ed-4dea-b0b6-dd0cb0a8bb59</ID>
-            </Macro_Symb>
-          </tab_macro>
-          <La_Taille>0</La_Taille>
-          <Reperage_comp>
-            <Reperage>
-              <X_reperage>143</X_reperage>
-              <Y_reperage>19</Y_reperage>
-              <Texte_libre />
-            </Reperage>
-            <Reperage>
-              <X_reperage>38</X_reperage>
-              <Y_reperage>10</Y_reperage>
-            </Reperage>
-            <Reperage>
-              <X_reperage>0</X_reperage>
-              <Y_reperage>0</Y_reperage>
-              <Texte_libre />
-            </Reperage>
-          </Reperage_comp>
-          <repère_électrique>
-            <caractères>Q</caractères>
-            <index>4</index>
+            <caractères>F</caractères>
+            <index>2</index>
           </repère_électrique>
           <Les_bornes>
             <string>1</string>
@@ -5337,73 +5226,6 @@
           </conducteur_tableau>
         </conducteur>
         <conducteur>
-          <num>17</num>
-          <type_c>Elec</type_c>
-          <tenant>
-            <compo_n_macro>5</compo_n_macro>
-            <x>149</x>
-            <y>22</y>
-            <compo_ex>
-              <x>149</x>
-              <y>22</y>
-              <nomborne>'230V1</nomborne>
-              <fonction_borne>elec_contact</fonction_borne>
-              <orientation_borne_H>0</orientation_borne_H>
-              <anglet>horizontal</anglet>
-              <energie>electrique</energie>
-              <repartiteur>0</repartiteur>
-              <texte_borne>'230V1</texte_borne>
-              <index_borne>5</index_borne>
-            </compo_ex>
-            <compo_ex_index>0</compo_ex_index>
-            <sélection>false</sélection>
-            <noeud>18</noeud>
-            <num_comp>5</num_comp>
-            <type_tension>Ac</type_tension>
-          </tenant>
-          <aboutissant>
-            <compo_n_macro>21</compo_n_macro>
-            <x>148</x>
-            <y>21</y>
-            <compo_ex>
-              <x>148</x>
-              <y>21</y>
-              <nomborne>2</nomborne>
-              <fonction_borne>elec_contact</fonction_borne>
-              <orientation_borne_H>1</orientation_borne_H>
-              <anglet>horizontal</anglet>
-              <energie>electrique</energie>
-              <repartiteur>0</repartiteur>
-              <texte_borne>2</texte_borne>
-              <index_borne>1</index_borne>
-            </compo_ex>
-            <compo_ex_index>0</compo_ex_index>
-            <sélection>false</sélection>
-            <noeud>17</noeud>
-            <num_comp>21</num_comp>
-            <type_tension>rien</type_tension>
-          </aboutissant>
-          <point_inter>
-            <conduc_points_inter>
-              <x>149</x>
-              <y>21</y>
-              <sélection>false</sélection>
-            </conduc_points_inter>
-          </point_inter>
-          <selec_position>rien</selec_position>
-          <simul>0</simul>
-          <débit>0</débit>
-          <energie>rien</energie>
-          <n_equip>8</n_equip>
-          <Rep_invisible>false</Rep_invisible>
-          <rep_conducteur>17</rep_conducteur>
-          <conducteur_tableau>
-            <section>section_1mm5</section>
-            <couleur>noir</couleur>
-            <tableau>false</tableau>
-          </conducteur_tableau>
-        </conducteur>
-        <conducteur>
           <num>27</num>
           <type_c>Elec</type_c>
           <tenant>
@@ -5496,34 +5318,34 @@
             <type_tension>rien</type_tension>
           </tenant>
           <aboutissant>
-            <compo_n_macro>21</compo_n_macro>
-            <x>138</x>
-            <y>21</y>
+            <compo_n_macro>5</compo_n_macro>
+            <x>149</x>
+            <y>22</y>
             <compo_ex>
-              <x>138</x>
-              <y>21</y>
-              <nomborne>1</nomborne>
+              <x>149</x>
+              <y>22</y>
+              <nomborne>'230V1</nomborne>
               <fonction_borne>elec_contact</fonction_borne>
               <orientation_borne_H>0</orientation_borne_H>
               <anglet>horizontal</anglet>
               <energie>electrique</energie>
               <repartiteur>0</repartiteur>
-              <texte_borne>1</texte_borne>
-              <index_borne>1</index_borne>
+              <texte_borne>'230V1</texte_borne>
+              <index_borne>5</index_borne>
             </compo_ex>
             <compo_ex_index>0</compo_ex_index>
             <sélection>false</sélection>
-            <noeud>21</noeud>
-            <num_comp>21</num_comp>
-            <type_tension>rien</type_tension>
+            <noeud>18</noeud>
+            <num_comp>5</num_comp>
+            <type_tension>Ac</type_tension>
           </aboutissant>
           <point_inter>
-            <conduc_points_inter>
-              <x>131</x>
-              <y>21</y>
-              <sélection>false</sélection>
-            </conduc_points_inter>
-          </point_inter>
+              <conduc_points_inter>
+                <x>131</x>
+                <y>22</y>
+                <sélection>false</sélection>
+              </conduc_points_inter>
+            </point_inter>
           <selec_position>rien</selec_position>
           <simul>0</simul>
           <débit>0</débit>

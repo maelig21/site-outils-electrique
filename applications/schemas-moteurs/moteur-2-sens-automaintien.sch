@@ -1847,8 +1847,8 @@
             </Reperage>
           </Reperage_comp>
           <repère_électrique>
-            <caractères>Q</caractères>
-            <index>3</index>
+            <caractères>F</caractères>
+            <index>2</index>
           </repère_électrique>
           <Les_bornes>
             <string>1</string>
