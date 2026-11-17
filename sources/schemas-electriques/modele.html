@@ -796,7 +796,8 @@
         <option value="dep:8">Va-et-vient + voyant témoin</option>
         <option value="dep:9">Va-et-vient + voyant permanent</option>
         <option value="dep:10">Double va-et-vient</option>
-        <option value="dep:17">Permutateur (3 commandes)</option>
+        <option value="dep:17">Permutateur 4 bornes (3 commandes)</option>
+        <option value="dep:27">Permutateur 6 bornes (3 commandes)</option>
       </optgroup>
       <optgroup label="Commandes spéciales">
         <option value="dep:11">Télérupteur + 2 boutons poussoirs</option>
@@ -1752,7 +1753,8 @@
             <option value="14">VMC commandée</option>
             <option value="15">Sonnette + bouton poussoir</option>
             <option value="16">Volet roulant</option>
-            <option value="17">Permutateur (3 commandes)</option>
+            <option value="17">Permutateur 4 bornes (3 commandes)</option>
+            <option value="27">Permutateur 6 bornes (3 commandes)</option>
             <option value="18">Prise spécialisée</option>
             <option value="19">Double allumage + voyants témoins</option>
             <option value="20">Double allumage + voyants permanents</option>
@@ -1856,7 +1858,7 @@
           </button>
           <button class="palette-item" type="button" data-type="pm6">
             <svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="9" cy="17" r="7" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></circle><circle cx="25" cy="17" r="7" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></circle><path d="M9 10L5 23M25 10L21 23" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"></path><path d="M16 17H18" stroke="var(--ink)" stroke-width="1.4" stroke-dasharray="1.5 1.5"></path></svg>
-            Permutateur 6 fils
+            Permutateur 6 bornes
           </button>
           <button class="palette-item" type="button" data-type="bp">
             <svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="11" fill="none" stroke="var(--ink-dim)" stroke-width="1.5"></circle><path d="M17 6L24 15" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round"></path><path d="M24 22V28M20 28H28" fill="none" stroke="var(--ink)" stroke-width="1.5"></path></svg>
@@ -2261,7 +2263,7 @@
     function drawDvv(g, comp) {
       vvCircle(g, 35, 30, 25, comp.state.pos1, '1');
       vvCircle(g, 105, 30, 25, comp.state.pos2, '2');
-      if (comp.type === 'pm6') { line(g, 60, 30, 80, 30, 1.4, '3 3'); lab(g, 70, 72, 'permutateur 6 fils', 8); }
+      if (comp.type === 'pm6') { line(g, 60, 30, 80, 30, 1.4, '3 3'); lab(g, 70, 72, 'permutateur 6 bornes', 8); }
       else lab(g, 70, 72, 'double va-et-vient', 8);
     }
 
@@ -2476,7 +2478,7 @@
         draw: drawDvv
       },
       pm6: {
-        w: 140, h: 60, label: 'Permutateur 6 fils', kind: 'select2', linked: true, init: { pos1: 'a', pos2: 'a' },
+        w: 140, h: 60, label: 'Permutateur 6 bornes', kind: 'select2', linked: true, init: { pos1: 'a', pos2: 'a' },
         terminals: [{ key: 'p1', dx: 35, dy: 0 }, { key: 'a1', dx: 10, dy: 60 }, { key: 'b1', dx: 60, dy: 60 }, { key: 'p2', dx: 105, dy: 0 }, { key: 'a2', dx: 80, dy: 60 }, { key: 'b2', dx: 130, dy: 60 }],
         draw: drawDvv
       },
@@ -3406,7 +3408,7 @@
       14: 'La VMC est mise en marche et arrêtée par un interrupteur.',
       15: 'Le bouton poussoir alimente la sonnette tant qu’on appuie dessus.',
       16: 'L’inverseur de volet roulant alimente le moteur en montée ou en descente ; au milieu, le volet est à l’arrêt.',
-      17: 'Un permutateur entre deux va-et-vient : la lampe se commande depuis trois points.',
+      17: 'Un permutateur 4 bornes entre deux va-et-vient : la lampe se commande depuis trois points.',
       18: 'Prise spécialisée : un seul appareil (lave-linge, four...) sur son circuit dédié.',
       19: 'Chaque interrupteur du double allumage commande sa lampe ; le voyant témoin s’allume avec elle.',
       20: 'Voyants permanents : alimentés en continu, indépendamment des interrupteurs.',
@@ -3415,6 +3417,7 @@
       23: 'Télérupteur commandé par deux poussoirs à voyant : le voyant de chaque poussoir est alimenté en permanence entre la phase et le neutre (borne N du poussoir) pour le retrouver dans le noir. La bobine n’est alimentée que pendant l’appui.',
       24: 'Minuterie commandée par deux poussoirs à voyant : un appui allume la lampe, la minuterie l’éteint seule après la durée réglée. Le voyant de chaque poussoir est alimenté entre phase et neutre.',
       25: 'Contacteur : l’interrupteur alimente la bobine A1-A2 (circuit de commande) ; les pôles 1-2 et 3-4 se ferment et alimentent la lampe (circuit de puissance), phase et neutre coupés.',
+      27: 'Un permutateur 6 bornes (base de double va-et-vient dont les deux inverseurs bougent ensemble) entre deux va-et-vient : mêmes trois points de commande, avec deux ponts croisés a1-b2 et b1-a2.',
       26: 'Convecteur commandé par un thermostat d’ambiance placé en série sur la phase : cliquez sur le thermostat pour simuler une pièce plus froide (il se ferme, le convecteur chauffe) ou plus chaude que la consigne (il s’ouvre).'
     };
     var SECTION_NOTE_DEP = "Partez d'un circuit qui fonctionne, provoquez une panne (fil coupé ou appareil hors service), puis cherchez-la comme sur le terrain : essayez les commandes, mesurez la tension avec le testeur. Les fils colorés servent d'aide : décochez-les pour vous entraîner sans.";
@@ -3869,6 +3872,27 @@
       wires: [
         ['source:n', 'd:n-in'], ['source:ph', 'd:ph-in'], ['d:ph-out', 'th:in'],
         ['th:out', 'c:ph'], ['d:n-out', 'c:n', { ex: 270 }]
+      ]
+    });
+    // permutateur 6 bornes : base de double va-et-vient dont les deux inverseurs bougent ensemble ; ponts croisés a1-b2 et b1-a2 (équivaut au permutateur 4 bornes)
+    PRESETS.push({                                                                // 27
+      solo: true,
+      h: 600,
+      comps: [
+        { id: 'source', type: 'source', x: 275, y: 10, state: {} },
+        { id: 'd', type: 'disjoncteur', x: 280, y: 90, state: { closed: true } },
+        { id: 'v1', type: 'vaetvient', x: 295, y: 215, state: { pos: 'a' } },
+        { id: 'pm', type: 'pm6', x: 265, y: 330, state: { pos1: 'a', pos2: 'a' } },
+        { id: 'v2', type: 'vaetvient', x: 295, y: 470, rot: 180, state: { pos: 'b' } },
+        { id: 'l', type: 'lampe', x: 170, y: 490, state: {} }
+      ],
+      wires: [
+        ['source:n', 'd:n-in'], ['source:ph', 'd:ph-in'], ['d:ph-out', 'v1:common'],
+        ['v1:a', 'pm:p1', { pts: [[305, 300], [300, 300]] }], ['v1:b', 'pm:p2', { pts: [[355, 300], [370, 300]] }],
+        ['pm:a1', 'v2:b', { pts: [[275, 440], [305, 440]] }], ['pm:b2', 'v2:b', { pts: [[395, 430], [305, 430]] }],
+        ['pm:b1', 'v2:a', { pts: [[325, 450], [355, 450]] }], ['pm:a2', 'v2:a', { pts: [[345, 450], [355, 450]] }],
+        ['v2:common', 'l:ph', { pts: [[330, 545], [240, 545], [240, 515]] }],
+        ['d:n-out', 'l:n', { pts: [[300, 200], [110, 200], [110, 515]] }]
       ]
     });
 
