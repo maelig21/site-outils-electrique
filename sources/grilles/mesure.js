@@ -49,6 +49,8 @@ function appareilProche(cal, c) {
   }
   return best && best.dd <= 15 ? best : null;
 }
+const MAX_MESURES = 3;   // au-delà, la plus ancienne disparaît (la liste ne prend pas toute la place)
+const limiterMesures = d => { while (d.items.length > MAX_MESURES) d.items.shift(); };
 const donneesMesure = () => cur.mesures[M.chemin];
 function ouvrirMesure(chemin, url) {
   cur.mesures = (cur.mesures && typeof cur.mesures === 'object') ? cur.mesures : {};
@@ -140,16 +142,30 @@ function clicMesure(e) {
     const l = lireNb(prompt('Longueur réelle entre ces 2 points (en cm) :', d.cal && d.cal.len || ''));
     if (l > 0) { d.cal = { type: 'regle', pts: M.pend, len: l }; M.mode = 'dist'; modifie(); }
     M.pend = [];
-  } else if (M.mode === 'dist' && M.pend.length === 2) { d.items.push({ t: 'd', a: M.pend[0], b: M.pend[1], att: '' }); M.pend = []; modifie(); }
+  } else if (M.mode === 'dist' && M.pend.length === 2) { d.items.push({ t: 'd', a: M.pend[0], b: M.pend[1], att: '' }); limiterMesures(d); M.pend = []; modifie(); }
   else if (M.mode === 'pt') {
     const m = appareilProche(d.cal, posSol(versCm(d.cal), d.cal, p));   // l'appareil du plan le plus proche donne la position attendue
-    d.items.push({ t: 'p', a: p, attx: m ? String(Math.round(m.ex * 10) / 10) : '', atty: m ? String(Math.round(m.ey * 10) / 10) : '', nom: m ? m.nom : '' });
+    d.items.push({ t: 'p', a: p, attx: m ? String(Math.round(m.ex * 10) / 10) : '', atty: m ? String(Math.round(m.ey * 10) / 10) : '', nom: m ? m.nom : '' }); limiterMesures(d);
     M.pend = []; modifie();
   }
   majBarreMesure(); dessinerMesure();
 }
 document.querySelectorAll('#mesure [data-m]').forEach(b => { b.onclick = () => { if (!M || b.disabled) return; M.mode = b.dataset.m; M.pend = []; majBarreMesure(); dessinerMesure(); }; });
-document.querySelectorAll('#mesure [data-z]').forEach(b => { b.onclick = () => { if (!M) return; M.zoom = Math.max(1, Math.min(6, M.zoom * (b.dataset.z === '1' ? 1.5 : 1 / 1.5))); ajusterZoom(); dessinerMesure(); }; });
+// Zoom sur l'image seule, centré sur le point visé (cx, cy en pixels écran)
+function zoomerImage(f, cx, cy) {
+  if (!M || !M.nw) return;
+  const sc = $('mScroll'), im = $('mImg'), r = im.getBoundingClientRect(), px = (cx - r.left) / r.width, py = (cy - r.top) / r.height;
+  M.zoom = Math.max(1, Math.min(12, M.zoom * f)); ajusterZoom();
+  const r2 = im.getBoundingClientRect(); sc.scrollLeft += r2.left + px * r2.width - cx; sc.scrollTop += r2.top + py * r2.height - cy;
+  dessinerMesure();
+}
+document.querySelectorAll('#mesure [data-z]').forEach(b => { b.onclick = () => { const r = $('mScroll').getBoundingClientRect(); zoomerImage(b.dataset.z === '1' ? 1.5 : 1 / 1.5, r.left + r.width / 2, r.top + r.height / 2); }; });
+$('mScroll').addEventListener('wheel', e => { if (!M) return; e.preventDefault(); zoomerImage(e.deltaY < 0 ? 1.25 : 1 / 1.25, e.clientX, e.clientY); }, { passive: false });   // molette (et Ctrl + molette) : zoom de l'image
+let pincement = null;
+const ecart2 = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+$('mScroll').addEventListener('touchstart', e => { pincement = e.touches.length === 2 ? ecart2(e.touches) : null; }, { passive: true });
+$('mScroll').addEventListener('touchmove', e => { if (e.touches.length !== 2 || !pincement) return; e.preventDefault(); const d = ecart2(e.touches); zoomerImage(d / pincement, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2); pincement = d; }, { passive: false });
+$('mScroll').addEventListener('touchend', () => { pincement = null; });
 $('mWrap').onclick = clicMesure;
 $('mesure').querySelector('.mx').onclick = fermerMesure;
 window.addEventListener('resize', () => { if (M) { ajusterZoom(); dessinerMesure(); } });
