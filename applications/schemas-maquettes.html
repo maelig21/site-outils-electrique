@@ -3265,7 +3265,8 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
     const cmds = I.fn.rows.map(r => ({ txt: r[0] + ' → ' + r[2], nom: r[0] }));
     const commandes = new Set(); doc.items.filter(isSwitch).forEach(s => (s.controls || []).concat(s.controls2 || []).forEach(t => commandes.add(t)));
     const autres = doc.items.filter(i => ['pc', 'ps', 'rj'].includes(i.type) && !commandes.has(i.id));
-    if (autres.length) cmds.push({ txt: 'Prises et RJ45 non commandées (' + autres.map(i => i.label).join(', ') + ')', nom: 'Prises et RJ45', prises: true });
+    const nomPrises = autres.some(i => i.type === 'rj') ? (autres.some(i => i.type !== 'rj') ? 'Prises et RJ45' : 'Prises RJ45') : 'Prises de courant';   // « RJ45 » seulement s'il y en a sur la maquette
+    if (autres.length) cmds.push({ txt: nomPrises + ' non commandées (' + autres.map(i => i.label).join(', ') + ')', nom: nomPrises, prises: true });
     if (!cmds.length) cmds.push({ txt: 'Circuits de la maquette', nom: 'Circuits' });
     const enc = !hasApparent();                                       // maquette entièrement encastrée : plaque, boîtes, tableau et gaines restent en place toute l'année (rien à poser ni à coter, pas de conduits)
     const n = cmds.length, ptsC = (enc ? 8 : 7) * n;                           // 7 points par circuit (8 en encastré) : 4 fonctionnement + 1 pose / cotes de l'appareillage + 2 propreté des conduits et des fils
