@@ -189,7 +189,7 @@ function calcul(r) {
   // pénalités cumulables (pas d'EPI, poste non rangé…) : points retirés d'un coup sur le résultat final
   let penal = 0; const penalNoms = [];
   MALUS.forEach(m => { const n = Math.max(0, Math.floor(Number(r.malus && r.malus[m.id]) || 0)); if (n) { penal += (Number(m.pts) || 0) * n; penalNoms.push(m.label + (n > 1 ? ' ×' + n : '')); } });      // une pénalité peut se répéter (EPI oubliés plusieurs fois)
-  t = Math.max(0, t - penal);
+  t = Math.max(0, t - penal * NOTEMAX / 20);     // une pénalité s'exprime en points SUR 20 : −2 retire 2 points de la note finale, quel que soit le barème de la grille
   const total = Math.round(t * 2) / 2;
   return { total, note: Math.round(total / NOTEMAX * 20 * 2) / 2, plafonne, manquants: NC - remplis, sub, penal, penalNoms };
 }
@@ -293,8 +293,8 @@ function majAffichage() {
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.disabled = !actif; moins.disabled = !actif || !on;
     b.textContent = (on ? '✔ ' : '⚠ ') + m.label + '  −' + fmt(pts) + (n > 1 ? '   ×' + n + ' = −' + fmt(pts * n) : '');
   });
-  $('malusBar').hidden = !c.penal || absent; $('malusBar').textContent = '−' + fmt(c.penal) + ' pts';
-  $('fMalus').hidden = !c.penal; $('fMalus').textContent = 'Pénalités : −' + fmt(c.penal) + ' point' + (c.penal > 1 ? 's' : '') + ' (' + c.penalNoms.join(', ') + ')';
+  $('malusBar').hidden = !c.penal || absent; $('malusBar').textContent = '−' + fmt(c.penal) + ' pts sur 20';
+  $('fMalus').hidden = !c.penal; $('fMalus').textContent = 'Pénalités : −' + fmt(c.penal) + ' point' + (c.penal > 1 ? 's' : '') + ' sur 20 (' + c.penalNoms.join(', ') + ')';
   majMail();
   $('miss').textContent = !actif ? 'Choisissez la classe puis l\'élève' : (c.manquants === 0 ? 'Tous les critères sont renseignés' : c.manquants + (c.manquants > 1 ? ' critères non renseignés' : ' critère non renseigné'));
 }
@@ -553,7 +553,7 @@ function corpsMail(rec, appId) {
     + '<p ' + S('font-size:12.5px;margin:8px 0') + '>' + legende + '</p>'
     + '<table width="100%" cellspacing="0" cellpadding="0" ' + S('border-collapse:collapse') + '><thead><tr>' + th('Critère', 'text-align:left;padding-left:8px') + th('Max') + NIV.map((n, l) => th(esc(n.nom), 'border-bottom:5px solid ' + NIV_COUL[Math.min(l, 4)])).join('') + th('Points') + '</tr></thead><tbody>' + rows + '</tbody></table>'
     + '<p ' + S('margin:10px 0;padding:8px 12px;border:2px solid #b00020;border-radius:6px;background:#fff6f6;font-size:13px') + '>' + (rec.elim ? '&#9746;' : '&#9744;') + ' <b>Critère éliminatoire :</b> ' + esc(D.eliminatoire || 'faute grave de sécurité') + ' (note plafonnée à ' + fmt(PLAF) + ' / ' + fmt(NOTEMAX) + ')</p>'
-    + (c.penal ? '<p ' + S('margin:10px 0;padding:8px 12px;border:2px solid #b00020;border-radius:6px;background:#b00020;color:#fff;font-size:16px;font-weight:bold') + '>Pénalités : &minus;' + fmt(c.penal) + ' point' + (c.penal > 1 ? 's' : '') + ' (' + esc(c.penalNoms.join(', ')) + ')</p>' : '')
+    + (c.penal ? '<p ' + S('margin:10px 0;padding:8px 12px;border:2px solid #b00020;border-radius:6px;background:#b00020;color:#fff;font-size:16px;font-weight:bold') + '>Pénalités : &minus;' + fmt(c.penal) + ' point' + (c.penal > 1 ? 's' : '') + ' sur 20 (' + esc(c.penalNoms.join(', ')) + ')</p>' : '')
     + '<p ' + S('margin:12px 0;padding:10px 12px;border:2px solid #1F2529;border-radius:6px;font-size:20px;font-weight:bold;color:#1F2529') + '>TOTAL : ' + fmt(c.total) + ' / ' + fmt(NOTEMAX) + ' &mdash; Note : ' + fmt(c.note) + ' / 20' + (c.plafonne ? ' <span ' + S('font-size:13px;color:#b00020') + '>(plafonnée)</span>' : '') + '</p>'
     + (rec.rem ? '<p><b>Remarques</b><br>' + esc(rec.rem).replace(/\n/g, '<br>') + '</p>' : '')
     + '<p>' + ((arr(rec.photos).length || D.plan) ? 'La photo de votre installation et le plan de la maquette sont en pièces jointes. ' : '') + 'Pour toute question, répondez à ce message.</p>'
