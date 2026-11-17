@@ -20,11 +20,16 @@ function homographie(src, dst) {
   }
   return A.map((row, i) => row[n] / row[i]).concat(1);
 }
+// Remet les 4 coins dans l'ordre haut-gauche, haut-droit, bas-droit, bas-gauche, quel que soit l'ordre des clics
+function trierCoins(pts) {
+  const cx = pts.reduce((a, p) => a + p[0], 0) / 4, cy = pts.reduce((a, p) => a + p[1], 0) / 4;
+  return pts.slice().sort((p, q) => Math.atan2(p[1] - cy, p[0] - cx) - Math.atan2(q[1] - cy, q[0] - cx));
+}
 // Passage d'un point de la photo (pixels) à des centimètres ; null si pas étalonné
 function versCm(cal) {
   if (!cal) return null;
   if (cal.type === 'coins') {
-    const h = homographie(cal.pts, [[0, 0], [cal.w, 0], [cal.w, cal.h], [0, cal.h]]); if (!h) return null;
+    const h = homographie(trierCoins(cal.pts), [[0, 0], [cal.w, 0], [cal.w, cal.h], [0, cal.h]]); if (!h) return null;
     return p => { const w = h[6] * p[0] + h[7] * p[1] + h[8]; return [(h[0] * p[0] + h[1] * p[1] + h[2]) / w, (h[3] * p[0] + h[4] * p[1] + h[5]) / w]; };
   }
   const px = Math.hypot(cal.pts[1][0] - cal.pts[0][0], cal.pts[1][1] - cal.pts[0][1]); if (!px) return null;
@@ -52,7 +57,7 @@ function majBarreMesure() {
   document.querySelectorAll('#mesure [data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === M.mode); if (b.dataset.m === 'dist' || b.dataset.m === 'pt') b.disabled = !ok || (b.dataset.m === 'pt' && d.cal.type !== 'coins'); });
   const n = M.pend.length;
   $('mAide').textContent = ({
-    coins: 'Cliquez les 4 coins du panneau, dans l\'ordre : haut-gauche, haut-droit, bas-droit, bas-gauche (' + n + '/4). Ensuite vous donnez sa largeur et sa hauteur : la perspective est corrigée.',
+    coins: 'Cliquez les 4 coins du panneau, dans n\'importe quel ordre (' + n + '/4). Ensuite vous donnez sa largeur (gauche-droite) et sa hauteur (haut-bas) : la perspective est corrigée.',
     regle: 'Cliquez les 2 extrémités d\'une longueur connue (mètre, panneau…) (' + n + '/2). La photo doit être prise bien de face.',
     dist: 'Cliquez les 2 extrémités de la distance à mesurer (' + n + '/2).',
     pt: 'Cliquez le point à repérer (centre d\'une boîte, d\'un appareil…) : sa position est donnée depuis la gauche du panneau et depuis le sol (bas du panneau).'
@@ -66,7 +71,7 @@ function dessinerMesure() {
   const pt = (p, c, l) => `<circle cx="${p[0]}" cy="${p[1]}" r="${px(6)}" fill="${c}" stroke="#000" stroke-width="${px(1.5)}"/>` + (l ? `<text x="${p[0] + 9 * k}" y="${p[1] - 9 * k}" font-size="${px(14)}" fill="#fff" stroke="#000" stroke-width="${px(3)}" paint-order="stroke" font-weight="bold">${l}</text>` : '');
   const txt = (p, t, c) => `<text x="${p[0]}" y="${p[1] - 10 * k}" font-size="${px(15)}" fill="${c}" stroke="#000" stroke-width="${px(3.5)}" paint-order="stroke" font-weight="bold" text-anchor="middle">${t}</text>`;
   if (d.cal) {
-    const P = d.cal.pts;
+    const P = d.cal.type === 'coins' ? trierCoins(d.cal.pts) : d.cal.pts;
     s += `<polyline points="${P.map(p => p.join(',')).join(' ')}${d.cal.type === 'coins' ? ' ' + P[0].join(',') : ''}" fill="none" stroke="#2196F3" stroke-width="${px(2)}" stroke-dasharray="${px(8)} ${px(5)}"/>`;
     P.forEach(p => { s += pt(p, '#2196F3'); });
   }
@@ -110,7 +115,7 @@ function clicMesure(e) {
   M.pend.push(p);
   if (M.mode === 'coins' && M.pend.length === 4) {
     const w = lireNb(prompt('Largeur du panneau, de gauche à droite (en cm) :', d.cal && d.cal.w || '')), h = w && lireNb(prompt('Hauteur du panneau, de haut en bas (en cm) :', d.cal && d.cal.h || ''));
-    if (w > 0 && h > 0) { d.cal = { type: 'coins', pts: M.pend, w, h }; M.mode = 'dist'; modifie(); }
+    if (w > 0 && h > 0) { d.cal = { type: 'coins', pts: trierCoins(M.pend), w, h }; M.mode = 'dist'; modifie(); }
     M.pend = [];
   } else if (M.mode === 'regle' && M.pend.length === 2) {
     const l = lireNb(prompt('Longueur réelle entre ces 2 points (en cm) :', d.cal && d.cal.len || ''));
