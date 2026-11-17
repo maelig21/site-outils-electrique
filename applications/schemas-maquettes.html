@@ -1190,13 +1190,13 @@ function infoData(){
     // Le voyant est propre à chaque touche (double allumage)
     const vm = it[vk] ? (it[mk] || 'temoin') : null;
     if (vm) modeSet.add(vm);
-    const gt = (it.type === 'pm' || it.type === 'pm6') ? 'va' : it.type;   // le permutateur va avec ses va-et-vient
+    const gt = ['pm', 'pm6', 'dvv'].includes(it.type) ? 'va' : it.type;   // permutateur et double va-et-vient vont avec les va-et-vient : même lampe, même fonction, une seule ligne
     const gk = gt + '|' + tg.map(t => t.id).sort().join(',') + '|' + (it.note || '');
-    const g = (fg[gk] ||= {type:gt, targets:tg, note:it.note, cmds:[]}); g.cmds.push({lab:it.label + suffix, vm}); if (it.type === 'pm' || it.type === 'pm6') g.pm = true;
+    const g = (fg[gk] ||= {type:gt, targets:tg, note:it.note, cmds:[], types:new Set()}); g.cmds.push({lab:it.label + suffix, vm}); g.types.add(it.type); if (it.type === 'pm' || it.type === 'pm6') g.pm = true;
   }
   D.fn = {head:['Commande','Type','Allume','Remarque'], fr:[.34,.24,.18,.24], empty:'Cliquez un interrupteur puis cochez ce qu\'il commande.',
     rows:Object.values(fg).map(r => [r.cmds.map(({lab, vm}) => lab + (vm ? ' (' + VOYANT_MODES[vm].short + ')' : '')).join(', '),
-      r.pm ? 'Va-et-vient + permutateur' : SWITCH_NAMES[r.type], r.targets.map(t => t.label).join(', '), r.note || ''])};
+      r.pm ? 'Va-et-vient + permutateur' : (r.types && r.types.has('dvv') ? (r.types.size > 1 ? 'Va-et-vient + double va-et-vient' : 'Double va-et-vient') : SWITCH_NAMES[r.type]), r.targets.map(t => t.label).join(', '), r.note || ''])};
   const modes = [...modeSet];
   D.fnNotes = modes.map(k => ({b:VOYANT_MODES[k].short[0].toUpperCase() + VOYANT_MODES[k].short.slice(1), t:VOYANT_MODES[k].long.split(' : ')[1] + '.'}));
   // Conduits et fils (jamais sur le sujet élève)
