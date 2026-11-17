@@ -161,6 +161,12 @@ function zoomerImage(f, cx, cy) {
 }
 document.querySelectorAll('#mesure [data-z]').forEach(b => { b.onclick = () => { const r = $('mScroll').getBoundingClientRect(); zoomerImage(b.dataset.z === '1' ? 1.5 : 1 / 1.5, r.left + r.width / 2, r.top + r.height / 2); }; });
 $('mScroll').addEventListener('wheel', e => { if (!M) return; e.preventDefault(); zoomerImage(e.deltaY < 0 ? 1.25 : 1 / 1.25, e.clientX, e.clientY); }, { passive: false });   // molette (et Ctrl + molette) : zoom de l'image
+// Déplacement dans l'image zoomée : clic molette maintenu + glisser
+let glisse = null;
+$('mScroll').addEventListener('mousedown', e => { if (e.button !== 1) return; e.preventDefault(); const sc = $('mScroll'); glisse = { x: e.clientX, y: e.clientY, l: sc.scrollLeft, t: sc.scrollTop }; sc.style.cursor = 'grabbing'; $('mWrap').style.cursor = 'grabbing'; });
+window.addEventListener('mousemove', e => { if (!glisse) return; const sc = $('mScroll'); sc.scrollLeft = glisse.l - (e.clientX - glisse.x); sc.scrollTop = glisse.t - (e.clientY - glisse.y); });
+window.addEventListener('mouseup', () => { if (!glisse) return; glisse = null; $('mScroll').style.cursor = ''; $('mWrap').style.cursor = ''; });
+$('mScroll').addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
 let pincement = null;
 const ecart2 = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 $('mScroll').addEventListener('touchstart', e => { pincement = e.touches.length === 2 ? ecart2(e.touches) : null; }, { passive: true });
