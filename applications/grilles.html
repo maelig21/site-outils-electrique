@@ -1098,6 +1098,18 @@ function versCm(cal) {
 }
 // Position d'un point : x depuis la gauche du panneau, y depuis le sol (bas du panneau), en cm
 const posSol = (vc, cal, p) => { const c = vc(p); return [c[0], cal.h - c[1]]; };
+// Appareil du plan (grille créée depuis la maquette) le plus proche d'un point mesuré, à moins de 15 cm : { nom, ex, ey } = position attendue sur le mur
+function appareilProche(cal, c) {
+  const co = D && D.cotes; if (!co || !cal || cal.pan == null) return null;
+  const pan = arr(co.pans)[cal.pan]; if (!pan) return null;
+  let best = null;
+  for (const it of arr(co.items)) {
+    if (it.x < pan.x - 1 || it.x > pan.x + pan.w + 1 || it.y < pan.y - 1 || it.y > pan.y + pan.h + 1) continue;
+    const ex = it.x - pan.x, ey = it.y - pan.y, dd = Math.hypot(ex - c[0], ey - c[1]);
+    if (!best || dd < best.dd) best = { nom: it.nom, ex, ey, dd };
+  }
+  return best && best.dd <= 15 ? best : null;
+}
 const donneesMesure = () => cur.mesures[M.chemin];
 function ouvrirMesure(chemin, url) {
   cur.mesures = (cur.mesures && typeof cur.mesures === 'object') ? cur.mesures : {};
@@ -1121,7 +1133,7 @@ function majBarreMesure() {
     coins: 'Cliquez les 4 coins du panneau, dans n\'importe quel ordre (' + n + '/4). Ensuite vous donnez sa largeur (gauche-droite) et sa hauteur (haut-bas) : la perspective est corrigée.',
     regle: 'Cliquez les 2 extrémités d\'une longueur connue (mètre, panneau…) (' + n + '/2). La photo doit être prise bien de face.',
     dist: 'Cliquez les 2 extrémités de la distance à mesurer (' + n + '/2).',
-    pt: 'Cliquez le point à repérer (centre d\'une boîte, d\'un appareil…) : sa position est donnée depuis la gauche du panneau et depuis le sol (bas du panneau).'
+    pt: 'Cliquez le point à repérer (centre d\'une boîte, d\'un appareil…) : sa position est donnée depuis la gauche et depuis le sol' + (D && D.cotes ? ', et comparée automatiquement à l\'appareil du plan le plus proche (écart toléré : ' + TOL_CM + ' cm).' : ' (bas du panneau).')
   })[M.mode] + (ok ? '' : '  → Commencez par l\'étalonnage ①.');
 }
 function dessinerMesure() {
@@ -1144,7 +1156,7 @@ function dessinerMesure() {
       s += `<line x1="${it.a[0]}" y1="${it.a[1]}" x2="${it.b[0]}" y2="${it.b[1]}" stroke="${col}" stroke-width="${px(3)}"/>` + pt(it.a, col) + pt(it.b, col) + txt(mid, (i + 1) + ' : ' + cm(dist) + ' cm' + (at == null ? '' : ' (attendu ' + cm(at) + ')'), col);
     } else {
       const c = posSol(vc, d.cal, it.a), ax = lireNb(it.attx), ay = lireNb(it.atty), bon = (ax == null || Math.abs(c[0] - ax) <= TOL_CM + 1e-9) && (ay == null || Math.abs(c[1] - ay) <= TOL_CM + 1e-9), col = (ax == null && ay == null) ? '#FFEB3B' : bon ? '#69F0AE' : '#FF5252';
-      s += `<line x1="${it.a[0] - 12 * k}" y1="${it.a[1]}" x2="${it.a[0] + 12 * k}" y2="${it.a[1]}" stroke="${col}" stroke-width="${px(2.5)}"/><line x1="${it.a[0]}" y1="${it.a[1] - 12 * k}" x2="${it.a[0]}" y2="${it.a[1] + 12 * k}" stroke="${col}" stroke-width="${px(2.5)}"/>` + txt(it.a, (i + 1) + ' : x ' + cm(c[0]) + ' · hauteur ' + cm(c[1]), col);
+      s += `<line x1="${it.a[0] - 12 * k}" y1="${it.a[1]}" x2="${it.a[0] + 12 * k}" y2="${it.a[1]}" stroke="${col}" stroke-width="${px(2.5)}"/><line x1="${it.a[0]}" y1="${it.a[1] - 12 * k}" x2="${it.a[0]}" y2="${it.a[1] + 12 * k}" stroke="${col}" stroke-width="${px(2.5)}"/>` + txt(it.a, (i + 1) + ' : ' + (it.nom ? it.nom + ' · ' : '') + 'x ' + cm(c[0]) + ' · hauteur ' + cm(c[1]), col);
     }
   });
   svg.innerHTML = s;
@@ -1162,7 +1174,7 @@ function dessinerListeMesures() {
       if (at != null) { const e = dist - at, ok = Math.abs(e) <= TOL_CM + 1e-9; l.appendChild(el('span', ok ? 'mok' : 'mko', ' ' + (ok ? '✔' : '✘') + ' écart ' + (e > 0 ? '+' : '') + cm(e) + ' cm')); }
     } else {
       const c = posSol(vc, d.cal, it.a), ax = lireNb(it.attx), ay = lireNb(it.atty);
-      l.appendChild(document.createTextNode('Position : ' + cm(c[0]) + ' cm de la gauche, ' + cm(c[1]) + ' cm du sol — attendu : ')); l.appendChild(champ(it, 'attx', 'Position attendue depuis la gauche en cm')); l.appendChild(document.createTextNode(' / ')); l.appendChild(champ(it, 'atty', 'Position attendue depuis le sol en cm'));
+      l.appendChild(document.createTextNode((it.nom ? it.nom + ' : ' : (D && D.cotes ? '⚠ aucun appareil du plan à moins de 15 cm — ' : 'Position : ')) + cm(c[0]) + ' cm de la gauche, ' + cm(c[1]) + ' cm du sol — attendu : ')); l.appendChild(champ(it, 'attx', 'Position attendue depuis la gauche en cm')); l.appendChild(document.createTextNode(' / ')); l.appendChild(champ(it, 'atty', 'Position attendue depuis le sol en cm'));
       if (ax != null || ay != null) { const ex = ax == null ? 0 : c[0] - ax, ey = ay == null ? 0 : c[1] - ay, ok = Math.abs(ex) <= TOL_CM + 1e-9 && Math.abs(ey) <= TOL_CM + 1e-9; l.appendChild(el('span', ok ? 'mok' : 'mko', ' ' + (ok ? '✔' : '✘') + (ax == null ? '' : ' Δx ' + (ex > 0 ? '+' : '') + cm(ex)) + (ay == null ? '' : ' Δhauteur ' + (ey > 0 ? '+' : '') + cm(ey)) + ' cm')); }
     }
     const x = el('button', 'mdel', '×'); x.type = 'button'; x.title = 'Supprimer cette mesure'; x.onclick = () => { d.items.splice(n, 1); modifie(); dessinerMesure(); }; l.appendChild(x);
@@ -1175,15 +1187,26 @@ function clicMesure(e) {
   if (p[0] < 0 || p[1] < 0 || p[0] > M.nw || p[1] > M.nh) return;
   M.pend.push(p);
   if (M.mode === 'coins' && M.pend.length === 4) {
-    const w = lireNb(prompt('Largeur du panneau, de gauche à droite (en cm) :', d.cal && d.cal.w || '')), h = w && lireNb(prompt('Hauteur du panneau, de haut en bas (en cm) :', d.cal && d.cal.h || ''));
-    if (w > 0 && h > 0) { d.cal = { type: 'coins', pts: trierCoins(M.pend), w, h }; M.mode = 'dist'; modifie(); }
+    const co = (D && D.cotes && arr(D.cotes.pans).length) ? D.cotes : null;
+    if (co) {   // grille créée depuis la maquette : on connaît les murs et la position attendue de chaque appareil
+      let k = 0;
+      if (co.pans.length > 1) { const r = lireNb(prompt('Quel mur est sur la photo ?\n' + co.pans.map((p, i) => (i + 1) + ' = ' + p.nom + ' (' + p.w + ' × ' + p.h + ' cm)').join('\n'), d.cal && d.cal.pan != null ? d.cal.pan + 1 : 1)); k = (r >= 1 && r <= co.pans.length) ? Math.round(r) - 1 : -1; }
+      if (k >= 0) { const p = co.pans[k]; d.cal = { type: 'coins', pts: trierCoins(M.pend), w: p.w, h: p.h, pan: k }; M.mode = 'pt'; modifie(); }
+    } else {
+      const w = lireNb(prompt('Largeur du panneau, de gauche à droite (en cm) :', d.cal && d.cal.w || '')), h = w && lireNb(prompt('Hauteur du panneau, de haut en bas (en cm) :', d.cal && d.cal.h || ''));
+      if (w > 0 && h > 0) { d.cal = { type: 'coins', pts: trierCoins(M.pend), w, h }; M.mode = 'dist'; modifie(); }
+    }
     M.pend = [];
   } else if (M.mode === 'regle' && M.pend.length === 2) {
     const l = lireNb(prompt('Longueur réelle entre ces 2 points (en cm) :', d.cal && d.cal.len || ''));
     if (l > 0) { d.cal = { type: 'regle', pts: M.pend, len: l }; M.mode = 'dist'; modifie(); }
     M.pend = [];
   } else if (M.mode === 'dist' && M.pend.length === 2) { d.items.push({ t: 'd', a: M.pend[0], b: M.pend[1], att: '' }); M.pend = []; modifie(); }
-  else if (M.mode === 'pt') { d.items.push({ t: 'p', a: p, attx: '', atty: '' }); M.pend = []; modifie(); }
+  else if (M.mode === 'pt') {
+    const m = appareilProche(d.cal, posSol(versCm(d.cal), d.cal, p));   // l'appareil du plan le plus proche donne la position attendue
+    d.items.push({ t: 'p', a: p, attx: m ? String(Math.round(m.ex * 10) / 10) : '', atty: m ? String(Math.round(m.ey * 10) / 10) : '', nom: m ? m.nom : '' });
+    M.pend = []; modifie();
+  }
   majBarreMesure(); dessinerMesure();
 }
 document.querySelectorAll('#mesure [data-m]').forEach(b => { b.onclick = () => { if (!M || b.disabled) return; M.mode = b.dataset.m; M.pend = []; majBarreMesure(); dessinerMesure(); }; });

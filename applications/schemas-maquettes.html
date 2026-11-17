@@ -3313,7 +3313,12 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
         { nom: 'Passable', def: 'plusieurs défauts mineurs ou un défaut notable.', pct: 50 },
         { nom: 'Satisfaisant', def: 'un seul défaut mineur ou une remarque.', pct: 75 },
         { nom: 'Très satisfaisant', def: 'irréprochable, sans aide, sans remarque, sans retouche.', pct: 100 }],
-      plafond: demi(noteMax * .24), noteMax, sections: sec
+      plafond: demi(noteMax * .24), noteMax, sections: sec,
+      // positions attendues des appareils (cm : x depuis la gauche du mur, y depuis le sol), pour comparer avec la photo de l'installation
+      cotes: {
+        pans: (doc.board.pans || [{ nom: 'Panneau', x: 0, y: 0, w: doc.board.w, h: doc.board.h }]).map(p => ({ nom: p.nom, x: p.x, y: p.y, w: p.w, h: p.h })),
+        items: doc.items.filter(i => i.cote !== false && TYPES[i.type] && i.type !== 'vide').map(i => ({ nom: i.label || TYPES[i.type].nom, type: TYPES[i.type].nom, x: i.x, y: i.y }))
+      }
     };
   }
   window.__grilleDepuisMaquette = grilleDepuisMaquette;
