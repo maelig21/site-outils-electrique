@@ -3268,7 +3268,7 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
     if (autres.length) cmds.push({ txt: 'Prises et RJ45 non commandées (' + autres.map(i => i.label).join(', ') + ')', nom: 'Prises et RJ45', prises: true });
     if (!cmds.length) cmds.push({ txt: 'Circuits de la maquette', nom: 'Circuits' });
     const enc = !hasApparent();                                       // maquette entièrement encastrée : plaque, boîtes, tableau et gaines restent en place toute l'année (rien à poser ni à coter, pas de conduits)
-    const n = cmds.length, ptsC = 7 * n + (enc ? 4 : 0);                           // 7 points par circuit (8 en encastré) : 4 fonctionnement + 1 pose / cotes de l'appareillage + 2 propreté des conduits et des fils
+    const n = cmds.length, ptsC = (enc ? 8 : 7) * n;                           // 7 points par circuit (8 en encastré) : 4 fonctionnement + 1 pose / cotes de l'appareillage + 2 propreté des conduits et des fils
     const conduits = [...new Set(doc.links.map(dimLabel))];
     const chapeaux = enc ? 0 : doc.links.reduce((a, l) => a + ((geom(l) || {}).hats || 0), 0);
     const crit = [];
@@ -3276,24 +3276,9 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
       const apps = c.prises ? c.nom : (c.nom.replace(/\s*\([^)]*\)/g, '') + ', ' + c.txt.split(' → ')[1]);
       crit.push({ texte: c.txt + (c.prises ? ' : alimentées, bien raccordées, terre en place' : ' : le circuit fonctionne'), max: 4 });
       crit.push({ texte: apps + (enc ? " : appareillage bien fixé dans la boîte, d'aplomb, affleurant, bien aligné" : " : appareillage fixé aux bonnes cotes (± 1 cm, hauteur et position du plan), d'aplomb, bien aligné"), max: 1 });
+      if (enc) crit.push({ texte: apps + " : l'appareillage est à sa place (bon boîtier, bonne position dans le boîtier comme sur le schéma)", max: 1 });
       crit.push({ texte: c.nom.replace(/\s*\([^)]*\)/g, '') + (enc ? ' : fils propres dans les boîtes (couleurs, sections, cuivre non apparent, longueurs, repérage)' : ' : fils et conduits propres (couleurs, sections, cuivre non apparent, colliers et fixation, alignement, rayons de courbure)'), max: 2 });
     });
-    if (enc) {   // pose encastrée : bon boîtier et bonne place dans le boîtier (ex. boîtier triple : celui du schéma à gauche ne se met pas à droite)
-      const ENCT = [...ENC_TYPES, 'trou'], cand = doc.items.filter(i => ENCT.includes(i.type)), grp = [], vu = new Set();
-      for (const i of cand) {   // groupes de boîtes voisines (entraxe ≤ 8,5 cm) = un même boîtier multiple
-        if (vu.has(i.id)) continue;
-        const g = [i]; vu.add(i.id);
-        for (let k = 0; k < g.length; k++) for (const j of cand) if (!vu.has(j.id) && Math.hypot(j.x - g[k].x, j.y - g[k].y) <= 8.5) { vu.add(j.id); g.push(j); }
-        if (g.length > 1) grp.push(g);
-      }
-      const nomsG = ['', '', ['à gauche', 'à droite'], ['à gauche', 'au centre', 'à droite']], nomsV = ['', '', ['en haut', 'en bas'], ['en haut', 'au milieu', 'en bas']];
-      const decrit = g => {
-        const xs = g.map(i => i.x), ys = g.map(i => i.y), horiz = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
-        const tri = g.slice().sort((a, b) => horiz ? a.x - b.x : b.y - a.y), noms = (horiz ? nomsG : nomsV)[g.length];
-        return 'boîtier ' + (g.length === 2 ? 'double' : g.length === 3 ? 'triple' : 'à ' + g.length) + ' (' + tri.map((i, k) => (i.label || 'boîte vide') + ' ' + (noms ? noms[k] : (horiz ? (k + 1) + 'e en partant de la gauche' : (k + 1) + 'e en partant du haut'))).join(', ') + ')';
-      };
-      crit.push({ texte: 'Appareillage au bon endroit : dans le bon boîtier et à la bonne place dans le boîtier, comme sur le schéma' + (grp.length ? ' — ' + grp.map(decrit).join(' ; ') : ''), max: 4 });
-    }
     const ptsB = enc ? 0 : 7 + (chapeaux ? 2 : 0), noteMax = 3 + ptsB + ptsC + 7 + 3 + 4;
     const critB = enc ? [] : [
       { texte: 'Tableau et boîtes de dérivation fixés aux bonnes cotes (± 1 cm), d\'aplomb', max: 2 },
