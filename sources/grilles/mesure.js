@@ -1,0 +1,125 @@
+// ------------------------------------------------------------------ mesures sur la photo de l'installation
+// Étalonnage : soit les 4 coins du panneau (dimensions connues : corrige la perspective et donne la position en cm),
+// soit une longueur connue (2 points, photo prise de face). Puis distances et positions, comparées à une valeur attendue (± 1 cm).
+const TOL_CM = 1;
+let M = null;   // { chemin, nw, nh, zoom, mode, pend }
+const cm = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+const lireNb = t => { const v = parseFloat(String(t == null ? '' : t).replace(',', '.')); return isFinite(v) ? v : null; };
+function homographie(src, dst) {
+  const n = 8, A = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u]);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+  }
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]];
+    if (Math.abs(A[c][c]) < 1e-12) return null;
+    for (let r = 0; r < n; r++) { if (r === c) continue; const f = A[r][c] / A[c][c]; for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k]; }
+  }
+  return A.map((row, i) => row[n] / row[i]).concat(1);
+}
+// Passage d'un point de la photo (pixels) à des centimètres ; null si pas étalonné
+function versCm(cal) {
+  if (!cal) return null;
+  if (cal.type === 'coins') {
+    const h = homographie(cal.pts, [[0, 0], [cal.w, 0], [cal.w, cal.h], [0, cal.h]]); if (!h) return null;
+    return p => { const w = h[6] * p[0] + h[7] * p[1] + h[8]; return [(h[0] * p[0] + h[1] * p[1] + h[2]) / w, (h[3] * p[0] + h[4] * p[1] + h[5]) / w]; };
+  }
+  const px = Math.hypot(cal.pts[1][0] - cal.pts[0][0], cal.pts[1][1] - cal.pts[0][1]); if (!px) return null;
+  const s = cal.len / px; return p => [p[0] * s, p[1] * s];
+}
+const donneesMesure = () => cur.mesures[M.chemin];
+function ouvrirMesure(chemin, url) {
+  cur.mesures = (cur.mesures && typeof cur.mesures === 'object') ? cur.mesures : {};
+  if (!cur.mesures[chemin]) cur.mesures[chemin] = { cal: null, items: [] };
+  M = { chemin, nw: 0, nh: 0, zoom: 1, mode: cur.mesures[chemin].cal ? 'dist' : 'coins', pend: [] };
+  const im = $('mImg');
+  im.onload = () => { M.nw = im.naturalWidth; M.nh = im.naturalHeight; $('mSvg').setAttribute('viewBox', '0 0 ' + M.nw + ' ' + M.nh); ajusterZoom(); dessinerMesure(); };
+  im.src = url; $('mesure').classList.add('on'); majBarreMesure();
+}
+function fermerMesure() { $('mesure').classList.remove('on'); M = null; }
+function ajusterZoom() {
+  if (!M || !M.nw) return;
+  const base = Math.min($('mScroll').clientWidth, (window.innerHeight * 0.62) * M.nw / M.nh);
+  $('mImg').style.width = Math.round(base * M.zoom) + 'px';
+}
+function majBarreMesure() {
+  const d = donneesMesure(), ok = !!(d && d.cal);
+  document.querySelectorAll('#mesure [data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === M.mode); if (b.dataset.m === 'dist' || b.dataset.m === 'pt') b.disabled = !ok || (b.dataset.m === 'pt' && d.cal.type !== 'coins'); });
+  const n = M.pend.length;
+  $('mAide').textContent = ({
+    coins: 'Cliquez les 4 coins du panneau, dans l\'ordre : haut-gauche, haut-droit, bas-droit, bas-gauche (' + n + '/4). Ensuite vous donnez sa largeur et sa hauteur : la perspective est corrigée.',
+    regle: 'Cliquez les 2 extrémités d\'une longueur connue (mètre, panneau…) (' + n + '/2). La photo doit être prise bien de face.',
+    dist: 'Cliquez les 2 extrémités de la distance à mesurer (' + n + '/2).',
+    pt: 'Cliquez le point à repérer (centre d\'une boîte, d\'un appareil…) : sa position est donnée depuis le coin haut-gauche du panneau.'
+  })[M.mode] + (ok ? '' : '  → Commencez par l\'étalonnage ①.');
+}
+function dessinerMesure() {
+  if (!M || !M.nw) return;
+  const d = donneesMesure(), vc = versCm(d.cal), svg = $('mSvg'), k = M.nw / ($('mImg').getBoundingClientRect().width || M.nw);
+  const px = v => (v * k).toFixed(2);
+  let s = '';
+  const pt = (p, c, l) => `<circle cx="${p[0]}" cy="${p[1]}" r="${px(6)}" fill="${c}" stroke="#000" stroke-width="${px(1.5)}"/>` + (l ? `<text x="${p[0] + 9 * k}" y="${p[1] - 9 * k}" font-size="${px(14)}" fill="#fff" stroke="#000" stroke-width="${px(3)}" paint-order="stroke" font-weight="bold">${l}</text>` : '');
+  const txt = (p, t, c) => `<text x="${p[0]}" y="${p[1] - 10 * k}" font-size="${px(15)}" fill="${c}" stroke="#000" stroke-width="${px(3.5)}" paint-order="stroke" font-weight="bold" text-anchor="middle">${t}</text>`;
+  if (d.cal) {
+    const P = d.cal.pts;
+    s += `<polyline points="${P.map(p => p.join(',')).join(' ')}${d.cal.type === 'coins' ? ' ' + P[0].join(',') : ''}" fill="none" stroke="#2196F3" stroke-width="${px(2)}" stroke-dasharray="${px(8)} ${px(5)}"/>`;
+    P.forEach(p => { s += pt(p, '#2196F3'); });
+  }
+  M.pend.forEach((p, i) => { s += pt(p, '#FFC107', String(i + 1)); });
+  d.items.forEach((it, i) => {
+    if (it.t === 'd') {
+      const mid = [(it.a[0] + it.b[0]) / 2, (it.a[1] + it.b[1]) / 2], a = vc(it.a), b = vc(it.b), dist = Math.hypot(a[0] - b[0], a[1] - b[1]), at = lireNb(it.att);
+      const ok = at == null ? null : Math.abs(dist - at) <= TOL_CM + 1e-9, col = ok == null ? '#FFEB3B' : ok ? '#69F0AE' : '#FF5252';
+      s += `<line x1="${it.a[0]}" y1="${it.a[1]}" x2="${it.b[0]}" y2="${it.b[1]}" stroke="${col}" stroke-width="${px(3)}"/>` + pt(it.a, col) + pt(it.b, col) + txt(mid, (i + 1) + ' : ' + cm(dist) + ' cm' + (at == null ? '' : ' (attendu ' + cm(at) + ')'), col);
+    } else {
+      const c = vc(it.a), ax = lireNb(it.attx), ay = lireNb(it.atty), bon = (ax == null || Math.abs(c[0] - ax) <= TOL_CM + 1e-9) && (ay == null || Math.abs(c[1] - ay) <= TOL_CM + 1e-9), col = (ax == null && ay == null) ? '#FFEB3B' : bon ? '#69F0AE' : '#FF5252';
+      s += `<line x1="${it.a[0] - 12 * k}" y1="${it.a[1]}" x2="${it.a[0] + 12 * k}" y2="${it.a[1]}" stroke="${col}" stroke-width="${px(2.5)}"/><line x1="${it.a[0]}" y1="${it.a[1] - 12 * k}" x2="${it.a[0]}" y2="${it.a[1] + 12 * k}" stroke="${col}" stroke-width="${px(2.5)}"/>` + txt(it.a, (i + 1) + ' : x ' + cm(c[0]) + ' · y ' + cm(c[1]), col);
+    }
+  });
+  svg.innerHTML = s;
+  dessinerListeMesures();
+}
+function dessinerListeMesures() {
+  const d = donneesMesure(), vc = versCm(d.cal), L = $('mListe'); L.innerHTML = '';
+  if (!d.items.length) { L.appendChild(el('p', 'mvide', d.cal ? 'Aucune mesure pour le moment.' : '')); return; }
+  const champ = (it, cle, lib) => { const i = document.createElement('input'); i.type = 'text'; i.inputMode = 'decimal'; i.size = 5; i.value = it[cle] == null ? '' : it[cle]; i.setAttribute('aria-label', lib); i.onchange = () => { it[cle] = i.value.trim(); modifie(); dessinerMesure(); }; return i; };
+  d.items.forEach((it, n) => {
+    const l = el('div', 'mligne'); l.appendChild(el('b', null, (n + 1) + '. '));
+    if (it.t === 'd') {
+      const a = vc(it.a), b = vc(it.b), dist = Math.hypot(a[0] - b[0], a[1] - b[1]), at = lireNb(it.att);
+      l.appendChild(document.createTextNode('Distance ' + cm(dist) + ' cm — attendu : ')); l.appendChild(champ(it, 'att', 'Valeur attendue en cm')); l.appendChild(document.createTextNode(' cm'));
+      if (at != null) { const e = dist - at, ok = Math.abs(e) <= TOL_CM + 1e-9; l.appendChild(el('span', ok ? 'mok' : 'mko', ' ' + (ok ? '✔' : '✘') + ' écart ' + (e > 0 ? '+' : '') + cm(e) + ' cm')); }
+    } else {
+      const c = vc(it.a), ax = lireNb(it.attx), ay = lireNb(it.atty);
+      l.appendChild(document.createTextNode('Position : ' + cm(c[0]) + ' cm du bord gauche, ' + cm(c[1]) + ' cm du haut — attendu : ')); l.appendChild(champ(it, 'attx', 'Position attendue depuis la gauche en cm')); l.appendChild(document.createTextNode(' / ')); l.appendChild(champ(it, 'atty', 'Position attendue depuis le haut en cm'));
+      if (ax != null || ay != null) { const ex = ax == null ? 0 : c[0] - ax, ey = ay == null ? 0 : c[1] - ay, ok = Math.abs(ex) <= TOL_CM + 1e-9 && Math.abs(ey) <= TOL_CM + 1e-9; l.appendChild(el('span', ok ? 'mok' : 'mko', ' ' + (ok ? '✔' : '✘') + (ax == null ? '' : ' Δx ' + (ex > 0 ? '+' : '') + cm(ex)) + (ay == null ? '' : ' Δy ' + (ey > 0 ? '+' : '') + cm(ey)) + ' cm')); }
+    }
+    const x = el('button', 'mdel', '×'); x.type = 'button'; x.title = 'Supprimer cette mesure'; x.onclick = () => { d.items.splice(n, 1); modifie(); dessinerMesure(); }; l.appendChild(x);
+    L.appendChild(l);
+  });
+}
+function clicMesure(e) {
+  if (!M || !M.nw) return;
+  const r = $('mImg').getBoundingClientRect(), p = [Math.round((e.clientX - r.left) / r.width * M.nw), Math.round((e.clientY - r.top) / r.height * M.nh)], d = donneesMesure();
+  if (p[0] < 0 || p[1] < 0 || p[0] > M.nw || p[1] > M.nh) return;
+  M.pend.push(p);
+  if (M.mode === 'coins' && M.pend.length === 4) {
+    const w = lireNb(prompt('Largeur du panneau, de gauche à droite (en cm) :', d.cal && d.cal.w || '')), h = w && lireNb(prompt('Hauteur du panneau, de haut en bas (en cm) :', d.cal && d.cal.h || ''));
+    if (w > 0 && h > 0) { d.cal = { type: 'coins', pts: M.pend, w, h }; M.mode = 'dist'; modifie(); }
+    M.pend = [];
+  } else if (M.mode === 'regle' && M.pend.length === 2) {
+    const l = lireNb(prompt('Longueur réelle entre ces 2 points (en cm) :', d.cal && d.cal.len || ''));
+    if (l > 0) { d.cal = { type: 'regle', pts: M.pend, len: l }; M.mode = 'dist'; modifie(); }
+    M.pend = [];
+  } else if (M.mode === 'dist' && M.pend.length === 2) { d.items.push({ t: 'd', a: M.pend[0], b: M.pend[1], att: '' }); M.pend = []; modifie(); }
+  else if (M.mode === 'pt') { d.items.push({ t: 'p', a: p, attx: '', atty: '' }); M.pend = []; modifie(); }
+  majBarreMesure(); dessinerMesure();
+}
+document.querySelectorAll('#mesure [data-m]').forEach(b => { b.onclick = () => { if (!M || b.disabled) return; M.mode = b.dataset.m; M.pend = []; majBarreMesure(); dessinerMesure(); }; });
+document.querySelectorAll('#mesure [data-z]').forEach(b => { b.onclick = () => { if (!M) return; M.zoom = Math.max(1, Math.min(6, M.zoom * (b.dataset.z === '1' ? 1.5 : 1 / 1.5))); ajusterZoom(); dessinerMesure(); }; });
+$('mWrap').onclick = clicMesure;
+$('mesure').querySelector('.mx').onclick = fermerMesure;
+window.addEventListener('resize', () => { if (M) { ajusterZoom(); dessinerMesure(); } });

@@ -60,6 +60,11 @@ details.pliant summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding
 .planbtn{display:block;margin:8px auto 0;padding:0;border:1px solid var(--gris);background:#fff;cursor:zoom-in;max-width:100%}
 .planbtn img{display:block;width:min(100%,520px);height:auto}
 .hint{font-size:12px;color:var(--gris-f);margin:4px 0 0}
+#mesure{position:fixed;inset:0;z-index:110;background:#111;color:#fff;display:none;flex-direction:column}#mesure.on{display:flex}
+#mesure .mbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#222;align-items:center}#mesure .mbar button{background:#fff;color:#000;border:0;border-radius:6px;padding:7px 12px;font-size:14px;font-weight:bold;cursor:pointer}#mesure .mbar button.on{background:#1565C0;color:#fff}#mesure .mbar button:disabled{opacity:.35;cursor:not-allowed}#mesure .mbar .mx{margin-left:auto;font-size:20px;padding:2px 12px}
+#mAide{margin:0;padding:6px 10px;font-size:13.5px;background:#2b2b2b}
+#mScroll{flex:1;overflow:auto;text-align:center;min-height:0}#mWrap{position:relative;display:inline-block;cursor:crosshair;margin:8px}#mImg{display:block;max-width:none;-webkit-user-select:none;user-select:none}#mSvg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#mListe{max-height:30vh;overflow:auto;padding:6px 10px;background:#222;font-size:14px}#mListe .mligne{padding:4px 0;border-bottom:1px solid #444}#mListe input{width:4.5em;padding:2px 4px;font-size:14px}#mListe .mok{color:#69F0AE;font-weight:bold}#mListe .mko{color:#FF5252;font-weight:bold}#mListe .mdel{float:right;background:#444;color:#fff;border:0;border-radius:50%;width:24px;height:24px;cursor:pointer}#mListe .mvide{margin:2px 0;color:#aaa}
 #lightbox{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.88);display:none;overflow:auto;cursor:zoom-out;text-align:center}
 #lightbox.on{display:block}
 #lightbox img{max-width:96vw;max-height:96vh;margin:2vh auto;display:block;background:#fff}
@@ -98,6 +103,7 @@ textarea#rem{width:100%;min-height:80px;padding:8px;border:1px solid #8a8a8a;bor
 .photos{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
 .photo{position:relative;width:210px;border:1px solid var(--gris);border-radius:6px;overflow:hidden;background:#fff}
 .photo img{display:block;width:100%;height:150px;object-fit:cover;cursor:zoom-in}
+.photo button.regle{top:4px;right:38px;border-color:#1565C0;color:#1565C0;font-size:14px}
 .photo button{position:absolute;top:4px;right:4px;background:#fff;border:2px solid #b00020;color:#b00020;border-radius:50%;width:28px;height:28px;font-weight:bold;cursor:pointer;line-height:1}
 .photo.charge{height:150px;display:flex;align-items:center;justify-content:center;color:var(--gris-f);font-size:13px}
 details#recap{margin:14px 0;border:1px solid var(--gris);border-radius:6px;padding:6px 10px}
@@ -195,7 +201,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
  body{background:#fff;font-size:10pt}
  .page{max-width:none;padding:0;min-height:0}
- #bar,.toolbar,.noprint,details#recap,#lightbox,#alert:empty,#vueListe{display:none!important}
+ #bar,.toolbar,.noprint,details#recap,#lightbox,#mesure,#alert:empty,#vueListe{display:none!important}
  .imprim-seul{display:block}
  h1{font-size:15pt;margin:0 0 6px}
  .entete{grid-template-columns:repeat(3,1fr);gap:4px 10px;padding:6px;background:#fff}
@@ -305,6 +311,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
  <div id="edition" hidden></div>
 </div>
 </div>
+<div id="mesure" role="dialog" aria-label="Mesurer sur la photo"><div class="mbar"><button type="button" data-m="coins">① Panneau (4 coins)</button><button type="button" data-m="regle">① Règle (2 points)</button><button type="button" data-m="dist">② Distance</button><button type="button" data-m="pt">② Position</button><button type="button" data-z="-1" aria-label="Dézoomer">−</button><button type="button" data-z="1" aria-label="Zoomer">+</button><button type="button" class="mx" aria-label="Fermer">&times;</button></div><p id="mAide"></p><div id="mScroll"><div id="mWrap"><img id="mImg" alt="Photo de installation" draggable="false"><svg id="mSvg" xmlns="http://www.w3.org/2000/svg"></svg></div></div><div id="mListe"></div></div>
 <div id="lightbox" role="dialog" aria-label="Image agrandie"><button type="button" class="x" aria-label="Fermer">&times;</button><img id="lbImg" alt=""></div>
 <script>
 // Fichiers en ligne (« Mon espace », Supabase) pour les applications du site.
@@ -532,7 +539,7 @@ function remplirEleves() {
   se.value = ''; recap(); chargerMails(); chargerStatuts();
 }
 function blanc() {
-  const r = { lv: {}, elim: false, absent: false, malus: {}, fields: {}, rem: '', photos: [] };
+  const r = { lv: {}, elim: false, absent: false, malus: {}, fields: {}, rem: '', photos: [], mesures: {} };
   FIELDS.forEach(f => { r.fields[f.id] = ''; });
   if ('date' in r.fields) r.fields.date = today();
   try { const m = JSON.parse(localStorage.getItem('mev:grille-garde') || '{}'); FIELDS.forEach(f => { if (f.garder && f.id !== 'date' && m[f.id]) r.fields[f.id] = m[f.id]; }); } catch (e) { /* rien */ }
@@ -740,7 +747,9 @@ function dessinerPhotos() {
       f.className = 'photo'; f.innerHTML = '';
       const im = document.createElement('img'); im.src = u; im.alt = 'Photo de l\'installation'; im.onclick = () => agrandir(u);
       const x = el('button', null, '×'); x.type = 'button'; x.title = 'Supprimer la photo'; x.setAttribute('aria-label', 'Supprimer la photo');
-      x.onclick = () => supprimerPhoto(chemin); f.append(im, x);
+      x.onclick = () => supprimerPhoto(chemin);
+      const r = el('button', 'regle', '📏'); r.type = 'button'; r.title = 'Mesurer sur la photo (cotes des appareillages)'; r.setAttribute('aria-label', 'Mesurer sur la photo'); r.onclick = () => ouvrirMesure(chemin, u);
+      f.append(im, x, r);
     }).catch(() => { f.textContent = 'Photo introuvable'; });
   });
 }
@@ -759,7 +768,7 @@ async function ajouterPhotos(fichiers) {
 async function supprimerPhoto(chemin) {
   if (!confirm('Supprimer cette photo ?')) return;
   try { await api('/storage/v1/object/fichiers', { methode: 'DELETE', corps: { prefixes: [chemin] } }); } catch (e) { /* déjà absente */ }
-  cur.photos = arr(cur.photos).filter(p => p !== chemin); dessinerPhotos(); enregistrer();
+  cur.photos = arr(cur.photos).filter(p => p !== chemin); if (cur.mesures) delete cur.mesures[chemin]; dessinerPhotos(); enregistrer();
 }
 function agrandir(src) { $('lbImg').src = src; $('lightbox').classList.add('on'); }
 async function changerPlan(fichier) {
@@ -1048,8 +1057,134 @@ $('grid').addEventListener('keydown', e => {
 });
 $('planBtn').onclick = () => agrandir($('planImg').src);
 $('lightbox').onclick = () => $('lightbox').classList.remove('on');
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $('lightbox').classList.remove('on'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('lightbox').classList.remove('on'); if (M) fermerMesure(); } });
 window.addEventListener('beforeunload', () => { if (timer) enregistrer(); });
+// ------------------------------------------------------------------ mesures sur la photo de l'installation
+// Étalonnage : soit les 4 coins du panneau (dimensions connues : corrige la perspective et donne la position en cm),
+// soit une longueur connue (2 points, photo prise de face). Puis distances et positions, comparées à une valeur attendue (± 1 cm).
+const TOL_CM = 1;
+let M = null;   // { chemin, nw, nh, zoom, mode, pend }
+const cm = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+const lireNb = t => { const v = parseFloat(String(t == null ? '' : t).replace(',', '.')); return isFinite(v) ? v : null; };
+function homographie(src, dst) {
+  const n = 8, A = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u]);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+  }
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]];
+    if (Math.abs(A[c][c]) < 1e-12) return null;
+    for (let r = 0; r < n; r++) { if (r === c) continue; const f = A[r][c] / A[c][c]; for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k]; }
+  }
+  return A.map((row, i) => row[n] / row[i]).concat(1);
+}
+// Passage d'un point de la photo (pixels) à des centimètres ; null si pas étalonné
+function versCm(cal) {
+  if (!cal) return null;
+  if (cal.type === 'coins') {
+    const h = homographie(cal.pts, [[0, 0], [cal.w, 0], [cal.w, cal.h], [0, cal.h]]); if (!h) return null;
+    return p => { const w = h[6] * p[0] + h[7] * p[1] + h[8]; return [(h[0] * p[0] + h[1] * p[1] + h[2]) / w, (h[3] * p[0] + h[4] * p[1] + h[5]) / w]; };
+  }
+  const px = Math.hypot(cal.pts[1][0] - cal.pts[0][0], cal.pts[1][1] - cal.pts[0][1]); if (!px) return null;
+  const s = cal.len / px; return p => [p[0] * s, p[1] * s];
+}
+const donneesMesure = () => cur.mesures[M.chemin];
+function ouvrirMesure(chemin, url) {
+  cur.mesures = (cur.mesures && typeof cur.mesures === 'object') ? cur.mesures : {};
+  if (!cur.mesures[chemin]) cur.mesures[chemin] = { cal: null, items: [] };
+  M = { chemin, nw: 0, nh: 0, zoom: 1, mode: cur.mesures[chemin].cal ? 'dist' : 'coins', pend: [] };
+  const im = $('mImg');
+  im.onload = () => { M.nw = im.naturalWidth; M.nh = im.naturalHeight; $('mSvg').setAttribute('viewBox', '0 0 ' + M.nw + ' ' + M.nh); ajusterZoom(); dessinerMesure(); };
+  im.src = url; $('mesure').classList.add('on'); majBarreMesure();
+}
+function fermerMesure() { $('mesure').classList.remove('on'); M = null; }
+function ajusterZoom() {
+  if (!M || !M.nw) return;
+  const base = Math.min($('mScroll').clientWidth, (window.innerHeight * 0.62) * M.nw / M.nh);
+  $('mImg').style.width = Math.round(base * M.zoom) + 'px';
+}
+function majBarreMesure() {
+  const d = donneesMesure(), ok = !!(d && d.cal);
+  document.querySelectorAll('#mesure [data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === M.mode); if (b.dataset.m === 'dist' || b.dataset.m === 'pt') b.disabled = !ok || (b.dataset.m === 'pt' && d.cal.type !== 'coins'); });
+  const n = M.pend.length;
+  $('mAide').textContent = ({
+    coins: 'Cliquez les 4 coins du panneau, dans l\'ordre : haut-gauche, haut-droit, bas-droit, bas-gauche (' + n + '/4). Ensuite vous donnez sa largeur et sa hauteur : la perspective est corrigée.',
+    regle: 'Cliquez les 2 extrémités d\'une longueur connue (mètre, panneau…) (' + n + '/2). La photo doit être prise bien de face.',
+    dist: 'Cliquez les 2 extrémités de la distance à mesurer (' + n + '/2).',
+    pt: 'Cliquez le point à repérer (centre d\'une boîte, d\'un appareil…) : sa position est donnée depuis le coin haut-gauche du panneau.'
+  })[M.mode] + (ok ? '' : '  → Commencez par l\'étalonnage ①.');
+}
+function dessinerMesure() {
+  if (!M || !M.nw) return;
+  const d = donneesMesure(), vc = versCm(d.cal), svg = $('mSvg'), k = M.nw / ($('mImg').getBoundingClientRect().width || M.nw);
+  const px = v => (v * k).toFixed(2);
+  let s = '';
+  const pt = (p, c, l) => `<circle cx="${p[0]}" cy="${p[1]}" r="${px(6)}" fill="${c}" stroke="#000" stroke-width="${px(1.5)}"/>` + (l ? `<text x="${p[0] + 9 * k}" y="${p[1] - 9 * k}" font-size="${px(14)}" fill="#fff" stroke="#000" stroke-width="${px(3)}" paint-order="stroke" font-weight="bold">${l}</text>` : '');
+  const txt = (p, t, c) => `<text x="${p[0]}" y="${p[1] - 10 * k}" font-size="${px(15)}" fill="${c}" stroke="#000" stroke-width="${px(3.5)}" paint-order="stroke" font-weight="bold" text-anchor="middle">${t}</text>`;
+  if (d.cal) {
+    const P = d.cal.pts;
+    s += `<polyline points="${P.map(p => p.join(',')).join(' ')}${d.cal.type === 'coins' ? ' ' + P[0].join(',') : ''}" fill="none" stroke="#2196F3" stroke-width="${px(2)}" stroke-dasharray="${px(8)} ${px(5)}"/>`;
+    P.forEach(p => { s += pt(p, '#2196F3'); });
+  }
+  M.pend.forEach((p, i) => { s += pt(p, '#FFC107', String(i + 1)); });
+  d.items.forEach((it, i) => {
+    if (it.t === 'd') {
+      const mid = [(it.a[0] + it.b[0]) / 2, (it.a[1] + it.b[1]) / 2], a = vc(it.a), b = vc(it.b), dist = Math.hypot(a[0] - b[0], a[1] - b[1]), at = lireNb(it.att);
+      const ok = at == null ? null : Math.abs(dist - at) <= TOL_CM + 1e-9, col = ok == null ? '#FFEB3B' : ok ? '#69F0AE' : '#FF5252';
+      s += `<line x1="${it.a[0]}" y1="${it.a[1]}" x2="${it.b[0]}" y2="${it.b[1]}" stroke="${col}" stroke-width="${px(3)}"/>` + pt(it.a, col) + pt(it.b, col) + txt(mid, (i + 1) + ' : ' + cm(dist) + ' cm' + (at == null ? '' : ' (attendu ' + cm(at) + ')'), col);
+    } else {
+      const c = vc(it.a), ax = lireNb(it.attx), ay = lireNb(it.atty), bon = (ax == null || Math.abs(c[0] - ax) <= TOL_CM + 1e-9) && (ay == null || Math.abs(c[1] - ay) <= TOL_CM + 1e-9), col = (ax == null && ay == null) ? '#FFEB3B' : bon ? '#69F0AE' : '#FF5252';
+      s += `<line x1="${it.a[0] - 12 * k}" y1="${it.a[1]}" x2="${it.a[0] + 12 * k}" y2="${it.a[1]}" stroke="${col}" stroke-width="${px(2.5)}"/><line x1="${it.a[0]}" y1="${it.a[1] - 12 * k}" x2="${it.a[0]}" y2="${it.a[1] + 12 * k}" stroke="${col}" stroke-width="${px(2.5)}"/>` + txt(it.a, (i + 1) + ' : x ' + cm(c[0]) + ' · y ' + cm(c[1]), col);
+    }
+  });
+  svg.innerHTML = s;
+  dessinerListeMesures();
+}
+function dessinerListeMesures() {
+  const d = donneesMesure(), vc = versCm(d.cal), L = $('mListe'); L.innerHTML = '';
+  if (!d.items.length) { L.appendChild(el('p', 'mvide', d.cal ? 'Aucune mesure pour le moment.' : '')); return; }
+  const champ = (it, cle, lib) => { const i = document.createElement('input'); i.type = 'text'; i.inputMode = 'decimal'; i.size = 5; i.value = it[cle] == null ? '' : it[cle]; i.setAttribute('aria-label', lib); i.onchange = () => { it[cle] = i.value.trim(); modifie(); dessinerMesure(); }; return i; };
+  d.items.forEach((it, n) => {
+    const l = el('div', 'mligne'); l.appendChild(el('b', null, (n + 1) + '. '));
+    if (it.t === 'd') {
+      const a = vc(it.a), b = vc(it.b), dist = Math.hypot(a[0] - b[0], a[1] - b[1]), at = lireNb(it.att);
+      l.appendChild(document.createTextNode('Distance ' + cm(dist) + ' cm — attendu : ')); l.appendChild(champ(it, 'att', 'Valeur attendue en cm')); l.appendChild(document.createTextNode(' cm'));
+      if (at != null) { const e = dist - at, ok = Math.abs(e) <= TOL_CM + 1e-9; l.appendChild(el('span', ok ? 'mok' : 'mko', ' ' + (ok ? '✔' : '✘') + ' écart ' + (e > 0 ? '+' : '') + cm(e) + ' cm')); }
+    } else {
+      const c = vc(it.a), ax = lireNb(it.attx), ay = lireNb(it.atty);
+      l.appendChild(document.createTextNode('Position : ' + cm(c[0]) + ' cm du bord gauche, ' + cm(c[1]) + ' cm du haut — attendu : ')); l.appendChild(champ(it, 'attx', 'Position attendue depuis la gauche en cm')); l.appendChild(document.createTextNode(' / ')); l.appendChild(champ(it, 'atty', 'Position attendue depuis le haut en cm'));
+      if (ax != null || ay != null) { const ex = ax == null ? 0 : c[0] - ax, ey = ay == null ? 0 : c[1] - ay, ok = Math.abs(ex) <= TOL_CM + 1e-9 && Math.abs(ey) <= TOL_CM + 1e-9; l.appendChild(el('span', ok ? 'mok' : 'mko', ' ' + (ok ? '✔' : '✘') + (ax == null ? '' : ' Δx ' + (ex > 0 ? '+' : '') + cm(ex)) + (ay == null ? '' : ' Δy ' + (ey > 0 ? '+' : '') + cm(ey)) + ' cm')); }
+    }
+    const x = el('button', 'mdel', '×'); x.type = 'button'; x.title = 'Supprimer cette mesure'; x.onclick = () => { d.items.splice(n, 1); modifie(); dessinerMesure(); }; l.appendChild(x);
+    L.appendChild(l);
+  });
+}
+function clicMesure(e) {
+  if (!M || !M.nw) return;
+  const r = $('mImg').getBoundingClientRect(), p = [Math.round((e.clientX - r.left) / r.width * M.nw), Math.round((e.clientY - r.top) / r.height * M.nh)], d = donneesMesure();
+  if (p[0] < 0 || p[1] < 0 || p[0] > M.nw || p[1] > M.nh) return;
+  M.pend.push(p);
+  if (M.mode === 'coins' && M.pend.length === 4) {
+    const w = lireNb(prompt('Largeur du panneau, de gauche à droite (en cm) :', d.cal && d.cal.w || '')), h = w && lireNb(prompt('Hauteur du panneau, de haut en bas (en cm) :', d.cal && d.cal.h || ''));
+    if (w > 0 && h > 0) { d.cal = { type: 'coins', pts: M.pend, w, h }; M.mode = 'dist'; modifie(); }
+    M.pend = [];
+  } else if (M.mode === 'regle' && M.pend.length === 2) {
+    const l = lireNb(prompt('Longueur réelle entre ces 2 points (en cm) :', d.cal && d.cal.len || ''));
+    if (l > 0) { d.cal = { type: 'regle', pts: M.pend, len: l }; M.mode = 'dist'; modifie(); }
+    M.pend = [];
+  } else if (M.mode === 'dist' && M.pend.length === 2) { d.items.push({ t: 'd', a: M.pend[0], b: M.pend[1], att: '' }); M.pend = []; modifie(); }
+  else if (M.mode === 'pt') { d.items.push({ t: 'p', a: p, attx: '', atty: '' }); M.pend = []; modifie(); }
+  majBarreMesure(); dessinerMesure();
+}
+document.querySelectorAll('#mesure [data-m]').forEach(b => { b.onclick = () => { if (!M || b.disabled) return; M.mode = b.dataset.m; M.pend = []; majBarreMesure(); dessinerMesure(); }; });
+document.querySelectorAll('#mesure [data-z]').forEach(b => { b.onclick = () => { if (!M) return; M.zoom = Math.max(1, Math.min(6, M.zoom * (b.dataset.z === '1' ? 1.5 : 1 / 1.5))); ajusterZoom(); dessinerMesure(); }; });
+$('mWrap').onclick = clicMesure;
+$('mesure').querySelector('.mx').onclick = fermerMesure;
+window.addEventListener('resize', () => { if (M) { ajusterZoom(); dessinerMesure(); } });
+
 window.__grilles = { calcul: () => calcul(cur), ouvrir };
 demarrer();
 })();

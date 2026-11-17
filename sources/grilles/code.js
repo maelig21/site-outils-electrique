@@ -175,7 +175,7 @@ function remplirEleves() {
   se.value = ''; recap(); chargerMails(); chargerStatuts();
 }
 function blanc() {
-  const r = { lv: {}, elim: false, absent: false, malus: {}, fields: {}, rem: '', photos: [] };
+  const r = { lv: {}, elim: false, absent: false, malus: {}, fields: {}, rem: '', photos: [], mesures: {} };
   FIELDS.forEach(f => { r.fields[f.id] = ''; });
   if ('date' in r.fields) r.fields.date = today();
   try { const m = JSON.parse(localStorage.getItem('mev:grille-garde') || '{}'); FIELDS.forEach(f => { if (f.garder && f.id !== 'date' && m[f.id]) r.fields[f.id] = m[f.id]; }); } catch (e) { /* rien */ }
@@ -383,7 +383,9 @@ function dessinerPhotos() {
       f.className = 'photo'; f.innerHTML = '';
       const im = document.createElement('img'); im.src = u; im.alt = 'Photo de l\'installation'; im.onclick = () => agrandir(u);
       const x = el('button', null, '×'); x.type = 'button'; x.title = 'Supprimer la photo'; x.setAttribute('aria-label', 'Supprimer la photo');
-      x.onclick = () => supprimerPhoto(chemin); f.append(im, x);
+      x.onclick = () => supprimerPhoto(chemin);
+      const r = el('button', 'regle', '📏'); r.type = 'button'; r.title = 'Mesurer sur la photo (cotes des appareillages)'; r.setAttribute('aria-label', 'Mesurer sur la photo'); r.onclick = () => ouvrirMesure(chemin, u);
+      f.append(im, x, r);
     }).catch(() => { f.textContent = 'Photo introuvable'; });
   });
 }
@@ -402,7 +404,7 @@ async function ajouterPhotos(fichiers) {
 async function supprimerPhoto(chemin) {
   if (!confirm('Supprimer cette photo ?')) return;
   try { await api('/storage/v1/object/fichiers', { methode: 'DELETE', corps: { prefixes: [chemin] } }); } catch (e) { /* déjà absente */ }
-  cur.photos = arr(cur.photos).filter(p => p !== chemin); dessinerPhotos(); enregistrer();
+  cur.photos = arr(cur.photos).filter(p => p !== chemin); if (cur.mesures) delete cur.mesures[chemin]; dessinerPhotos(); enregistrer();
 }
 function agrandir(src) { $('lbImg').src = src; $('lightbox').classList.add('on'); }
 async function changerPlan(fichier) {
@@ -691,8 +693,9 @@ $('grid').addEventListener('keydown', e => {
 });
 $('planBtn').onclick = () => agrandir($('planImg').src);
 $('lightbox').onclick = () => $('lightbox').classList.remove('on');
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $('lightbox').classList.remove('on'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('lightbox').classList.remove('on'); if (M) fermerMesure(); } });
 window.addEventListener('beforeunload', () => { if (timer) enregistrer(); });
+/*MESURE*/
 window.__grilles = { calcul: () => calcul(cur), ouvrir };
 demarrer();
 })();
