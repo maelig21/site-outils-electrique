@@ -165,3 +165,7 @@ Simulateur de logique câblée : dans `sources/commun/simulateur-sch.js`, `RETIR
 
 Dans « Mon espace » → « Groupes et apprenants », le propriétaire d'une classe invite un collègue par son identifiant de compte MEV (carte « Collègues sur cette classe »). Le collègue voit la classe (« · partagée »), ses apprentis et les grilles d'évaluation attribuées à cette classe ; il peut les noter et les modifier (une seule copie, partagée, photos et mesures comprises). Seul le propriétaire supprime la classe ou une grille, crée les comptes d'apprentis et retire le partage ; le collègue peut « Ne plus suivre » la classe.
 Base de données : `supabase/partage-classes.sql` (table `groupes_partage`, fonctions `groupe_inviter` / `groupe_collegues` / `groupe_retirer`, règles d'accès étendues) ; à exécuter une fois dans Supabase (SQL Editor). Le même texte est à la fin de `supabase/schema.sql`.
+
+### Mot de passe oublié (formateurs)
+
+Sur l'écran de connexion de « Mon espace », le lien « Mot de passe oublié ? » demande l'adresse e-mail du compte formateur. La fonction `api/mot-de-passe-oublie.js` envoie alors (par Resend, comme les mails de grilles) un lien `https://mev-formation.fr/?reinit=…` valable environ une heure et à usage unique ; la page demande le nouveau mot de passe, puis connecte la personne. La réponse du site est la même que le compte existe ou non. Réservé aux formateurs (un apprenant demande un nouveau mot de passe à son formateur). Variables Vercel utilisées : `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `MAIL_EXPEDITEUR` (déjà en place).

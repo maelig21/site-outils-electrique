@@ -485,11 +485,68 @@
           <label>Mot de passe<input id="e-mdp1" type="password" autocomplete="current-password" required></label>
           <button class="e-btn principal" type="submit">Se connecter</button>
         </form>
+        <p class="espace-note"><a href="#espace" id="e-oubli">Mot de passe oublié ?</a> (formateurs : un lien pour en choisir un nouveau vous est envoyé par mail ; apprenants : demandez-le à votre formateur)</p>
         <p class="espace-note">Vous êtes formateur et n'avez pas de compte ? <a href="#espace" id="e-inscrire">Créer un compte formateur</a></p>
         <div id="espace-msg" class="espace-msg"></div>
       </div>`;
     $('#e-form').onsubmit = ev => { ev.preventDefault(); action(async () => { await seConnecter($('#e-id').value, $('#e-mdp1').value); dessiner(); location.hash = '#' + cible; }); };
     $('#e-inscrire').onclick = ev => { ev.preventDefault(); dessinerInscription(); };
+    $('#e-oubli').onclick = ev => { ev.preventDefault(); dessinerOubli(); };
+  }
+
+  // Mot de passe oublié (formateurs) : on demande l'adresse e-mail, le site envoie un lien à usage unique (fonction api/mot-de-passe-oublie.js)
+  function dessinerOubli() {
+    racine.innerHTML = `
+      <div class="espace-connexion">
+        <h1>Mot de passe oublié</h1>
+        <p class="intro">Réservé aux formateurs : indiquez l'adresse e-mail de votre compte, vous recevrez un lien (valable environ une heure) pour choisir un nouveau mot de passe. Les apprenants demandent un nouveau mot de passe à leur formateur.</p>
+        <form id="e-form">
+          <label>Adresse e-mail<input id="o-mail" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="120"></label>
+          <button class="e-btn principal" type="submit">Envoyer le lien</button>
+          <button class="e-btn" type="button" id="o-retour">← Retour à la connexion</button>
+        </form>
+        <div id="espace-msg" class="espace-msg"></div>
+      </div>`;
+    $('#o-retour').onclick = dessinerConnexion;
+    $('#e-form').onsubmit = ev => {
+      ev.preventDefault();
+      action(async () => {
+        const r = await fetch('/api/mot-de-passe-oublie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: $('#o-mail').value }) });
+        const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { /* page d'erreur */ }
+        if (!r.ok) throw new Error((j && j.erreur) || (r.status === 404 ? 'Fonction introuvable (site ouvert hors ligne ?).' : 'erreur ' + r.status));
+        signaler('Si un compte formateur existe avec cette adresse, un mail vient d\'être envoyé. Pensez à regarder dans les courriers indésirables.');
+      });
+    };
+  }
+
+  // Arrivée par le lien du mail (…/?reinit=jeton) : choix du nouveau mot de passe, puis connexion
+  function dessinerReinit(jetonMail) {
+    racine.innerHTML = `
+      <div class="espace-connexion">
+        <h1>Nouveau mot de passe</h1>
+        <p class="intro">Choisissez le nouveau mot de passe de votre compte formateur (8 caractères minimum).</p>
+        <form id="e-form">
+          <label>Nouveau mot de passe<input id="n-mdp1" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label>Confirmez-le<input id="n-mdp2" type="password" autocomplete="new-password" minlength="8" required></label>
+          <button class="e-btn principal" type="submit">Enregistrer et me connecter</button>
+          <button class="e-btn" type="button" id="n-retour">Annuler</button>
+        </form>
+        <div id="espace-msg" class="espace-msg"></div>
+      </div>`;
+    $('#n-retour').onclick = dessinerConnexion;
+    $('#e-form').onsubmit = ev => {
+      ev.preventDefault();
+      const a = $('#n-mdp1').value, b = $('#n-mdp2').value;
+      if (a !== b) { signaler('Les deux mots de passe ne sont pas identiques.', true); return; }
+      action(async () => {
+        let r;
+        try { r = await brut('/auth/v1/verify', { methode: 'POST', corps: { type: 'recovery', token_hash: jetonMail }, sansJeton: true }); }
+        catch (e) { throw new Error('Ce lien n\'est plus valable (il dure environ une heure et ne sert qu\'une fois) : demandez un nouveau mail depuis « Mot de passe oublié ».'); }
+        garder({ access_token: r.access_token, refresh_token: r.refresh_token, expires_at: r.expires_at || Math.floor(Date.now() / 1000) + (r.expires_in || 3600), user: r.user });
+        await brut('/auth/v1/user', { methode: 'PUT', corps: { password: a } });
+        await chargerProfil(); dessiner(); location.hash = '#accueil';
+      });
+    };
   }
 
   // Inscription d'un formateur : le code d'invitation est donné par un collègue formateur (variable CODE_FORMATEUR dans Vercel)
@@ -736,6 +793,13 @@
 
   // ------------------------------------------------------------------ démarrage
   (async () => {
+    const jetonMail = new URLSearchParams(location.search).get('reinit');      // lien « mot de passe oublié » reçu par mail
+    if (jetonMail) {
+      try { history.replaceState(null, '', location.pathname + '#espace'); } catch (e) { /* rien */ }
+      garder(null); profil = null; pret = true;
+      document.querySelectorAll('.vue').forEach(v => v.classList.toggle('active', v.id === 'espace'));
+      return dessinerReinit(jetonMail);
+    }
     if (session) { try { await chargerProfil(); } catch (e) { /* session invalide : retour à la connexion */ } }
     pret = true;
     dessiner();
