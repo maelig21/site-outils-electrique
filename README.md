@@ -160,3 +160,8 @@ Envoi par mail à l'apprenti : fonction `api/envoyer-grille.js` (service Resend,
 
 Envoi des identifiants : `api/envoyer-identifiants.js` (Resend, mêmes variables que l'envoi des grilles) : un mail par apprenant avec son identifiant et son mot de passe, à l'adresse enregistrée dans « Groupes et apprenants » (bouton « Envoyer à chacun par mail » du tableau des comptes créés).
 Simulateur de logique câblée : dans `sources/commun/simulateur-sch.js`, `RETIRER` liste les appareils des montages d'exemple remplacés par un simple fil (Q3 et Q4 autour du transformateur de commande). Le fichier `moteur-2-sens-etoile-triangle.sch` a ses repères KM3 / KM4 des contacteurs de puissance échangés pour que le moteur démarre en étoile puis passe en triangle.
+
+### Partager une classe avec un collègue formateur
+
+Dans « Mon espace » → « Groupes et apprenants », le propriétaire d'une classe invite un collègue par son identifiant de compte MEV (carte « Collègues sur cette classe »). Le collègue voit la classe (« · partagée »), ses apprentis et les grilles d'évaluation attribuées à cette classe ; il peut les noter et les modifier (une seule copie, partagée, photos et mesures comprises). Seul le propriétaire supprime la classe ou une grille, crée les comptes d'apprentis et retire le partage ; le collègue peut « Ne plus suivre » la classe.
+Base de données : `supabase/partage-classes.sql` (table `groupes_partage`, fonctions `groupe_inviter` / `groupe_collegues` / `groupe_retirer`, règles d'accès étendues) ; à exécuter une fois dans Supabase (SQL Editor). Le même texte est à la fin de `supabase/schema.sql`.

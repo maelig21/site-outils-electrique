@@ -289,13 +289,15 @@
     const zone = $('#espace-corps');
     const mesApprenants = apprenants.filter(a => a.groupe_id === groupeCourant);
     const gc = groupes.find(g => g.id === groupeCourant);
+    const partage = !!gc && gc.formateur_id !== profil.id;      // classe partagée par un collègue : je note, mais je ne gère ni les comptes ni les réglages
     const autorise2 = a => !gc || !Array.isArray(gc.applications) || gc.applications.includes(a);
     zone.innerHTML = `
       <div class="espace-carte"><h2>Groupes</h2>
-        <div class="espace-envoi"><select id="g-liste">${groupes.map(g => `<option value="${g.id}"${g.id === groupeCourant ? ' selected' : ''}>${echap(g.nom)} (${apprenants.filter(a => a.groupe_id === g.id).length})</option>`).join('') || '<option value="">Aucun groupe</option>'}</select>
-          <button class="e-btn danger" id="g-suppr"${groupeCourant ? '' : ' disabled'}>Supprimer ce groupe</button>
+        <div class="espace-envoi"><select id="g-liste">${groupes.map(g => `<option value="${g.id}"${g.id === groupeCourant ? ' selected' : ''}>${echap(g.nom)} (${apprenants.filter(a => a.groupe_id === g.id).length})${g.formateur_id !== profil.id ? ' · partagée' : ''}</option>`).join('') || '<option value="">Aucun groupe</option>'}</select>
+          <button class="e-btn danger" id="g-suppr"${groupeCourant && !partage ? '' : ' disabled'}>Supprimer ce groupe</button>
           <input id="g-nom" placeholder="Nouveau groupe (ex. CAP1 2026)" maxlength="60"><button class="e-btn" id="g-creer">Créer le groupe</button></div>
-        ${groupeCourant ? `<h3>Applications accessibles à ce groupe</h3>
+        ${groupeCourant && partage ? '<p class="espace-note">Cette classe est partagée avec vous par un collègue : vous voyez ses apprentis et ses grilles d\'évaluation et vous pouvez les noter. Les réglages, les comptes des apprentis et la suppression restent au formateur propriétaire.</p>' : ''}
+        ${groupeCourant && !partage ? `<h3>Applications accessibles à ce groupe</h3>
         <p class="espace-note">Les apprenants du groupe, une fois connectés, ne voient que les applications cochées.</p>
         <div class="espace-apps">${APPS.map(([a, n]) => `<label><input type="checkbox" data-app="${a}"${autorise2(a) ? ' checked' : ''}> ${echap(n)}</label>`).join('')}
         </div>
@@ -304,12 +306,13 @@
       ${groupeCourant ? `<div class="espace-carte"><h2>Apprenants du groupe</h2>
         ${mesApprenants.length ? `<table class="espace-table"><tr><th>Nom</th><th>Identifiant</th><th>E-mail (facultatif)</th><th></th></tr>${mesApprenants.map(a => `<tr><td>${echap(a.nom_affiche)}</td><td><code>${echap(a.identifiant)}</code></td>
           <td><input data-m="${a.id}" type="email" value="${echap(mails[a.id] || '')}" placeholder="adresse e-mail" autocomplete="off" aria-label="Adresse e-mail de ${echap(a.nom_affiche)}" style="width:100%;min-width:210px;padding:6px 8px;border:1px solid #D6DEE4;border-radius:8px;font:inherit"></td>
-          <td class="droite"><button class="e-btn" data-f="${a.id}">Fichiers</button> <button class="e-btn" data-r="${a.id}">Nouveau mot de passe</button> <button class="e-btn danger" data-x="${a.id}">Supprimer</button></td></tr>`).join('')}</table>
-        <div class="espace-envoi" style="margin-top:12px"><button class="e-btn" id="c-reinit">Nouveaux mots de passe pour toute la classe</button> <button class="e-btn danger" id="c-suppr">Supprimer toute la classe</button></div>` : '<p class="espace-note">Aucun apprenant dans ce groupe.</p>'}
-        <h3>Ajouter des apprenants</h3>
+          <td class="droite"><button class="e-btn" data-f="${a.id}">Fichiers</button>${partage ? '' : ` <button class="e-btn" data-r="${a.id}">Nouveau mot de passe</button> <button class="e-btn danger" data-x="${a.id}">Supprimer</button>`}</td></tr>`).join('')}</table>
+        ${partage ? '' : '<div class="espace-envoi" style="margin-top:12px"><button class="e-btn" id="c-reinit">Nouveaux mots de passe pour toute la classe</button> <button class="e-btn danger" id="c-suppr">Supprimer toute la classe</button></div>'}` : '<p class="espace-note">Aucun apprenant dans ce groupe.</p>'}
+        ${partage ? '' : `<h3>Ajouter des apprenants</h3>
         <p class="espace-note">Un apprenant par ligne, vous pouvez coller une liste de classe : <b>NOM Prénom</b> (nom en majuscules) ou <b>Prénom Nom</b>. L'identifiant (prenom.nom) et un mot de passe sont créés automatiquement. Seuls le prénom et l'initiale du nom sont conservés. Vous pouvez ajouter l'adresse e-mail de l'apprenti à la fin de la ligne (facultatif, utile pour lui envoyer ses grilles d'évaluation) ; elle peut aussi être saisie plus tard dans le tableau ci-dessus.</p>
         <textarea id="a-noms" rows="5" placeholder="MARTIN Camille camille.martin@exemple.fr&#10;DE GHELLINCK Malo&#10;Lucas Le Gall lucas@exemple.fr"></textarea>
-        <button class="e-btn" id="a-trier" title="Range les lignes de la liste dans l'ordre alphabétique des noms de famille">Trier par nom de famille (A → Z)</button> <button class="e-btn principal" id="a-creer">Créer les comptes</button></div>` : '<p class="espace-note">Créez d\'abord un groupe.</p>'}
+        <button class="e-btn" id="a-trier" title="Range les lignes de la liste dans l'ordre alphabétique des noms de famille">Trier par nom de famille (A → Z)</button> <button class="e-btn principal" id="a-creer">Créer les comptes</button>`}</div>
+      <div class="espace-carte" id="g-collegues" hidden></div>` : '<p class="espace-note">Créez d\'abord un groupe.</p>'}
       <div class="espace-carte"><h2>Ajouter un collègue formateur</h2>
         <p class="espace-note">Il se connectera avec son adresse e-mail et le mot de passe affiché ci-dessous (à lui transmettre ; il pourra le changer). Il aura les mêmes droits que vous, sur ses propres groupes.</p>
         <div class="espace-envoi"><input id="f-nom" placeholder="Prénom Nom" maxlength="60"><input id="f-mail" type="email" placeholder="adresse e-mail" maxlength="120"><button class="e-btn" id="f-creer">Créer le compte</button></div></div>
@@ -349,6 +352,31 @@
         i.style.borderColor = '#23704A'; setTimeout(() => { i.style.borderColor = '#D6DEE4'; }, 1200);
       } catch (e) { i.style.borderColor = '#b00020'; signaler(/apprenants_mails/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase la dernière partie de supabase/schema.sql.' : e.message, true); }
     });
+    // Collègues formateurs sur cette classe : le propriétaire invite par identifiant de compte MEV ; le collègue peut ne plus suivre la classe
+    const zc = $('#g-collegues');
+    if (zc && groupeCourant) {
+      const gid = groupeCourant;
+      const dessinerCollegues = liste => {
+        if (groupeCourant !== gid || !document.body.contains(zc)) return;
+        const autres = liste.filter(c => c.formateur_id !== profil.id);
+        zc.hidden = false;
+        zc.innerHTML = '<h2>Collègues sur cette classe</h2>' +
+          '<p class="espace-note">' + (partage
+            ? 'Cette classe vous a été partagée : vous notez les mêmes grilles que le propriétaire, une seule copie pour vous deux.'
+            : 'Invitez un collègue formateur avec son identifiant de compte MEV (son adresse e-mail de connexion). Il verra cette classe, ses apprentis et les grilles d\'évaluation attribuées à la classe, et pourra les noter et les modifier : une seule copie, partagée. Vous restez seul à pouvoir supprimer la classe ou une grille.') + '</p>' +
+          (autres.length ? '<table class="espace-table">' + autres.map(c => '<tr><td>' + echap(c.nom_affiche) + (c.proprietaire ? ' <b>(propriétaire)</b>' : '') + '</td><td><code>' + echap(c.identifiant) + '</code></td><td class="droite">' + (!partage && !c.proprietaire ? '<button class="e-btn danger" data-ret="' + c.formateur_id + '">Retirer</button>' : '') + '</td></tr>').join('') + '</table>' : '<p class="espace-note">Aucun collègue pour l\'instant.</p>') +
+          (partage ? '<div class="espace-envoi" style="margin-top:12px"><button class="e-btn danger" id="g-quitter">Ne plus suivre cette classe</button></div>'
+            : '<div class="espace-envoi" style="margin-top:12px"><input id="g-inv" placeholder="Identifiant du collègue" maxlength="120" autocomplete="off"><button class="e-btn principal" id="g-inviter">Inviter</button></div>');
+        const recharger = () => brut('/rest/v1/rpc/groupe_collegues', { methode: 'POST', corps: { g: gid } }).then(dessinerCollegues);
+        zc.querySelectorAll('[data-ret]').forEach(b => b.onclick = () => { if (confirm('Retirer ce collègue de la classe ? Il ne verra plus ses grilles ni ses évaluations (rien n\'est supprimé).')) action(async () => { await brut('/rest/v1/rpc/groupe_retirer', { methode: 'POST', corps: { g: gid, f: b.dataset.ret } }); await recharger(); signaler('Collègue retiré.'); }); });
+        const q = zc.querySelector('#g-quitter');
+        if (q) q.onclick = () => { if (confirm('Ne plus suivre cette classe ? Vous ne verrez plus ses grilles ni ses évaluations (le propriétaire peut vous réinviter).')) action(async () => { await brut('/rest/v1/rpc/groupe_retirer', { methode: 'POST', corps: { g: gid, f: profil.id } }); await chargerGestion(); dessinerGestion(); signaler('Vous ne suivez plus cette classe.'); }); };
+        const inv = zc.querySelector('#g-inviter');
+        if (inv) inv.onclick = () => { const id = zc.querySelector('#g-inv').value.trim(); if (!id) return; action(async () => { const nom = await brut('/rest/v1/rpc/groupe_inviter', { methode: 'POST', corps: { g: gid, ident: id } }); await recharger(); signaler(nom + ' a maintenant accès à cette classe.'); }); };
+      };
+      brut('/rest/v1/rpc/groupe_collegues', { methode: 'POST', corps: { g: gid } }).then(dessinerCollegues)
+        .catch(e => { if (/groupe_collegues|schema cache|function/i.test(e.message)) { zc.hidden = false; zc.innerHTML = '<h2>Collègues sur cette classe</h2><p class="espace-note">La base n\'est pas à jour : lancez dans Supabase (SQL Editor) le fichier supabase/partage-classes.sql.</p>'; } });
+    }
     // Toute la classe d'un coup : nouveaux mots de passe (affichés dans le tableau des identifiants, à copier ou imprimer) ou suppression des comptes
     const cr = $('#c-reinit');
     if (cr) cr.onclick = () => {

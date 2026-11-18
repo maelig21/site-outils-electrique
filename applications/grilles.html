@@ -396,8 +396,9 @@ async function demarrer() {
   if (!acces || acces.role !== 'formateur') return message('Cette page est réservée aux formateurs.');
   try {
     [groupes, apprenants] = await Promise.all([
-      api('/rest/v1/groupes?select=id,nom&order=nom'),
+      api('/rest/v1/groupes?select=id,nom,formateur_id&order=nom'),
       api('/rest/v1/profils?select=id,nom_affiche,groupe_id,identifiant&role=eq.apprenant&order=nom_affiche')]);
+    groupes = groupes.map(g => g.formateur_id && g.formateur_id !== EspaceFichiers.uid() ? Object.assign({}, g, { nom: g.nom + ' (partagée)' }) : g);      // classe partagée par un collègue
     const cleNom = a => { const i = String(a.identifiant || ''), p = i.indexOf('.'); return p > 0 ? i.slice(p + 1) : String(a.nom_affiche || ''); };      // le nom de famille complet est dans l'identifiant prenom.nom
     apprenants.sort((a, b) => String(cleNom(a)).localeCompare(String(cleNom(b)), 'fr', { sensitivity: 'base', numeric: true }) || String(a.nom_affiche).localeCompare(String(b.nom_affiche), 'fr'));
     await chargerListe();
@@ -476,7 +477,7 @@ async function renommer(g) {  const nom = prompt('Nom de la grille :', g.titre);
 }
 async function supprimerGrille(g) {
   if (!confirm('Supprimer la grille « ' + g.titre + ' » et toutes les évaluations des élèves associées ? Cette action est définitive.')) return;
-  try { await api('/rest/v1/grilles?id=eq.' + g.id, { methode: 'DELETE' }); await chargerListe(); } catch (e) { $('etatListe').textContent = confirmerErreur(e); }
+  try { const r = await api('/rest/v1/grilles?id=eq.' + g.id, { methode: 'DELETE', entetes: { Prefer: 'return=representation' } }); if (Array.isArray(r) && !r.length) { $('etatListe').textContent = 'Seul le formateur qui a créé cette grille peut la supprimer.'; return; } await chargerListe(); } catch (e) { $('etatListe').textContent = confirmerErreur(e); }
 }
 async function importer(fichier) {
   try {
