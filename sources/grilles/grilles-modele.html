@@ -55,6 +55,10 @@ details.pliant summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding
 .planbtn{display:block;margin:8px auto 0;padding:0;border:1px solid var(--gris);background:#fff;cursor:zoom-in;max-width:100%}
 .planbtn img{display:block;width:min(100%,520px);height:auto}
 .hint{font-size:12px;color:var(--gris-f);margin:4px 0 0}
+#ficheModal{position:fixed;inset:0;z-index:105;background:#fff;color:#1b1b1b;overflow:auto;display:none}#ficheModal.on{display:block}
+#ficheModal .fbar{position:sticky;top:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#ECEFF1;border-bottom:1px solid #B8C1C6;z-index:2}
+#ficheModal .fresume{margin:8px 16px;font-size:14px;background:#FFF8E1;border:1px solid #E0B400;border-radius:6px;padding:8px 10px}
+@media print{body.ficheOuverte #vueGrille,body.ficheOuverte #vueListe{display:none!important}body.ficheOuverte #ficheModal{position:static;overflow:visible}}
 #mesure{position:fixed;inset:0;z-index:110;background:#111;color:#fff;display:none;flex-direction:column}#mesure.on{display:flex}
 #mesure .mbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#222;align-items:center}#mesure .mbar button{background:#fff;color:#000;border:0;border-radius:6px;padding:7px 12px;font-size:14px;font-weight:bold;cursor:pointer}#mesure .mbar button.on{background:#1565C0;color:#fff}#mesure .mbar button:disabled{opacity:.35;cursor:not-allowed}#mesure .mbar .mx{margin-left:auto;font-size:20px;padding:2px 12px}
 #mAide{margin:0;padding:6px 10px;font-size:13.5px;background:#2b2b2b}
@@ -256,6 +260,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
   <button type="button" class="btn danger" id="bAbsent" disabled>Marquer l'élève absent</button>
   <div class="ban-absent" id="banAbsent" hidden><b>ÉLÈVE ABSENT</b><button type="button" class="btn" id="bPresent">Remettre présent</button></div>
  </div>
+ <div class="toolbar noprint" id="barreFiche" style="min-height:44px"><b>Fiche de mise en service&nbsp;:</b> <span id="ficheEtat" class="hint"></span> <button type="button" class="btn sec" id="bFicheDemande" hidden></button> <button type="button" class="btn sec" id="bFicheVoir" hidden>Voir la fiche de l'élève</button></div>
  <div class="toolbar noprint cache" id="barreClasse">
   <button type="button" class="btn" id="bClasse" title="Envoie à chaque élève de la classe sa grille remplie, avec photo et plan. Les absents, les élèves non évalués et ceux sans adresse sont laissés de côté.">Envoyer la grille à toute la classe (sauf absents)</button>
   <span id="etatClasse" class="hint"></span>
@@ -306,10 +311,14 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
  <div id="edition" hidden></div>
 </div>
 </div>
+<div id="ficheModal" role="dialog" aria-label="Fiche de mise en service"><div class="fbar noprint"><b id="ficheTitre"></b><span style="flex:1"></span><button type="button" class="btn sec" id="bFicheRendre">Redonner la main à l'élève</button><button type="button" class="btn sec" id="bFicheImprimer">Imprimer</button><button type="button" class="btn" id="bFicheFermer">Fermer</button></div><p id="ficheResume" class="fresume noprint"></p><div id="ficheContenu" style="padding:6px 16px 40px"></div></div>
 <div id="mesure" role="dialog" aria-label="Mesurer sur la photo"><div class="mbar"><button type="button" data-m="coins">① Panneau (4 coins)</button><button type="button" data-m="regle">① Règle (2 points)</button><button type="button" data-m="dist">② Distance</button><button type="button" data-m="pt">② Position</button><button type="button" data-z="-1" aria-label="Dézoomer">−</button><button type="button" data-z="1" aria-label="Zoomer">+</button><button type="button" class="mx" aria-label="Fermer">&times;</button></div><p id="mAide"></p><div id="mScroll"><div id="mWrap"><img id="mImg" alt="Photo de installation" draggable="false"><svg id="mSvg" xmlns="http://www.w3.org/2000/svg"></svg></div></div><div id="mListe"></div></div>
 <div id="lightbox" role="dialog" aria-label="Image agrandie"><button type="button" class="x" aria-label="Fermer">&times;</button><img id="lbImg" alt=""></div>
 <script>
 /*ESPACEFICHIERS*/
+</script>
+<script>
+/*FICHEMS*/
 </script>
 <script>
 /*CODE*/

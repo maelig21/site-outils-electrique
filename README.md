@@ -169,3 +169,9 @@ Base de données : `supabase/partage-classes.sql` (table `groupes_partage`, fonc
 ### Mot de passe oublié (formateurs)
 
 Sur l'écran de connexion de « Mon espace », le lien « Mot de passe oublié ? » demande l'adresse e-mail du compte formateur. La fonction `api/mot-de-passe-oublie.js` envoie alors (par Resend, comme les mails de grilles) un lien `https://mev-formation.fr/?reinit=…` valable environ une heure et à usage unique ; la page demande le nouveau mot de passe, puis connecte la personne. La réponse du site est la même que le compte existe ou non. Réservé aux formateurs (un apprenant demande un nouveau mot de passe à son formateur). Variables Vercel utilisées : `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `MAIL_EXPEDITEUR` (déjà en place).
+
+### Fiche de mise en service (apprentis → formateur)
+
+Le formateur ouvre une grille (une classe doit lui être attribuée) et clique sur « Demander la fiche à la classe » : les apprentis de la classe voient ce TP dans « Mon espace » → « Fiche de mise en service » (ils ne voient que le titre, jamais la grille). Ils remplissent la section 1 (contrôles hors tension, continuité, isolement) et l'envoient ; elle est alors verrouillée. Les essais sous tension (section 2) et la levée de réserves (section 3) se remplissent ensuite, puis « Terminer la fiche ».
+Dans la grille, le formateur voit pour la classe « n / N envoyées », l'état de chaque élève dans la liste déroulante (fiche à faire / en cours / envoyée ✔ / terminée ✔) et un bouton « Voir la fiche de l'élève » (consultation, impression, « Redonner la main à l'élève »).
+Fichiers : `sources/commun/fiche-ms.js` (formulaire, partagé), `sources/fiche/` (page de l'apprenti → `applications/fiche-mise-en-service.html`), `sources/grilles/fiche.js` (côté formateur), `supabase/fiche-mise-en-service.sql` (tables `fiches_demandes` et `fiches_mise_en_service`, à lancer après `partage-classes.sql`).

@@ -1,0 +1,171 @@
+// Fiche de mise en service d'une installation : formulaire rempli par l'apprenti avant la mise sous tension,
+// relu par le formateur dans la grille d'évaluation. Module partagé par applications/fiche-mise-en-service.html et applications/grilles.html.
+// Utilisation : FicheMS.rendre(conteneur, donnees, { lecture, envoye, onChange, apprenti, tp, date }) puis FicheMS.resume(donnees).
+(function (global) {
+  'use strict';
+  const MODELE = {
+    checks: ['Serrage de toutes les connexions', 'Respect des couleurs réglementaires des conducteurs', 'Respect du schéma de câblage prévu',
+      'Aucun conducteur dénudé apparent, aucun isolant endommagé', 'Sections de conducteurs conformes à la norme'],
+    essais: [['Tension mesurée entre phase et neutre', '230 V (± 10 %)'], ['Fonctionnement de la commande – marche', 'Allumage effectif'],
+      ['Fonctionnement de la commande – arrêt', 'Extinction effective'], ['Fonctionnement du voyant / témoin (si présent)', 'Conforme au fonctionnement attendu'],
+      ['Test du disjoncteur différentiel (bouton test)', 'Déclenchement immédiat'], ['Absence d\'échauffement anormal des appareillages', 'Aucun échauffement constaté']]
+  };
+  const ligne = () => ({ c: '', p1: '', p2: '', att: '', mes: '', app: '', ok: '' });
+  const reserve = () => ({ a: '', act: '', date: '', par: '' });
+  const MAX_LIGNES = 14;
+
+  function vide() {
+    return { v: 1, checks: MODELE.checks.map(() => ({ r: '', o: '' })), cont: [ligne(), ligne(), ligne(), ligne()], cc: [ligne(), ligne(), ligne(), ligne()],
+      essais: MODELE.essais.map(() => ({ res: '', ok: '' })), reserves: [reserve(), reserve(), reserve()] };
+  }
+  // complète des données anciennes ou incomplètes
+  function normaliser(d) {
+    const b = vide(); d = (d && typeof d === 'object') ? d : {};
+    const liste = (x, n, f) => { const a = Array.isArray(x) ? x.map(o => Object.assign(f(), o)) : []; while (a.length < n) a.push(f()); return a; };
+    return { v: 1, checks: liste(d.checks, b.checks.length, () => ({ r: '', o: '' })).slice(0, b.checks.length), cont: liste(d.cont, 4, ligne), cc: liste(d.cc, 4, ligne),
+      essais: liste(d.essais, b.essais.length, () => ({ res: '', ok: '' })).slice(0, b.essais.length), reserves: liste(d.reserves, 3, reserve) };
+  }
+  const rempli = l => Object.keys(l).some(k => k !== 'ok' && String(l[k]).trim());
+  function resume(d) {
+    d = normaliser(d);
+    const c = d.checks.filter(x => x.r).length, cNC = d.checks.filter(x => x.r === 'nc').length;
+    const cont = d.cont.filter(rempli), cc = d.cc.filter(rempli);
+    const testsNC = cont.concat(cc).filter(l => l.ok === 'non').length;
+    const ess = d.essais.filter(x => x.res.trim() || x.ok).length, essNC = d.essais.filter(x => x.ok === 'non').length;
+    return { controles: c, controlesTotal: d.checks.length, controlesNC: cNC, continuite: cont.length, courtCircuit: cc.length, testsNC, essais: ess, essaisTotal: d.essais.length, essaisNC: essNC, reserves: d.reserves.filter(rempli).length,
+      pret: c === d.checks.length && cont.length > 0 && cc.length > 0 };
+  }
+
+  const CSS = `
+.fms{font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1b1b1b;max-width:1100px;margin:0 auto}
+.fms h2{font-size:18px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid #455A64}.fms h3{font-size:16px;margin:18px 0 6px}
+.fms .fms-info{display:flex;flex-wrap:wrap;gap:6px 24px;margin:6px 0 12px;font-size:14px}.fms .fms-info b{font-weight:bold}
+.fms .fms-regle{background:#FFF3B0;border:2px solid #E0B400;border-radius:6px;padding:9px 12px;margin:10px 0;font-weight:bold}
+.fms .fms-note{color:#555;font-size:13.5px;margin:4px 0 8px}
+.fms .fms-wrap{overflow-x:auto}
+.fms table{border-collapse:collapse;width:100%;margin:6px 0}.fms th{background:#455A64;color:#fff;text-align:left;padding:7px 8px;font-size:14px}
+.fms td{border:1px solid #B8C1C6;padding:5px 6px;vertical-align:middle}
+.fms input[type=text],.fms select,.fms textarea{width:100%;box-sizing:border-box;border:1px solid #9AA6AC;border-radius:5px;padding:7px 8px;font:inherit;background:#fff}
+.fms input:disabled,.fms select:disabled,.fms textarea:disabled{background:#F1F3F4;color:#222;border-color:#D5DADD}
+.fms .fms-oui,.fms .fms-non{border:2px solid #9AA6AC;background:#fff;border-radius:6px;padding:7px 10px;font:inherit;font-weight:bold;cursor:pointer;margin-right:5px}
+.fms .fms-oui.on{background:#2E7D32;border-color:#2E7D32;color:#fff}.fms .fms-non.on{background:#C62828;border-color:#C62828;color:#fff}
+.fms button:disabled{cursor:default;opacity:.85}
+.fms .fms-add{margin:4px 8px 4px 0;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}.fms .fms-add:disabled{opacity:.4}
+.fms .fms-verrou{background:#ECEFF1;border-radius:6px;padding:10px 12px;margin:10px 0;font-size:14px}
+.fms .fms-ok{color:#2E7D32;font-weight:bold}.fms .fms-ko{color:#C62828;font-weight:bold}
+.fms .fms-att{background:#E8EAF6;color:#222;font-weight:normal}
+@media (max-width:760px){.fms thead{display:none}.fms table,.fms tbody,.fms tr,.fms td{display:block;width:100%;box-sizing:border-box}.fms tr{border:1px solid #B8C1C6;border-radius:6px;margin:8px 0;padding:4px}.fms td{border:0;padding:3px 4px}.fms td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:#555;font-weight:bold}}
+@media print{.fms .fms-add,.fms .noprint{display:none!important}.fms input,.fms select,.fms textarea{border:0!important;background:none!important;padding:2px 0!important}.fms .fms-wrap{overflow:visible}}
+`;
+  let cssPose = false;
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+
+  function rendre(zone, donnees, opts) {
+    opts = opts || {};
+    if (!cssPose) { const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); cssPose = true; }
+    const d = normaliser(donnees);
+    const lecture = !!opts.lecture, envoye = !!opts.envoye;
+    const bloque1 = lecture || envoye;                // partie « hors tension » verrouillée après l'envoi
+    const bloque2 = lecture || !envoye;               // essais sous tension : seulement après l'envoi de la partie hors tension
+    zone.innerHTML = ''; zone.classList.add('fms');
+    const change = () => { if (opts.onChange) opts.onChange(d); };
+
+    const champ = (obj, cle, bloque, ph, type) => {
+      const i = document.createElement('input'); i.type = type || 'text'; i.value = obj[cle] || ''; i.disabled = bloque; if (ph) i.placeholder = ph;
+      i.oninput = () => { obj[cle] = i.value; change(); }; return i;
+    };
+    const choixOui = (obj, cle, bloque) => {
+      const s = document.createElement('select'); s.disabled = bloque;
+      [['', '—'], ['oui', 'Oui'], ['non', 'Non']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.appendChild(o); });
+      s.value = obj[cle] || ''; s.onchange = () => { obj[cle] = s.value; change(); }; return s;
+    };
+    const cellule = (tr, etiquette, contenu) => { const td = el('td'); td.dataset.l = etiquette; td.appendChild(contenu); tr.appendChild(td); return td; };
+    const table = (entetes, rempliCorps) => {
+      const w = el('div', 'fms-wrap'), t = el('table'), th = el('thead'), r = el('tr');
+      entetes.forEach(h => r.appendChild(el('th', null, h))); th.appendChild(r); t.appendChild(th);
+      const tb = el('tbody'); rempliCorps(tb); t.appendChild(tb); w.appendChild(t); return w;
+    };
+
+    // en-tête
+    const info = el('div', 'fms-info');
+    [['Apprenti(e)', opts.apprenti], ['TP', opts.tp], ['Date', opts.date]].forEach(([l, v]) => { if (v) { const s = el('span'); s.appendChild(el('b', null, l + ' : ')); s.appendChild(document.createTextNode(v)); info.appendChild(s); } });
+    zone.appendChild(info);
+
+    // 1. Contrôles hors tension
+    zone.appendChild(el('h2', null, '1. Contrôles avant mise sous tension (hors tension)'));
+    zone.appendChild(el('div', 'fms-regle', 'RÈGLE D\'OR DE SÉCURITÉ : ne jamais mettre sous tension une installation qui n\'a pas été entièrement contrôlée hors tension.'));
+    zone.appendChild(table(['Vérification', 'Résultat', 'Observations'], tb => {
+      MODELE.checks.forEach((nom, i) => {
+        const o = d.checks[i], tr = el('tr'); cellule(tr, 'Vérification', document.createTextNode(nom));
+        const g = el('div');
+        [['oui', 'Conforme', 'c'], ['non', 'Non conforme', 'nc']].forEach(([cl, t, val]) => {
+          const b = el('button', 'fms-' + cl, t); b.type = 'button'; b.disabled = bloque1; b.classList.toggle('on', o.r === val);
+          b.onclick = () => { o.r = o.r === val ? '' : val; g.querySelectorAll('button').forEach(x => x.classList.remove('on')); if (o.r) b.classList.add('on'); change(); };
+          g.appendChild(b);
+        });
+        cellule(tr, 'Résultat', g); cellule(tr, 'Observations', champ(o, 'o', bloque1)); tb.appendChild(tr);
+      });
+    }));
+
+    // tests de mesure (lignes ajoutables)
+    const testsMesure = (titre, note, cle, unite) => {
+      zone.appendChild(el('h3', null, titre)); zone.appendChild(el('p', 'fms-note', note));
+      const boite = el('div'); zone.appendChild(boite);
+      const dessiner = () => {
+        boite.innerHTML = '';
+        boite.appendChild(table(['Circuit testé', 'Point de test 1', 'Point de test 2', 'Valeur attendue', 'Valeur mesurée', 'Appareil utilisé', 'Conforme ?'], tb => {
+          d[cle].forEach(l => {
+            const tr = el('tr');
+            cellule(tr, 'Circuit testé', champ(l, 'c', bloque1)); cellule(tr, 'Point de test 1', champ(l, 'p1', bloque1)); cellule(tr, 'Point de test 2', champ(l, 'p2', bloque1));
+            cellule(tr, 'Valeur attendue', champ(l, 'att', bloque1, unite)); cellule(tr, 'Valeur mesurée', champ(l, 'mes', bloque1, unite)); cellule(tr, 'Appareil utilisé', champ(l, 'app', bloque1));
+            cellule(tr, 'Conforme ?', choixOui(l, 'ok', bloque1)); tb.appendChild(tr);
+          });
+        }));
+        if (!bloque1) {
+          const plus = el('button', 'fms-add noprint', '+ Ajouter une ligne'); plus.type = 'button'; plus.disabled = d[cle].length >= MAX_LIGNES;
+          plus.onclick = () => { d[cle].push(ligne()); change(); dessiner(); };
+          const moins = el('button', 'fms-add noprint', 'Retirer la dernière ligne'); moins.type = 'button'; moins.disabled = d[cle].length <= 1;
+          moins.onclick = () => { d[cle].pop(); change(); dessiner(); };
+          boite.append(plus, moins);
+        }
+      };
+      dessiner();
+    };
+    testsMesure('Test de continuité des conducteurs de protection', 'Mesure hors tension (en ohms) entre la borne de terre du tableau et chaque masse métallique ou borne de terre des appareils.', 'cont', 'Ω');
+    testsMesure('Test de risque de court-circuit et de fuite de courant', 'Mesures hors tension (en mégohms) : isolement entre conducteurs actifs, et entre chaque conducteur actif et la terre.', 'cc', 'MΩ');
+
+    // envoi de la partie hors tension (uniquement côté apprenti)
+    if (opts.zoneEnvoi) { opts.zoneEnvoi(); }
+
+    // 2. Essais sous tension
+    zone.appendChild(el('h2', null, '2. Essais fonctionnels sous tension'));
+    zone.appendChild(el('div', 'fms-regle', 'Mettre sous tension uniquement après validation complète de la section 1, et sous le contrôle du formateur.'));
+    if (!lecture && !envoye) zone.appendChild(el('p', 'fms-verrou', 'Cette partie se remplit après l\'envoi de la section 1 au formateur, une fois l\'installation mise sous tension par lui.'));
+    zone.appendChild(table(['Essai', 'Résultat attendu', 'Résultat mesuré / constaté', 'Conforme ?'], tb => {
+      MODELE.essais.forEach(([nom, att], i) => {
+        const o = d.essais[i], tr = el('tr'); cellule(tr, 'Essai', document.createTextNode(nom));
+        const a = cellule(tr, 'Résultat attendu', document.createTextNode(att)); a.classList.add('fms-att');
+        cellule(tr, 'Résultat mesuré / constaté', champ(o, 'res', bloque2)); cellule(tr, 'Conforme ?', choixOui(o, 'ok', bloque2)); tb.appendChild(tr);
+      });
+    }));
+
+    // 3. Réserves
+    zone.appendChild(el('h2', null, '3. Levée de réserves / anomalies constatées'));
+    const bR = el('div'); zone.appendChild(bR);
+    const dessinerR = () => {
+      bR.innerHTML = '';
+      bR.appendChild(table(['Anomalie constatée', 'Action corrective', 'Date', 'Vérifié par'], tb => {
+        d.reserves.forEach(l => { const tr = el('tr'); cellule(tr, 'Anomalie constatée', champ(l, 'a', bloque2)); cellule(tr, 'Action corrective', champ(l, 'act', bloque2)); cellule(tr, 'Date', champ(l, 'date', bloque2, '', 'date')); cellule(tr, 'Vérifié par', champ(l, 'par', bloque2)); tb.appendChild(tr); });
+      }));
+      if (!bloque2) {
+        const plus = el('button', 'fms-add noprint', '+ Ajouter une ligne'); plus.type = 'button'; plus.disabled = d.reserves.length >= MAX_LIGNES;
+        plus.onclick = () => { d.reserves.push(reserve()); change(); dessinerR(); }; bR.appendChild(plus);
+      }
+    };
+    dessinerR();
+    if (opts.zoneFin) opts.zoneFin();
+    return { donnees: () => d };
+  }
+
+  global.FicheMS = { rendre, resume, vide, normaliser };
+})(window);

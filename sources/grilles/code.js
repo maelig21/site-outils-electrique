@@ -71,7 +71,7 @@ let filtreClasse = (() => { try { return localStorage.getItem('mev:grille-filtre
 // Une couleur par classe (stable : d'après la position de la classe dans la liste), pour les repérer d'un coup d'œil.
 const COULEURS_CLASSES = ['#1565C0', '#C62828', '#2E7D32', '#EF6C00', '#6A1B9A', '#00838F', '#AD1457', '#5D4037', '#455A64', '#9E9D24'];
 function couleurClasse(id) { const i = groupes.findIndex(x => x.id === id); return i < 0 ? '#607D8B' : COULEURS_CLASSES[i % COULEURS_CLASSES.length]; }
-function teinterTitre() { const h = $('titre'), cl = G && classeDe(G); h.style.borderLeft = cl ? '8px solid ' + couleurClasse(cl) : ''; h.style.paddingLeft = cl ? '10px' : ''; }
+function teinterTitre() { const h = $('titre'), cl = G && classeDe(G); h.style.borderLeft = cl ? '8px solid ' + couleurClasse(cl) : ''; h.style.paddingLeft = cl ? '10px' : ''; chargerFiche(); }
 function classeDe(g) { const d = g.data || {}, id = d.classe || arr(d.classes)[0]; return groupes.some(x => x.id === id) ? id : ''; }   // une seule classe par grille
 const classesDe = g => classeDe(g) ? [classeDe(g)] : [];
 function choisirFiltre(id) { filtreClasse = id; try { localStorage.setItem('mev:grille-filtre', id); } catch (e) { /* rien */ } dessinerListe(); }
@@ -161,7 +161,7 @@ function statutDe(d) {
 }
 function majOptionEleve(id) {
   const o = [...$('selEleve').options].find(x => x.value === id), a = apprenants.find(x => x.id === id);
-  if (o && a) o.textContent = ICONES[statuts[id] || 'rien'] + ' ' + a.nom_affiche;
+  if (o && a) o.textContent = ICONES[statuts[id] || 'rien'] + ' ' + a.nom_affiche + suffixeFiche(id);
 }
 async function chargerStatuts() {
   statuts = {}; if (!G) return;
@@ -172,7 +172,7 @@ async function chargerStatuts() {
 function remplirEleves() {
   const se = $('selEleve'); se.innerHTML = '';
   const o0 = el('option', null, '— choisir l\'élève (✅ terminé · 🟠 en cours · ⚪ à faire) —'); o0.value = ''; se.appendChild(o0);
-  apprenants.filter(a => a.groupe_id === $('selClasse').value).forEach(a => { const o = el('option', null, ICONES[statuts[a.id] || 'rien'] + ' ' + a.nom_affiche); o.value = a.id; se.appendChild(o); });
+  apprenants.filter(a => a.groupe_id === $('selClasse').value).forEach(a => { const o = el('option', null, ICONES[statuts[a.id] || 'rien'] + ' ' + a.nom_affiche + suffixeFiche(a.id)); o.value = a.id; se.appendChild(o); });
   se.value = ''; recap(); chargerMails(); chargerStatuts();
 }
 function blanc() {
@@ -320,7 +320,7 @@ async function choisirEleve(id) {
       if (r && r[0]) { const d = r[0].data || {}; cur = Object.assign(blanc(), d); cur.lv = Object.assign({}, d.lv); if (Array.isArray(d.levels) && !d.lv) d.levels.forEach((l, i) => { if (CR[i] && l >= 0) cur.lv[CR[i].id] = l; }); delete cur.levels; cur.photos = arr(d.photos); evalExiste = true; }
     } catch (e) { etat('Lecture impossible : ' + confirmerErreur(e), true); }
   }
-  etat(eleve ? (evalExiste ? 'Évaluation retrouvée' : 'Nouvelle évaluation') : ''); remplirFormulaire(); majAffichage(); recap(); chargerEmail();
+  etat(eleve ? (evalExiste ? 'Évaluation retrouvée' : 'Nouvelle évaluation') : ''); remplirFormulaire(); majAffichage(); recap(); chargerEmail(); majBarreFiche();
 }
 
 // ------------------------------------------------------------------ récap de la classe
@@ -694,9 +694,10 @@ $('grid').addEventListener('keydown', e => {
 });
 $('planBtn').onclick = () => agrandir($('planImg').src);
 $('lightbox').onclick = () => $('lightbox').classList.remove('on');
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('lightbox').classList.remove('on'); if (M) fermerMesure(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('lightbox').classList.remove('on'); if (M) fermerMesure(); fermerFiche(); } });
 window.addEventListener('beforeunload', () => { if (timer) enregistrer(); });
 /*MESURE*/
+/*FICHE*/
 window.__grilles = { calcul: () => calcul(cur), ouvrir };
 demarrer();
 })();

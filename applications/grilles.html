@@ -60,6 +60,10 @@ details.pliant summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding
 .planbtn{display:block;margin:8px auto 0;padding:0;border:1px solid var(--gris);background:#fff;cursor:zoom-in;max-width:100%}
 .planbtn img{display:block;width:min(100%,520px);height:auto}
 .hint{font-size:12px;color:var(--gris-f);margin:4px 0 0}
+#ficheModal{position:fixed;inset:0;z-index:105;background:#fff;color:#1b1b1b;overflow:auto;display:none}#ficheModal.on{display:block}
+#ficheModal .fbar{position:sticky;top:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#ECEFF1;border-bottom:1px solid #B8C1C6;z-index:2}
+#ficheModal .fresume{margin:8px 16px;font-size:14px;background:#FFF8E1;border:1px solid #E0B400;border-radius:6px;padding:8px 10px}
+@media print{body.ficheOuverte #vueGrille,body.ficheOuverte #vueListe{display:none!important}body.ficheOuverte #ficheModal{position:static;overflow:visible}}
 #mesure{position:fixed;inset:0;z-index:110;background:#111;color:#fff;display:none;flex-direction:column}#mesure.on{display:flex}
 #mesure .mbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#222;align-items:center}#mesure .mbar button{background:#fff;color:#000;border:0;border-radius:6px;padding:7px 12px;font-size:14px;font-weight:bold;cursor:pointer}#mesure .mbar button.on{background:#1565C0;color:#fff}#mesure .mbar button:disabled{opacity:.35;cursor:not-allowed}#mesure .mbar .mx{margin-left:auto;font-size:20px;padding:2px 12px}
 #mAide{margin:0;padding:6px 10px;font-size:13.5px;background:#2b2b2b}
@@ -261,6 +265,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
   <button type="button" class="btn danger" id="bAbsent" disabled>Marquer l'élève absent</button>
   <div class="ban-absent" id="banAbsent" hidden><b>ÉLÈVE ABSENT</b><button type="button" class="btn" id="bPresent">Remettre présent</button></div>
  </div>
+ <div class="toolbar noprint" id="barreFiche" style="min-height:44px"><b>Fiche de mise en service&nbsp;:</b> <span id="ficheEtat" class="hint"></span> <button type="button" class="btn sec" id="bFicheDemande" hidden></button> <button type="button" class="btn sec" id="bFicheVoir" hidden>Voir la fiche de l'élève</button></div>
  <div class="toolbar noprint cache" id="barreClasse">
   <button type="button" class="btn" id="bClasse" title="Envoie à chaque élève de la classe sa grille remplie, avec photo et plan. Les absents, les élèves non évalués et ceux sans adresse sont laissés de côté.">Envoyer la grille à toute la classe (sauf absents)</button>
   <span id="etatClasse" class="hint"></span>
@@ -311,6 +316,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
  <div id="edition" hidden></div>
 </div>
 </div>
+<div id="ficheModal" role="dialog" aria-label="Fiche de mise en service"><div class="fbar noprint"><b id="ficheTitre"></b><span style="flex:1"></span><button type="button" class="btn sec" id="bFicheRendre">Redonner la main à l'élève</button><button type="button" class="btn sec" id="bFicheImprimer">Imprimer</button><button type="button" class="btn" id="bFicheFermer">Fermer</button></div><p id="ficheResume" class="fresume noprint"></p><div id="ficheContenu" style="padding:6px 16px 40px"></div></div>
 <div id="mesure" role="dialog" aria-label="Mesurer sur la photo"><div class="mbar"><button type="button" data-m="coins">① Panneau (4 coins)</button><button type="button" data-m="regle">① Règle (2 points)</button><button type="button" data-m="dist">② Distance</button><button type="button" data-m="pt">② Position</button><button type="button" data-z="-1" aria-label="Dézoomer">−</button><button type="button" data-z="1" aria-label="Zoomer">+</button><button type="button" class="mx" aria-label="Fermer">&times;</button></div><p id="mAide"></p><div id="mScroll"><div id="mWrap"><img id="mImg" alt="Photo de installation" draggable="false"><svg id="mSvg" xmlns="http://www.w3.org/2000/svg"></svg></div></div><div id="mListe"></div></div>
 <div id="lightbox" role="dialog" aria-label="Image agrandie"><button type="button" class="x" aria-label="Fermer">&times;</button><img id="lbImg" alt=""></div>
 <script>
@@ -358,6 +364,180 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
     lire: (dossier, nom) => appel('/storage/v1/object/authenticated/fichiers/' + uid() + '/' + dossier + '/' + seg(nom), { texte: true }),
     supprimer: (dossier, nom) => appel('/storage/v1/object/fichiers', { methode: 'DELETE', corps: { prefixes: [uid() + '/' + dossier + '/' + nom] } })
   };
+})(window);
+
+</script>
+<script>
+// Fiche de mise en service d'une installation : formulaire rempli par l'apprenti avant la mise sous tension,
+// relu par le formateur dans la grille d'évaluation. Module partagé par applications/fiche-mise-en-service.html et applications/grilles.html.
+// Utilisation : FicheMS.rendre(conteneur, donnees, { lecture, envoye, onChange, apprenti, tp, date }) puis FicheMS.resume(donnees).
+(function (global) {
+  'use strict';
+  const MODELE = {
+    checks: ['Serrage de toutes les connexions', 'Respect des couleurs réglementaires des conducteurs', 'Respect du schéma de câblage prévu',
+      'Aucun conducteur dénudé apparent, aucun isolant endommagé', 'Sections de conducteurs conformes à la norme'],
+    essais: [['Tension mesurée entre phase et neutre', '230 V (± 10 %)'], ['Fonctionnement de la commande – marche', 'Allumage effectif'],
+      ['Fonctionnement de la commande – arrêt', 'Extinction effective'], ['Fonctionnement du voyant / témoin (si présent)', 'Conforme au fonctionnement attendu'],
+      ['Test du disjoncteur différentiel (bouton test)', 'Déclenchement immédiat'], ['Absence d\'échauffement anormal des appareillages', 'Aucun échauffement constaté']]
+  };
+  const ligne = () => ({ c: '', p1: '', p2: '', att: '', mes: '', app: '', ok: '' });
+  const reserve = () => ({ a: '', act: '', date: '', par: '' });
+  const MAX_LIGNES = 14;
+
+  function vide() {
+    return { v: 1, checks: MODELE.checks.map(() => ({ r: '', o: '' })), cont: [ligne(), ligne(), ligne(), ligne()], cc: [ligne(), ligne(), ligne(), ligne()],
+      essais: MODELE.essais.map(() => ({ res: '', ok: '' })), reserves: [reserve(), reserve(), reserve()] };
+  }
+  // complète des données anciennes ou incomplètes
+  function normaliser(d) {
+    const b = vide(); d = (d && typeof d === 'object') ? d : {};
+    const liste = (x, n, f) => { const a = Array.isArray(x) ? x.map(o => Object.assign(f(), o)) : []; while (a.length < n) a.push(f()); return a; };
+    return { v: 1, checks: liste(d.checks, b.checks.length, () => ({ r: '', o: '' })).slice(0, b.checks.length), cont: liste(d.cont, 4, ligne), cc: liste(d.cc, 4, ligne),
+      essais: liste(d.essais, b.essais.length, () => ({ res: '', ok: '' })).slice(0, b.essais.length), reserves: liste(d.reserves, 3, reserve) };
+  }
+  const rempli = l => Object.keys(l).some(k => k !== 'ok' && String(l[k]).trim());
+  function resume(d) {
+    d = normaliser(d);
+    const c = d.checks.filter(x => x.r).length, cNC = d.checks.filter(x => x.r === 'nc').length;
+    const cont = d.cont.filter(rempli), cc = d.cc.filter(rempli);
+    const testsNC = cont.concat(cc).filter(l => l.ok === 'non').length;
+    const ess = d.essais.filter(x => x.res.trim() || x.ok).length, essNC = d.essais.filter(x => x.ok === 'non').length;
+    return { controles: c, controlesTotal: d.checks.length, controlesNC: cNC, continuite: cont.length, courtCircuit: cc.length, testsNC, essais: ess, essaisTotal: d.essais.length, essaisNC: essNC, reserves: d.reserves.filter(rempli).length,
+      pret: c === d.checks.length && cont.length > 0 && cc.length > 0 };
+  }
+
+  const CSS = `
+.fms{font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1b1b1b;max-width:1100px;margin:0 auto}
+.fms h2{font-size:18px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid #455A64}.fms h3{font-size:16px;margin:18px 0 6px}
+.fms .fms-info{display:flex;flex-wrap:wrap;gap:6px 24px;margin:6px 0 12px;font-size:14px}.fms .fms-info b{font-weight:bold}
+.fms .fms-regle{background:#FFF3B0;border:2px solid #E0B400;border-radius:6px;padding:9px 12px;margin:10px 0;font-weight:bold}
+.fms .fms-note{color:#555;font-size:13.5px;margin:4px 0 8px}
+.fms .fms-wrap{overflow-x:auto}
+.fms table{border-collapse:collapse;width:100%;margin:6px 0}.fms th{background:#455A64;color:#fff;text-align:left;padding:7px 8px;font-size:14px}
+.fms td{border:1px solid #B8C1C6;padding:5px 6px;vertical-align:middle}
+.fms input[type=text],.fms select,.fms textarea{width:100%;box-sizing:border-box;border:1px solid #9AA6AC;border-radius:5px;padding:7px 8px;font:inherit;background:#fff}
+.fms input:disabled,.fms select:disabled,.fms textarea:disabled{background:#F1F3F4;color:#222;border-color:#D5DADD}
+.fms .fms-oui,.fms .fms-non{border:2px solid #9AA6AC;background:#fff;border-radius:6px;padding:7px 10px;font:inherit;font-weight:bold;cursor:pointer;margin-right:5px}
+.fms .fms-oui.on{background:#2E7D32;border-color:#2E7D32;color:#fff}.fms .fms-non.on{background:#C62828;border-color:#C62828;color:#fff}
+.fms button:disabled{cursor:default;opacity:.85}
+.fms .fms-add{margin:4px 8px 4px 0;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}.fms .fms-add:disabled{opacity:.4}
+.fms .fms-verrou{background:#ECEFF1;border-radius:6px;padding:10px 12px;margin:10px 0;font-size:14px}
+.fms .fms-ok{color:#2E7D32;font-weight:bold}.fms .fms-ko{color:#C62828;font-weight:bold}
+.fms .fms-att{background:#E8EAF6;color:#222;font-weight:normal}
+@media (max-width:760px){.fms thead{display:none}.fms table,.fms tbody,.fms tr,.fms td{display:block;width:100%;box-sizing:border-box}.fms tr{border:1px solid #B8C1C6;border-radius:6px;margin:8px 0;padding:4px}.fms td{border:0;padding:3px 4px}.fms td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:#555;font-weight:bold}}
+@media print{.fms .fms-add,.fms .noprint{display:none!important}.fms input,.fms select,.fms textarea{border:0!important;background:none!important;padding:2px 0!important}.fms .fms-wrap{overflow:visible}}
+`;
+  let cssPose = false;
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+
+  function rendre(zone, donnees, opts) {
+    opts = opts || {};
+    if (!cssPose) { const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); cssPose = true; }
+    const d = normaliser(donnees);
+    const lecture = !!opts.lecture, envoye = !!opts.envoye;
+    const bloque1 = lecture || envoye;                // partie « hors tension » verrouillée après l'envoi
+    const bloque2 = lecture || !envoye;               // essais sous tension : seulement après l'envoi de la partie hors tension
+    zone.innerHTML = ''; zone.classList.add('fms');
+    const change = () => { if (opts.onChange) opts.onChange(d); };
+
+    const champ = (obj, cle, bloque, ph, type) => {
+      const i = document.createElement('input'); i.type = type || 'text'; i.value = obj[cle] || ''; i.disabled = bloque; if (ph) i.placeholder = ph;
+      i.oninput = () => { obj[cle] = i.value; change(); }; return i;
+    };
+    const choixOui = (obj, cle, bloque) => {
+      const s = document.createElement('select'); s.disabled = bloque;
+      [['', '—'], ['oui', 'Oui'], ['non', 'Non']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.appendChild(o); });
+      s.value = obj[cle] || ''; s.onchange = () => { obj[cle] = s.value; change(); }; return s;
+    };
+    const cellule = (tr, etiquette, contenu) => { const td = el('td'); td.dataset.l = etiquette; td.appendChild(contenu); tr.appendChild(td); return td; };
+    const table = (entetes, rempliCorps) => {
+      const w = el('div', 'fms-wrap'), t = el('table'), th = el('thead'), r = el('tr');
+      entetes.forEach(h => r.appendChild(el('th', null, h))); th.appendChild(r); t.appendChild(th);
+      const tb = el('tbody'); rempliCorps(tb); t.appendChild(tb); w.appendChild(t); return w;
+    };
+
+    // en-tête
+    const info = el('div', 'fms-info');
+    [['Apprenti(e)', opts.apprenti], ['TP', opts.tp], ['Date', opts.date]].forEach(([l, v]) => { if (v) { const s = el('span'); s.appendChild(el('b', null, l + ' : ')); s.appendChild(document.createTextNode(v)); info.appendChild(s); } });
+    zone.appendChild(info);
+
+    // 1. Contrôles hors tension
+    zone.appendChild(el('h2', null, '1. Contrôles avant mise sous tension (hors tension)'));
+    zone.appendChild(el('div', 'fms-regle', 'RÈGLE D\'OR DE SÉCURITÉ : ne jamais mettre sous tension une installation qui n\'a pas été entièrement contrôlée hors tension.'));
+    zone.appendChild(table(['Vérification', 'Résultat', 'Observations'], tb => {
+      MODELE.checks.forEach((nom, i) => {
+        const o = d.checks[i], tr = el('tr'); cellule(tr, 'Vérification', document.createTextNode(nom));
+        const g = el('div');
+        [['oui', 'Conforme', 'c'], ['non', 'Non conforme', 'nc']].forEach(([cl, t, val]) => {
+          const b = el('button', 'fms-' + cl, t); b.type = 'button'; b.disabled = bloque1; b.classList.toggle('on', o.r === val);
+          b.onclick = () => { o.r = o.r === val ? '' : val; g.querySelectorAll('button').forEach(x => x.classList.remove('on')); if (o.r) b.classList.add('on'); change(); };
+          g.appendChild(b);
+        });
+        cellule(tr, 'Résultat', g); cellule(tr, 'Observations', champ(o, 'o', bloque1)); tb.appendChild(tr);
+      });
+    }));
+
+    // tests de mesure (lignes ajoutables)
+    const testsMesure = (titre, note, cle, unite) => {
+      zone.appendChild(el('h3', null, titre)); zone.appendChild(el('p', 'fms-note', note));
+      const boite = el('div'); zone.appendChild(boite);
+      const dessiner = () => {
+        boite.innerHTML = '';
+        boite.appendChild(table(['Circuit testé', 'Point de test 1', 'Point de test 2', 'Valeur attendue', 'Valeur mesurée', 'Appareil utilisé', 'Conforme ?'], tb => {
+          d[cle].forEach(l => {
+            const tr = el('tr');
+            cellule(tr, 'Circuit testé', champ(l, 'c', bloque1)); cellule(tr, 'Point de test 1', champ(l, 'p1', bloque1)); cellule(tr, 'Point de test 2', champ(l, 'p2', bloque1));
+            cellule(tr, 'Valeur attendue', champ(l, 'att', bloque1, unite)); cellule(tr, 'Valeur mesurée', champ(l, 'mes', bloque1, unite)); cellule(tr, 'Appareil utilisé', champ(l, 'app', bloque1));
+            cellule(tr, 'Conforme ?', choixOui(l, 'ok', bloque1)); tb.appendChild(tr);
+          });
+        }));
+        if (!bloque1) {
+          const plus = el('button', 'fms-add noprint', '+ Ajouter une ligne'); plus.type = 'button'; plus.disabled = d[cle].length >= MAX_LIGNES;
+          plus.onclick = () => { d[cle].push(ligne()); change(); dessiner(); };
+          const moins = el('button', 'fms-add noprint', 'Retirer la dernière ligne'); moins.type = 'button'; moins.disabled = d[cle].length <= 1;
+          moins.onclick = () => { d[cle].pop(); change(); dessiner(); };
+          boite.append(plus, moins);
+        }
+      };
+      dessiner();
+    };
+    testsMesure('Test de continuité des conducteurs de protection', 'Mesure hors tension (en ohms) entre la borne de terre du tableau et chaque masse métallique ou borne de terre des appareils.', 'cont', 'Ω');
+    testsMesure('Test de risque de court-circuit et de fuite de courant', 'Mesures hors tension (en mégohms) : isolement entre conducteurs actifs, et entre chaque conducteur actif et la terre.', 'cc', 'MΩ');
+
+    // envoi de la partie hors tension (uniquement côté apprenti)
+    if (opts.zoneEnvoi) { opts.zoneEnvoi(); }
+
+    // 2. Essais sous tension
+    zone.appendChild(el('h2', null, '2. Essais fonctionnels sous tension'));
+    zone.appendChild(el('div', 'fms-regle', 'Mettre sous tension uniquement après validation complète de la section 1, et sous le contrôle du formateur.'));
+    if (!lecture && !envoye) zone.appendChild(el('p', 'fms-verrou', 'Cette partie se remplit après l\'envoi de la section 1 au formateur, une fois l\'installation mise sous tension par lui.'));
+    zone.appendChild(table(['Essai', 'Résultat attendu', 'Résultat mesuré / constaté', 'Conforme ?'], tb => {
+      MODELE.essais.forEach(([nom, att], i) => {
+        const o = d.essais[i], tr = el('tr'); cellule(tr, 'Essai', document.createTextNode(nom));
+        const a = cellule(tr, 'Résultat attendu', document.createTextNode(att)); a.classList.add('fms-att');
+        cellule(tr, 'Résultat mesuré / constaté', champ(o, 'res', bloque2)); cellule(tr, 'Conforme ?', choixOui(o, 'ok', bloque2)); tb.appendChild(tr);
+      });
+    }));
+
+    // 3. Réserves
+    zone.appendChild(el('h2', null, '3. Levée de réserves / anomalies constatées'));
+    const bR = el('div'); zone.appendChild(bR);
+    const dessinerR = () => {
+      bR.innerHTML = '';
+      bR.appendChild(table(['Anomalie constatée', 'Action corrective', 'Date', 'Vérifié par'], tb => {
+        d.reserves.forEach(l => { const tr = el('tr'); cellule(tr, 'Anomalie constatée', champ(l, 'a', bloque2)); cellule(tr, 'Action corrective', champ(l, 'act', bloque2)); cellule(tr, 'Date', champ(l, 'date', bloque2, '', 'date')); cellule(tr, 'Vérifié par', champ(l, 'par', bloque2)); tb.appendChild(tr); });
+      }));
+      if (!bloque2) {
+        const plus = el('button', 'fms-add noprint', '+ Ajouter une ligne'); plus.type = 'button'; plus.disabled = d.reserves.length >= MAX_LIGNES;
+        plus.onclick = () => { d.reserves.push(reserve()); change(); dessinerR(); }; bR.appendChild(plus);
+      }
+    };
+    dessinerR();
+    if (opts.zoneFin) opts.zoneFin();
+    return { donnees: () => d };
+  }
+
+  global.FicheMS = { rendre, resume, vide, normaliser };
 })(window);
 
 </script>
@@ -435,7 +615,7 @@ let filtreClasse = (() => { try { return localStorage.getItem('mev:grille-filtre
 // Une couleur par classe (stable : d'après la position de la classe dans la liste), pour les repérer d'un coup d'œil.
 const COULEURS_CLASSES = ['#1565C0', '#C62828', '#2E7D32', '#EF6C00', '#6A1B9A', '#00838F', '#AD1457', '#5D4037', '#455A64', '#9E9D24'];
 function couleurClasse(id) { const i = groupes.findIndex(x => x.id === id); return i < 0 ? '#607D8B' : COULEURS_CLASSES[i % COULEURS_CLASSES.length]; }
-function teinterTitre() { const h = $('titre'), cl = G && classeDe(G); h.style.borderLeft = cl ? '8px solid ' + couleurClasse(cl) : ''; h.style.paddingLeft = cl ? '10px' : ''; }
+function teinterTitre() { const h = $('titre'), cl = G && classeDe(G); h.style.borderLeft = cl ? '8px solid ' + couleurClasse(cl) : ''; h.style.paddingLeft = cl ? '10px' : ''; chargerFiche(); }
 function classeDe(g) { const d = g.data || {}, id = d.classe || arr(d.classes)[0]; return groupes.some(x => x.id === id) ? id : ''; }   // une seule classe par grille
 const classesDe = g => classeDe(g) ? [classeDe(g)] : [];
 function choisirFiltre(id) { filtreClasse = id; try { localStorage.setItem('mev:grille-filtre', id); } catch (e) { /* rien */ } dessinerListe(); }
@@ -525,7 +705,7 @@ function statutDe(d) {
 }
 function majOptionEleve(id) {
   const o = [...$('selEleve').options].find(x => x.value === id), a = apprenants.find(x => x.id === id);
-  if (o && a) o.textContent = ICONES[statuts[id] || 'rien'] + ' ' + a.nom_affiche;
+  if (o && a) o.textContent = ICONES[statuts[id] || 'rien'] + ' ' + a.nom_affiche + suffixeFiche(id);
 }
 async function chargerStatuts() {
   statuts = {}; if (!G) return;
@@ -536,7 +716,7 @@ async function chargerStatuts() {
 function remplirEleves() {
   const se = $('selEleve'); se.innerHTML = '';
   const o0 = el('option', null, '— choisir l\'élève (✅ terminé · 🟠 en cours · ⚪ à faire) —'); o0.value = ''; se.appendChild(o0);
-  apprenants.filter(a => a.groupe_id === $('selClasse').value).forEach(a => { const o = el('option', null, ICONES[statuts[a.id] || 'rien'] + ' ' + a.nom_affiche); o.value = a.id; se.appendChild(o); });
+  apprenants.filter(a => a.groupe_id === $('selClasse').value).forEach(a => { const o = el('option', null, ICONES[statuts[a.id] || 'rien'] + ' ' + a.nom_affiche + suffixeFiche(a.id)); o.value = a.id; se.appendChild(o); });
   se.value = ''; recap(); chargerMails(); chargerStatuts();
 }
 function blanc() {
@@ -684,7 +864,7 @@ async function choisirEleve(id) {
       if (r && r[0]) { const d = r[0].data || {}; cur = Object.assign(blanc(), d); cur.lv = Object.assign({}, d.lv); if (Array.isArray(d.levels) && !d.lv) d.levels.forEach((l, i) => { if (CR[i] && l >= 0) cur.lv[CR[i].id] = l; }); delete cur.levels; cur.photos = arr(d.photos); evalExiste = true; }
     } catch (e) { etat('Lecture impossible : ' + confirmerErreur(e), true); }
   }
-  etat(eleve ? (evalExiste ? 'Évaluation retrouvée' : 'Nouvelle évaluation') : ''); remplirFormulaire(); majAffichage(); recap(); chargerEmail();
+  etat(eleve ? (evalExiste ? 'Évaluation retrouvée' : 'Nouvelle évaluation') : ''); remplirFormulaire(); majAffichage(); recap(); chargerEmail(); majBarreFiche();
 }
 
 // ------------------------------------------------------------------ récap de la classe
@@ -1058,7 +1238,7 @@ $('grid').addEventListener('keydown', e => {
 });
 $('planBtn').onclick = () => agrandir($('planImg').src);
 $('lightbox').onclick = () => $('lightbox').classList.remove('on');
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('lightbox').classList.remove('on'); if (M) fermerMesure(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('lightbox').classList.remove('on'); if (M) fermerMesure(); fermerFiche(); } });
 window.addEventListener('beforeunload', () => { if (timer) enregistrer(); });
 // ------------------------------------------------------------------ mesures sur la photo de l'installation
 // Étalonnage : soit les 4 coins du panneau (dimensions connues : corrige la perspective et donne la position en cm),
@@ -1237,6 +1417,83 @@ $('mScroll').addEventListener('touchend', () => { pincement = null; });
 $('mWrap').onclick = clicMesure;
 $('mesure').querySelector('.mx').onclick = fermerMesure;
 window.addEventListener('resize', () => { if (M) { ajusterZoom(); dessinerMesure(); } });
+
+// ------------------------------------------------------------------ fiche de mise en service : demande aux apprentis de la classe, suivi par élève, consultation
+// (table fiches_demandes : une demande par grille et par classe ; table fiches_mise_en_service : la fiche de chaque apprenti)
+let demandeFiche = null, fichesEleves = {}, ficheIndispo = '';
+function suffixeFiche(id) {
+  if (!demandeFiche) return '';
+  const f = fichesEleves[id];
+  return f && f.termine_le ? '  · fiche terminée ✔' : f && f.envoye_le ? '  · fiche envoyée ✔' : f ? '  · fiche en cours' : '  · fiche à faire';
+}
+function libelleFiche(f) {
+  if (!f) return 'pas encore commencée';
+  if (f.termine_le) return 'terminée le ' + new Date(f.termine_le).toLocaleDateString('fr-FR');
+  if (f.envoye_le) return 'section 1 envoyée le ' + new Date(f.envoye_le).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return 'en cours (pas encore envoyée)';
+}
+async function chargerFiche() {
+  const g0 = G; demandeFiche = null; fichesEleves = {}; ficheIndispo = '';
+  if (!G) return majBarreFiche();
+  try {
+    const d = await api('/rest/v1/fiches_demandes?select=id,groupe_id,titre&grille_id=eq.' + G.id);
+    if (G !== g0) return;
+    demandeFiche = (d || []).find(x => x.groupe_id === classeDe(G)) || null;
+    if (demandeFiche) { const f = await api('/rest/v1/fiches_mise_en_service?select=apprenant_id,envoye_le,termine_le&demande_id=eq.' + demandeFiche.id); if (G !== g0) return; (f || []).forEach(x => { fichesEleves[x.apprenant_id] = x; }); }
+  } catch (e) { demandeFiche = null; ficheIndispo = /fiches_|schema cache|relation/i.test(confirmerErreur(e)) ? 'base à mettre à jour (supabase/fiche-mise-en-service.sql)' : confirmerErreur(e); }
+  majBarreFiche();
+  [...$('selEleve').options].forEach(o => { if (o.value) majOptionEleve(o.value); });
+}
+function majBarreFiche() {
+  const cl = G ? classeDe(G) : '', b = $('bFicheDemande'), v = $('bFicheVoir'), s = $('ficheEtat');
+  b.hidden = true; v.hidden = true;
+  if (!G) { s.textContent = ''; return; }
+  if (ficheIndispo) { s.textContent = ficheIndispo; return; }
+  if (!cl) { s.textContent = 'attribuez d\'abord une classe à la grille.'; return; }
+  if (!demandeFiche) { s.textContent = 'non demandée aux apprentis de la classe.'; b.hidden = false; b.textContent = 'Demander la fiche à la classe'; return; }
+  const ids = apprenants.filter(a => a.groupe_id === cl).map(a => a.id), env = ids.filter(i => fichesEleves[i] && fichesEleves[i].envoye_le).length;
+  const e = eleve && fichesEleves[eleve] !== undefined ? ' · cet élève : ' + libelleFiche(fichesEleves[eleve]) : (eleve ? ' · cet élève : ' + libelleFiche(null) : '');
+  s.textContent = 'demandée à la classe · ' + env + ' / ' + ids.length + ' envoyée' + (env > 1 ? 's' : '') + e;
+  b.hidden = false; b.textContent = 'Retirer la demande';
+  v.hidden = false; v.disabled = !eleve || !fichesEleves[eleve]; v.textContent = 'Voir la fiche de l\'élève';
+}
+async function demanderFiche() {
+  const cl = classeDe(G); if (!cl) return;
+  if (demandeFiche) {
+    if (!confirm('Retirer la demande ?\n\nLes apprentis ne verront plus cette fiche et toutes les fiches déjà remplies pour cette grille seront SUPPRIMÉES. Cette action est définitive.')) return;
+    try { await api('/rest/v1/fiches_demandes?id=eq.' + demandeFiche.id, { methode: 'DELETE' }); } catch (e) { etat('Impossible : ' + confirmerErreur(e), true); return; }
+  } else {
+    try { await api('/rest/v1/fiches_demandes', { methode: 'POST', corps: { grille_id: G.id, groupe_id: cl, titre: G.titre }, entetes: { Prefer: 'return=minimal' } }); } catch (e) { etat('Impossible : ' + confirmerErreur(e), true); return; }
+  }
+  await chargerFiche();
+}
+async function voirFiche() {
+  if (!demandeFiche || !eleve) return;
+  let r; try { r = await api('/rest/v1/fiches_mise_en_service?select=*&demande_id=eq.' + demandeFiche.id + '&apprenant_id=eq.' + eleve); } catch (e) { etat('Impossible : ' + confirmerErreur(e), true); return; }
+  const f = r && r[0]; if (!f) { etat('Cet élève n\'a pas commencé sa fiche.', true); return; }
+  const a = apprenants.find(x => x.id === eleve), res = FicheMS.resume(f.data);
+  const M = $('ficheModal'), C = $('ficheContenu');
+  $('ficheTitre').textContent = 'Fiche de mise en service — ' + (a ? a.nom_affiche : '') + ' — ' + G.titre;
+  const sit = [libelleFiche(f),
+    'vérifications ' + res.controles + '/' + res.controlesTotal + (res.controlesNC ? ' (dont ' + res.controlesNC + ' non conforme' + (res.controlesNC > 1 ? 's' : '') + ')' : ''),
+    'continuité : ' + res.continuite + ' ligne' + (res.continuite > 1 ? 's' : ''), 'court-circuit / fuite : ' + res.courtCircuit + ' ligne' + (res.courtCircuit > 1 ? 's' : ''),
+    res.testsNC ? res.testsNC + ' mesure' + (res.testsNC > 1 ? 's' : '') + ' non conforme' + (res.testsNC > 1 ? 's' : '') : 'mesures : aucune non conforme',
+    'essais sous tension ' + res.essais + '/' + res.essaisTotal + (res.essaisNC ? ' (dont ' + res.essaisNC + ' non conforme' + (res.essaisNC > 1 ? 's' : '') + ')' : '')].join(' · ');
+  $('ficheResume').textContent = sit;
+  $('bFicheRendre').hidden = !(f.envoye_le || f.termine_le);
+  $('bFicheRendre').onclick = async () => {
+    if (!confirm('Redonner la main à l\'élève ? Sa section 1 redeviendra modifiable (et il devra la renvoyer).')) return;
+    try { await api('/rest/v1/fiches_mise_en_service?id=eq.' + f.id, { methode: 'PATCH', corps: { envoye_le: null, termine_le: null } }); } catch (e) { etat('Impossible : ' + confirmerErreur(e), true); return; }
+    fermerFiche(); await chargerFiche();
+  };
+  FicheMS.rendre(C, f.data, { lecture: true, envoye: !!f.envoye_le, apprenti: a ? a.nom_affiche : '', tp: G.titre, date: f.envoye_le ? new Date(f.envoye_le).toLocaleDateString('fr-FR') : '' });
+  M.classList.add('on'); document.body.classList.add('ficheOuverte'); M.scrollTop = 0;
+}
+function fermerFiche() { $('ficheModal').classList.remove('on'); document.body.classList.remove('ficheOuverte'); }
+$('bFicheDemande').onclick = demanderFiche;
+$('bFicheVoir').onclick = voirFiche;
+$('bFicheFermer').onclick = fermerFiche;
+$('bFicheImprimer').onclick = () => window.print();
 
 window.__grilles = { calcul: () => calcul(cur), ouvrir };
 demarrer();

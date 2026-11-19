@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiche de mise en service</title>
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1b1b1b;background:#fff}
+.page{max-width:1100px;margin:0 auto;padding:14px 16px 60px}
+h1{font-size:22px;margin:4px 0 10px}
+.btn{border:1px solid #455A64;background:#455A64;color:#fff;border-radius:6px;padding:9px 16px;font:inherit;font-weight:bold;cursor:pointer}
+.btn.sec{background:#fff;color:#455A64}.btn:disabled{opacity:.45;cursor:not-allowed}
+.refus{background:#FFEBEE;border:1px solid #C62828;color:#8e1b1b;border-radius:6px;padding:10px 12px;margin:10px 0}
+.carte{border:1px solid #B8C1C6;border-radius:8px;padding:12px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.carte h3{margin:0;font-size:17px;flex:1 1 220px}.etat{font-size:14px;color:#455A64}.etat.ok{color:#2E7D32;font-weight:bold}.etat.att{color:#B26A00;font-weight:bold}
+.barre{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.enreg{font-size:13px;color:#555}.enreg.err{color:#C62828;font-weight:bold}
+.envoi,.fin{background:#ECEFF1;border-radius:8px;padding:12px;margin:14px 0}
+.envoi p,.fin p{margin:0 0 8px}
+@media print{.barre,.envoi,.fin,.noprint{display:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Fiche de mise en service</h1>
+  <div id="refus" class="refus" hidden></div>
+  <div id="vueListe" hidden>
+    <p>À remplir <b>avant</b> la mise sous tension de ton installation : ton formateur voit si tu l'as fait.</p>
+    <div id="liste"></div>
+  </div>
+  <div id="vueFiche" hidden>
+    <div class="barre noprint"><button class="btn sec" id="retour" type="button">← Retour à la liste</button><button class="btn sec" id="imprimer" type="button">Imprimer</button><span id="enreg" class="enreg"></span></div>
+    <div id="fiche"></div>
+  </div>
+</div>
+<script>
+// Fichiers en ligne (« Mon espace », Supabase) pour les applications du site.
+// Utilise la session ouverte sur la page d'accueil (localStorage « mev:session ») : pas de nouvelle connexion.
+// Les applications l'utilisent ainsi : EspaceFichiers.connecte(), .lister(dossier), .envoyer(dossier, nom, texte), .lire(dossier, nom), .supprimer(dossier, nom).
+(function (global) {
+  'use strict';
+  const SB = 'https://rbawulhabkujhwqysfwl.supabase.co';
+  const CLE = 'sb_publishable_TBUdFKEK5qe0HuHnG1GKYg_og0lVqqV';       // clé publique
+  const CLEF = 'mev:session';
+
+  const lire = () => { try { return JSON.parse(localStorage.getItem(CLEF)); } catch (e) { return null; } };
+  const nomSur = nom => String(nom).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'fichier';
+  const seg = encodeURIComponent;
+
+  async function jeton() {
+    const s = lire(); if (!s) return null;
+    if (s.expires_at * 1000 - Date.now() > 60000) return s.access_token;
+    const r = await fetch(SB + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: CLE, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    try { localStorage.setItem(CLEF, JSON.stringify({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, user: j.user })); } catch (e) { /* stockage bloqué */ }
+    return j.access_token;
+  }
+  async function appel(chemin, { methode = 'GET', corps, entetes, texte, blob } = {}) {
+    const t = await jeton(); if (!t) throw new Error('Connectez-vous dans « Mon espace » pour utiliser l\'enregistrement en ligne.');
+    const h = Object.assign({ apikey: CLE, Authorization: 'Bearer ' + t }, entetes);
+    if (corps !== undefined && typeof corps !== 'string' && !(corps instanceof Blob)) { h['Content-Type'] = 'application/json'; corps = JSON.stringify(corps); }
+    const r = await fetch(SB + chemin, { method: methode, headers: h, body: corps });
+    if (blob && r.ok) return r.blob();
+    const rep = await r.text();
+    if (!r.ok) { let m = ''; try { const j = JSON.parse(rep); m = j.message || j.error || j.msg || ''; } catch (e) { /* non JSON */ } throw new Error(m || 'erreur ' + r.status); }
+    if (texte) return rep;
+    try { return rep ? JSON.parse(rep) : null; } catch (e) { return rep; }
+  }
+  const uid = () => { const s = lire(); if (!s || !s.user) throw new Error('Connectez-vous dans « Mon espace ».'); return s.user.id; };
+
+  global.EspaceFichiers = {
+    nomSur, api: appel, uid, jeton,
+    connecte: () => { const s = lire(); return !!(s && s.access_token && s.user); },
+    lister: async dossier => (await appel('/storage/v1/object/list/fichiers', { methode: 'POST', corps: { prefix: uid() + '/' + dossier, limit: 500, sortBy: { column: 'updated_at', order: 'desc' } } }))
+      .filter(o => o.name && o.id).map(o => ({ nom: o.name, taille: (o.metadata && o.metadata.size) || 0, date: o.updated_at || o.created_at })),
+    envoyer: (dossier, nom, contenu) => appel('/storage/v1/object/fichiers/' + uid() + '/' + dossier + '/' + seg(nomSur(nom)), { methode: 'POST', corps: contenu, entetes: { 'x-upsert': 'true', 'Content-Type': 'application/json' } }),
+    lire: (dossier, nom) => appel('/storage/v1/object/authenticated/fichiers/' + uid() + '/' + dossier + '/' + seg(nom), { texte: true }),
+    supprimer: (dossier, nom) => appel('/storage/v1/object/fichiers', { methode: 'DELETE', corps: { prefixes: [uid() + '/' + dossier + '/' + nom] } })
+  };
+})(window);
+
+</script>
+<script>
+// Fiche de mise en service d'une installation : formulaire rempli par l'apprenti avant la mise sous tension,
+// relu par le formateur dans la grille d'évaluation. Module partagé par applications/fiche-mise-en-service.html et applications/grilles.html.
+// Utilisation : FicheMS.rendre(conteneur, donnees, { lecture, envoye, onChange, apprenti, tp, date }) puis FicheMS.resume(donnees).
+(function (global) {
+  'use strict';
+  const MODELE = {
+    checks: ['Serrage de toutes les connexions', 'Respect des couleurs réglementaires des conducteurs', 'Respect du schéma de câblage prévu',
+      'Aucun conducteur dénudé apparent, aucun isolant endommagé', 'Sections de conducteurs conformes à la norme'],
+    essais: [['Tension mesurée entre phase et neutre', '230 V (± 10 %)'], ['Fonctionnement de la commande – marche', 'Allumage effectif'],
+      ['Fonctionnement de la commande – arrêt', 'Extinction effective'], ['Fonctionnement du voyant / témoin (si présent)', 'Conforme au fonctionnement attendu'],
+      ['Test du disjoncteur différentiel (bouton test)', 'Déclenchement immédiat'], ['Absence d\'échauffement anormal des appareillages', 'Aucun échauffement constaté']]
+  };
+  const ligne = () => ({ c: '', p1: '', p2: '', att: '', mes: '', app: '', ok: '' });
+  const reserve = () => ({ a: '', act: '', date: '', par: '' });
+  const MAX_LIGNES = 14;
+
+  function vide() {
+    return { v: 1, checks: MODELE.checks.map(() => ({ r: '', o: '' })), cont: [ligne(), ligne(), ligne(), ligne()], cc: [ligne(), ligne(), ligne(), ligne()],
+      essais: MODELE.essais.map(() => ({ res: '', ok: '' })), reserves: [reserve(), reserve(), reserve()] };
+  }
+  // complète des données anciennes ou incomplètes
+  function normaliser(d) {
+    const b = vide(); d = (d && typeof d === 'object') ? d : {};
+    const liste = (x, n, f) => { const a = Array.isArray(x) ? x.map(o => Object.assign(f(), o)) : []; while (a.length < n) a.push(f()); return a; };
+    return { v: 1, checks: liste(d.checks, b.checks.length, () => ({ r: '', o: '' })).slice(0, b.checks.length), cont: liste(d.cont, 4, ligne), cc: liste(d.cc, 4, ligne),
+      essais: liste(d.essais, b.essais.length, () => ({ res: '', ok: '' })).slice(0, b.essais.length), reserves: liste(d.reserves, 3, reserve) };
+  }
+  const rempli = l => Object.keys(l).some(k => k !== 'ok' && String(l[k]).trim());
+  function resume(d) {
+    d = normaliser(d);
+    const c = d.checks.filter(x => x.r).length, cNC = d.checks.filter(x => x.r === 'nc').length;
+    const cont = d.cont.filter(rempli), cc = d.cc.filter(rempli);
+    const testsNC = cont.concat(cc).filter(l => l.ok === 'non').length;
+    const ess = d.essais.filter(x => x.res.trim() || x.ok).length, essNC = d.essais.filter(x => x.ok === 'non').length;
+    return { controles: c, controlesTotal: d.checks.length, controlesNC: cNC, continuite: cont.length, courtCircuit: cc.length, testsNC, essais: ess, essaisTotal: d.essais.length, essaisNC: essNC, reserves: d.reserves.filter(rempli).length,
+      pret: c === d.checks.length && cont.length > 0 && cc.length > 0 };
+  }
+
+  const CSS = `
+.fms{font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1b1b1b;max-width:1100px;margin:0 auto}
+.fms h2{font-size:18px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid #455A64}.fms h3{font-size:16px;margin:18px 0 6px}
+.fms .fms-info{display:flex;flex-wrap:wrap;gap:6px 24px;margin:6px 0 12px;font-size:14px}.fms .fms-info b{font-weight:bold}
+.fms .fms-regle{background:#FFF3B0;border:2px solid #E0B400;border-radius:6px;padding:9px 12px;margin:10px 0;font-weight:bold}
+.fms .fms-note{color:#555;font-size:13.5px;margin:4px 0 8px}
+.fms .fms-wrap{overflow-x:auto}
+.fms table{border-collapse:collapse;width:100%;margin:6px 0}.fms th{background:#455A64;color:#fff;text-align:left;padding:7px 8px;font-size:14px}
+.fms td{border:1px solid #B8C1C6;padding:5px 6px;vertical-align:middle}
+.fms input[type=text],.fms select,.fms textarea{width:100%;box-sizing:border-box;border:1px solid #9AA6AC;border-radius:5px;padding:7px 8px;font:inherit;background:#fff}
+.fms input:disabled,.fms select:disabled,.fms textarea:disabled{background:#F1F3F4;color:#222;border-color:#D5DADD}
+.fms .fms-oui,.fms .fms-non{border:2px solid #9AA6AC;background:#fff;border-radius:6px;padding:7px 10px;font:inherit;font-weight:bold;cursor:pointer;margin-right:5px}
+.fms .fms-oui.on{background:#2E7D32;border-color:#2E7D32;color:#fff}.fms .fms-non.on{background:#C62828;border-color:#C62828;color:#fff}
+.fms button:disabled{cursor:default;opacity:.85}
+.fms .fms-add{margin:4px 8px 4px 0;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}.fms .fms-add:disabled{opacity:.4}
+.fms .fms-verrou{background:#ECEFF1;border-radius:6px;padding:10px 12px;margin:10px 0;font-size:14px}
+.fms .fms-ok{color:#2E7D32;font-weight:bold}.fms .fms-ko{color:#C62828;font-weight:bold}
+.fms .fms-att{background:#E8EAF6;color:#222;font-weight:normal}
+@media (max-width:760px){.fms thead{display:none}.fms table,.fms tbody,.fms tr,.fms td{display:block;width:100%;box-sizing:border-box}.fms tr{border:1px solid #B8C1C6;border-radius:6px;margin:8px 0;padding:4px}.fms td{border:0;padding:3px 4px}.fms td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:#555;font-weight:bold}}
+@media print{.fms .fms-add,.fms .noprint{display:none!important}.fms input,.fms select,.fms textarea{border:0!important;background:none!important;padding:2px 0!important}.fms .fms-wrap{overflow:visible}}
+`;
+  let cssPose = false;
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+
+  function rendre(zone, donnees, opts) {
+    opts = opts || {};
+    if (!cssPose) { const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); cssPose = true; }
+    const d = normaliser(donnees);
+    const lecture = !!opts.lecture, envoye = !!opts.envoye;
+    const bloque1 = lecture || envoye;                // partie « hors tension » verrouillée après l'envoi
+    const bloque2 = lecture || !envoye;               // essais sous tension : seulement après l'envoi de la partie hors tension
+    zone.innerHTML = ''; zone.classList.add('fms');
+    const change = () => { if (opts.onChange) opts.onChange(d); };
+
+    const champ = (obj, cle, bloque, ph, type) => {
+      const i = document.createElement('input'); i.type = type || 'text'; i.value = obj[cle] || ''; i.disabled = bloque; if (ph) i.placeholder = ph;
+      i.oninput = () => { obj[cle] = i.value; change(); }; return i;
+    };
+    const choixOui = (obj, cle, bloque) => {
+      const s = document.createElement('select'); s.disabled = bloque;
+      [['', '—'], ['oui', 'Oui'], ['non', 'Non']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.appendChild(o); });
+      s.value = obj[cle] || ''; s.onchange = () => { obj[cle] = s.value; change(); }; return s;
+    };
+    const cellule = (tr, etiquette, contenu) => { const td = el('td'); td.dataset.l = etiquette; td.appendChild(contenu); tr.appendChild(td); return td; };
+    const table = (entetes, rempliCorps) => {
+      const w = el('div', 'fms-wrap'), t = el('table'), th = el('thead'), r = el('tr');
+      entetes.forEach(h => r.appendChild(el('th', null, h))); th.appendChild(r); t.appendChild(th);
+      const tb = el('tbody'); rempliCorps(tb); t.appendChild(tb); w.appendChild(t); return w;
+    };
+
+    // en-tête
+    const info = el('div', 'fms-info');
+    [['Apprenti(e)', opts.apprenti], ['TP', opts.tp], ['Date', opts.date]].forEach(([l, v]) => { if (v) { const s = el('span'); s.appendChild(el('b', null, l + ' : ')); s.appendChild(document.createTextNode(v)); info.appendChild(s); } });
+    zone.appendChild(info);
+
+    // 1. Contrôles hors tension
+    zone.appendChild(el('h2', null, '1. Contrôles avant mise sous tension (hors tension)'));
+    zone.appendChild(el('div', 'fms-regle', 'RÈGLE D\'OR DE SÉCURITÉ : ne jamais mettre sous tension une installation qui n\'a pas été entièrement contrôlée hors tension.'));
+    zone.appendChild(table(['Vérification', 'Résultat', 'Observations'], tb => {
+      MODELE.checks.forEach((nom, i) => {
+        const o = d.checks[i], tr = el('tr'); cellule(tr, 'Vérification', document.createTextNode(nom));
+        const g = el('div');
+        [['oui', 'Conforme', 'c'], ['non', 'Non conforme', 'nc']].forEach(([cl, t, val]) => {
+          const b = el('button', 'fms-' + cl, t); b.type = 'button'; b.disabled = bloque1; b.classList.toggle('on', o.r === val);
+          b.onclick = () => { o.r = o.r === val ? '' : val; g.querySelectorAll('button').forEach(x => x.classList.remove('on')); if (o.r) b.classList.add('on'); change(); };
+          g.appendChild(b);
+        });
+        cellule(tr, 'Résultat', g); cellule(tr, 'Observations', champ(o, 'o', bloque1)); tb.appendChild(tr);
+      });
+    }));
+
+    // tests de mesure (lignes ajoutables)
+    const testsMesure = (titre, note, cle, unite) => {
+      zone.appendChild(el('h3', null, titre)); zone.appendChild(el('p', 'fms-note', note));
+      const boite = el('div'); zone.appendChild(boite);
+      const dessiner = () => {
+        boite.innerHTML = '';
+        boite.appendChild(table(['Circuit testé', 'Point de test 1', 'Point de test 2', 'Valeur attendue', 'Valeur mesurée', 'Appareil utilisé', 'Conforme ?'], tb => {
+          d[cle].forEach(l => {
+            const tr = el('tr');
+            cellule(tr, 'Circuit testé', champ(l, 'c', bloque1)); cellule(tr, 'Point de test 1', champ(l, 'p1', bloque1)); cellule(tr, 'Point de test 2', champ(l, 'p2', bloque1));
+            cellule(tr, 'Valeur attendue', champ(l, 'att', bloque1, unite)); cellule(tr, 'Valeur mesurée', champ(l, 'mes', bloque1, unite)); cellule(tr, 'Appareil utilisé', champ(l, 'app', bloque1));
+            cellule(tr, 'Conforme ?', choixOui(l, 'ok', bloque1)); tb.appendChild(tr);
+          });
+        }));
+        if (!bloque1) {
+          const plus = el('button', 'fms-add noprint', '+ Ajouter une ligne'); plus.type = 'button'; plus.disabled = d[cle].length >= MAX_LIGNES;
+          plus.onclick = () => { d[cle].push(ligne()); change(); dessiner(); };
+          const moins = el('button', 'fms-add noprint', 'Retirer la dernière ligne'); moins.type = 'button'; moins.disabled = d[cle].length <= 1;
+          moins.onclick = () => { d[cle].pop(); change(); dessiner(); };
+          boite.append(plus, moins);
+        }
+      };
+      dessiner();
+    };
+    testsMesure('Test de continuité des conducteurs de protection', 'Mesure hors tension (en ohms) entre la borne de terre du tableau et chaque masse métallique ou borne de terre des appareils.', 'cont', 'Ω');
+    testsMesure('Test de risque de court-circuit et de fuite de courant', 'Mesures hors tension (en mégohms) : isolement entre conducteurs actifs, et entre chaque conducteur actif et la terre.', 'cc', 'MΩ');
+
+    // envoi de la partie hors tension (uniquement côté apprenti)
+    if (opts.zoneEnvoi) { opts.zoneEnvoi(); }
+
+    // 2. Essais sous tension
+    zone.appendChild(el('h2', null, '2. Essais fonctionnels sous tension'));
+    zone.appendChild(el('div', 'fms-regle', 'Mettre sous tension uniquement après validation complète de la section 1, et sous le contrôle du formateur.'));
+    if (!lecture && !envoye) zone.appendChild(el('p', 'fms-verrou', 'Cette partie se remplit après l\'envoi de la section 1 au formateur, une fois l\'installation mise sous tension par lui.'));
+    zone.appendChild(table(['Essai', 'Résultat attendu', 'Résultat mesuré / constaté', 'Conforme ?'], tb => {
+      MODELE.essais.forEach(([nom, att], i) => {
+        const o = d.essais[i], tr = el('tr'); cellule(tr, 'Essai', document.createTextNode(nom));
+        const a = cellule(tr, 'Résultat attendu', document.createTextNode(att)); a.classList.add('fms-att');
+        cellule(tr, 'Résultat mesuré / constaté', champ(o, 'res', bloque2)); cellule(tr, 'Conforme ?', choixOui(o, 'ok', bloque2)); tb.appendChild(tr);
+      });
+    }));
+
+    // 3. Réserves
+    zone.appendChild(el('h2', null, '3. Levée de réserves / anomalies constatées'));
+    const bR = el('div'); zone.appendChild(bR);
+    const dessinerR = () => {
+      bR.innerHTML = '';
+      bR.appendChild(table(['Anomalie constatée', 'Action corrective', 'Date', 'Vérifié par'], tb => {
+        d.reserves.forEach(l => { const tr = el('tr'); cellule(tr, 'Anomalie constatée', champ(l, 'a', bloque2)); cellule(tr, 'Action corrective', champ(l, 'act', bloque2)); cellule(tr, 'Date', champ(l, 'date', bloque2, '', 'date')); cellule(tr, 'Vérifié par', champ(l, 'par', bloque2)); tb.appendChild(tr); });
+      }));
+      if (!bloque2) {
+        const plus = el('button', 'fms-add noprint', '+ Ajouter une ligne'); plus.type = 'button'; plus.disabled = d.reserves.length >= MAX_LIGNES;
+        plus.onclick = () => { d.reserves.push(reserve()); change(); dessinerR(); }; bR.appendChild(plus);
+      }
+    };
+    dessinerR();
+    if (opts.zoneFin) opts.zoneFin();
+    return { donnees: () => d };
+  }
+
+  global.FicheMS = { rendre, resume, vide, normaliser };
+})(window);
+
+</script>
+<script>
+// Fiche de mise en service (côté apprenti) : liste des TP demandés par le formateur pour la classe, formulaire, envoi au formateur.
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const api = (p, o) => EspaceFichiers.api(p, o);
+const message = t => { const r = $('refus'); r.textContent = t || ''; r.hidden = !t; };
+const jour = iso => iso ? new Date(iso).toLocaleDateString('fr-FR') : '';
+const heure = iso => iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+let demandes = [], fiches = {}, moi = null, nom = '';
+let courant = null, donnees = null, timer = null, enCours = Promise.resolve();
+
+function etat(msg, erreur) { const s = $('enreg'); s.textContent = msg || ''; s.className = 'enreg' + (erreur ? ' err' : ''); }
+function statut(f) {
+  if (f && f.termine_le) return { t: 'Terminée le ' + jour(f.termine_le), c: 'ok' };
+  if (f && f.envoye_le) return { t: 'Envoyée au formateur le ' + heure(f.envoye_le) + ' · essais sous tension à faire', c: 'att' };
+  if (f) return { t: 'En cours (non envoyée)', c: '' };
+  return { t: 'Pas encore commencée', c: '' };
+}
+
+async function demarrer() {
+  if (!EspaceFichiers.connecte()) return message('Connecte-toi dans « Mon espace » pour remplir la fiche.');
+  try {
+    moi = EspaceFichiers.uid();
+    const [d, f, p] = await Promise.all([
+      api('/rest/v1/fiches_demandes?select=id,titre,cree_le&order=cree_le.desc'),
+      api('/rest/v1/fiches_mise_en_service?select=id,demande_id,data,envoye_le,termine_le,maj&apprenant_id=eq.' + moi),
+      api('/rest/v1/profils?select=nom_affiche&id=eq.' + moi)]);
+    demandes = d || []; fiches = {}; (f || []).forEach(x => { fiches[x.demande_id] = x; }); nom = (p && p[0] && p[0].nom_affiche) || '';
+  } catch (e) {
+    return message(/fiches_|schema cache|relation/i.test(e.message) ? 'La fiche n\'est pas encore activée sur le site (base de données à mettre à jour par le formateur).' : e.message);
+  }
+  dessinerListe();
+}
+
+function dessinerListe() {
+  $('vueFiche').hidden = true; $('vueListe').hidden = false;
+  const L = $('liste'); L.innerHTML = '';
+  if (!demandes.length) { const p = document.createElement('p'); p.textContent = 'Aucune fiche demandée pour le moment : ton formateur la rend disponible pour chaque TP.'; L.appendChild(p); return; }
+  demandes.forEach(d => {
+    const c = document.createElement('div'); c.className = 'carte';
+    const h = document.createElement('h3'); h.textContent = d.titre; c.appendChild(h);
+    const s = statut(fiches[d.id]), e = document.createElement('span'); e.className = 'etat ' + s.c; e.textContent = s.t; c.appendChild(e);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = fiches[d.id] ? (fiches[d.id].termine_le ? 'Revoir' : 'Continuer') : 'Remplir la fiche'; b.onclick = () => ouvrir(d); c.appendChild(b);
+    L.appendChild(c);
+  });
+}
+
+function ouvrir(d) {
+  courant = d; const f = fiches[d.id];
+  donnees = FicheMS.normaliser(f && f.data);
+  $('vueListe').hidden = true; $('vueFiche').hidden = false; etat('');
+  dessinerFiche();
+  window.scrollTo(0, 0);
+}
+
+function dessinerFiche() {
+  const f = fiches[courant.id] || {}, envoye = !!f.envoye_le, termine = !!f.termine_le;
+  const zone = $('fiche');
+  FicheMS.rendre(zone, donnees, {
+    apprenti: nom, tp: courant.titre, date: new Date().toLocaleDateString('fr-FR'), envoye, lecture: termine,
+    onChange: d => { donnees = d; planifier(); },
+    zoneEnvoi: () => {
+      const b = document.createElement('div'); b.className = 'envoi noprint';
+      if (envoye) { b.innerHTML = '<p><b>✔ Section 1 envoyée au formateur le ' + heure(f.envoye_le) + '.</b> Elle n\'est plus modifiable. Attends que ton formateur mette l\'installation sous tension, puis remplis la section 2.</p>'; }
+      else {
+        const r = FicheMS.resume(donnees);
+        b.innerHTML = '<p><b>Quand toute la section 1 est remplie</b> (les 5 vérifications et au moins une ligne dans chaque test), envoie-la au formateur : il verra que tu as contrôlé ton installation avant de la mettre sous tension.</p>';
+        const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn'; bt.textContent = 'Envoyer la section 1 au formateur'; bt.disabled = !r.pret; b.appendChild(bt);
+        const aide = document.createElement('p'); aide.style.cssText = 'margin:8px 0 0;font-size:13.5px;color:#555';
+        aide.textContent = r.pret ? '' : 'Il manque : ' + [r.controles < r.controlesTotal ? 'des vérifications (' + r.controles + '/' + r.controlesTotal + ')' : '', r.continuite ? '' : 'le test de continuité', r.courtCircuit ? '' : 'le test court-circuit / fuite'].filter(Boolean).join(', ') + '.';
+        b.appendChild(aide);
+        bt.onclick = () => envoyer();
+        // le bouton se met à jour quand on remplit (sans redessiner le formulaire)
+        window.__majEnvoi = () => { const r2 = FicheMS.resume(donnees); bt.disabled = !r2.pret; aide.textContent = r2.pret ? '' : 'Il manque : ' + [r2.controles < r2.controlesTotal ? 'des vérifications (' + r2.controles + '/' + r2.controlesTotal + ')' : '', r2.continuite ? '' : 'le test de continuité', r2.courtCircuit ? '' : 'le test court-circuit / fuite'].filter(Boolean).join(', ') + '.'; };
+      }
+      zone.appendChild(b);
+    },
+    zoneFin: () => {
+      const b = document.createElement('div'); b.className = 'fin noprint';
+      if (termine) b.innerHTML = '<p><b>✔ Fiche terminée le ' + jour(f.termine_le) + '.</b></p>';
+      else if (envoye) {
+        b.innerHTML = '<p>Quand les essais sous tension et la levée des réserves sont remplis, termine la fiche.</p>';
+        const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn'; bt.textContent = 'Terminer la fiche'; bt.onclick = () => terminer(); b.appendChild(bt);
+      } else b.innerHTML = '<p>La section 2 et la section 3 se remplissent après l\'envoi de la section 1 et la mise sous tension par le formateur.</p>';
+      zone.appendChild(b);
+    }
+  });
+}
+
+function planifier() { etat('Modifications non enregistrées…'); clearTimeout(timer); timer = setTimeout(sauver, 900); if (window.__majEnvoi) window.__majEnvoi(); }
+function sauver(extra) {
+  clearTimeout(timer); timer = null;
+  if (!courant) return enCours;
+  const corps = Object.assign({ demande_id: courant.id, apprenant_id: moi, data: donnees, maj: new Date().toISOString() }, extra || {});
+  enCours = enCours.then(() => api('/rest/v1/fiches_mise_en_service?on_conflict=demande_id,apprenant_id', { methode: 'POST', corps, entetes: { Prefer: 'resolution=merge-duplicates,return=representation' } }))
+    .then(r => { const x = r && r[0]; if (x) fiches[courant.id] = Object.assign(fiches[courant.id] || {}, x); etat('Enregistré ✓'); })
+    .catch(e => etat('Enregistrement impossible : ' + (e.message || e), true));
+  return enCours;
+}
+async function envoyer() {
+  const r = FicheMS.resume(donnees);
+  if (!r.pret) return;
+  if (r.controlesNC || r.testsNC) { if (!confirm('Attention : ' + (r.controlesNC + r.testsNC) + ' point(s) « non conforme(s) ». Ton formateur ne mettra pas l\'installation sous tension tant que tout n\'est pas conforme.\n\nEnvoyer quand même ?')) return; }
+  else if (!confirm('Envoyer la section 1 au formateur ? Tu ne pourras plus la modifier.')) return;
+  await sauver({ envoye_le: new Date().toISOString() });
+  if (fiches[courant.id] && fiches[courant.id].envoye_le) dessinerFiche();
+}
+async function terminer() {
+  if (!confirm('Terminer la fiche ? Elle ne sera plus modifiable.')) return;
+  await sauver({ termine_le: new Date().toISOString() });
+  if (fiches[courant.id] && fiches[courant.id].termine_le) dessinerFiche();
+}
+
+$('retour').onclick = async () => { if (timer) await sauver(); courant = null; window.__majEnvoi = null; dessinerListe(); };
+$('imprimer').onclick = () => window.print();
+window.addEventListener('beforeunload', () => { if (timer) sauver(); });
+demarrer();
+})();
+
+</script>
+</body>
+</html>
