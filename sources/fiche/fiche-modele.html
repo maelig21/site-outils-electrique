@@ -15,10 +15,12 @@ h1{font-size:22px;margin:4px 0 10px}
 .refus{background:#FFEBEE;border:1px solid #C62828;color:#8e1b1b;border-radius:6px;padding:10px 12px;margin:10px 0}
 .carte{border:1px solid #B8C1C6;border-radius:8px;padding:12px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
 .carte h3{margin:0;font-size:17px;flex:1 1 220px}.etat{font-size:14px;color:#455A64}.etat.ok{color:#2E7D32;font-weight:bold}.etat.att{color:#B26A00;font-weight:bold}
-.barre{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.barre{position:sticky;top:0;z-index:5;background:#fff;padding:6px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .enreg{font-size:13px;color:#555}.enreg.err{color:#C62828;font-weight:bold}
 .envoi,.fin{background:#ECEFF1;border-radius:8px;padding:12px;margin:14px 0}
 .envoi p,.fin p{margin:0 0 8px}
+.btn{min-height:44px}
+@media (max-width:760px){.page{padding:10px 10px 50px}h1{font-size:19px}}
 @media print{.barre,.envoi,.fin,.noprint{display:none!important}}
 </style>
 </head>

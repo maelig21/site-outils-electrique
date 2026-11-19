@@ -45,7 +45,7 @@
 .fms .fms-wrap{overflow-x:auto}
 .fms table{border-collapse:collapse;width:100%;margin:6px 0}.fms th{background:#455A64;color:#fff;text-align:left;padding:7px 8px;font-size:14px}
 .fms td{border:1px solid #B8C1C6;padding:5px 6px;vertical-align:middle}
-.fms input[type=text],.fms select,.fms textarea{width:100%;box-sizing:border-box;border:1px solid #9AA6AC;border-radius:5px;padding:7px 8px;font:inherit;background:#fff}
+.fms input[type=text],.fms input[type=date],.fms select,.fms textarea{width:100%;box-sizing:border-box;border:1px solid #9AA6AC;border-radius:5px;padding:7px 8px;font:inherit;background:#fff}
 .fms input:disabled,.fms select:disabled,.fms textarea:disabled{background:#F1F3F4;color:#222;border-color:#D5DADD}
 .fms .fms-oui,.fms .fms-non{border:2px solid #9AA6AC;background:#fff;border-radius:6px;padding:7px 10px;font:inherit;font-weight:bold;cursor:pointer;margin-right:5px}
 .fms .fms-oui.on{background:#2E7D32;border-color:#2E7D32;color:#fff}.fms .fms-non.on{background:#C62828;border-color:#C62828;color:#fff}
@@ -54,7 +54,18 @@
 .fms .fms-verrou{background:#ECEFF1;border-radius:6px;padding:10px 12px;margin:10px 0;font-size:14px}
 .fms .fms-ok{color:#2E7D32;font-weight:bold}.fms .fms-ko{color:#C62828;font-weight:bold}
 .fms .fms-att{background:#E8EAF6;color:#222;font-weight:normal}
-@media (max-width:760px){.fms thead{display:none}.fms table,.fms tbody,.fms tr,.fms td{display:block;width:100%;box-sizing:border-box}.fms tr{border:1px solid #B8C1C6;border-radius:6px;margin:8px 0;padding:4px}.fms td{border:0;padding:3px 4px}.fms td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:#555;font-weight:bold}}
+@media (max-width:760px){
+.fms{font-size:16px}.fms h2{font-size:17px;margin:20px 0 8px}.fms .fms-regle{font-size:14px}
+.fms thead{display:none}.fms table,.fms tbody{display:block;width:100%}
+.fms tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;background:#fff;border:1px solid #B8C1C6;border-left:5px solid #455A64;border-radius:8px;margin:10px 0;padding:10px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.fms td{display:block;border:0;padding:0;min-width:0}.fms td.pl{grid-column:1/-1}
+.fms td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:#555;font-weight:bold;margin-bottom:3px}
+.fms td.tit{font-weight:bold;font-size:16px}.fms td.tit::before{display:none}
+.fms td.fms-att{background:#E8EAF6;border-radius:6px;padding:6px 8px}
+.fms input[type=text],.fms input[type=date],.fms select,.fms textarea{font-size:16px;min-height:46px;padding:9px 10px}
+.fms .duo{display:flex;gap:8px}.fms .duo button{flex:1;margin:0;min-height:48px;font-size:15px}
+.fms .fms-add{min-height:44px;font-size:15px}
+}
 @media print{.fms .fms-add,.fms .noprint{display:none!important}.fms input,.fms select,.fms textarea{border:0!important;background:none!important;padding:2px 0!important}.fms .fms-wrap{overflow:visible}}
 `;
   let cssPose = false;
@@ -79,7 +90,7 @@
       [['', '—'], ['oui', 'Oui'], ['non', 'Non']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.appendChild(o); });
       s.value = obj[cle] || ''; s.onchange = () => { obj[cle] = s.value; change(); }; return s;
     };
-    const cellule = (tr, etiquette, contenu) => { const td = el('td'); td.dataset.l = etiquette; td.appendChild(contenu); tr.appendChild(td); return td; };
+    const cellule = (tr, etiquette, contenu, pleine) => { const td = el('td', pleine ? 'pl' : ''); td.dataset.l = etiquette; td.appendChild(contenu); tr.appendChild(td); return td; };
     const table = (entetes, rempliCorps) => {
       const w = el('div', 'fms-wrap'), t = el('table'), th = el('thead'), r = el('tr');
       entetes.forEach(h => r.appendChild(el('th', null, h))); th.appendChild(r); t.appendChild(th);
@@ -96,14 +107,14 @@
     zone.appendChild(el('div', 'fms-regle', 'RÈGLE D\'OR DE SÉCURITÉ : ne jamais mettre sous tension une installation qui n\'a pas été entièrement contrôlée hors tension.'));
     zone.appendChild(table(['Vérification', 'Résultat', 'Observations'], tb => {
       MODELE.checks.forEach((nom, i) => {
-        const o = d.checks[i], tr = el('tr'); cellule(tr, 'Vérification', document.createTextNode(nom));
+        const o = d.checks[i], tr = el('tr'); cellule(tr, 'Vérification', document.createTextNode(nom), true).classList.add('tit');
         const g = el('div');
         [['oui', 'Conforme', 'c'], ['non', 'Non conforme', 'nc']].forEach(([cl, t, val]) => {
           const b = el('button', 'fms-' + cl, t); b.type = 'button'; b.disabled = bloque1; b.classList.toggle('on', o.r === val);
           b.onclick = () => { o.r = o.r === val ? '' : val; g.querySelectorAll('button').forEach(x => x.classList.remove('on')); if (o.r) b.classList.add('on'); change(); };
           g.appendChild(b);
         });
-        cellule(tr, 'Résultat', g); cellule(tr, 'Observations', champ(o, 'o', bloque1)); tb.appendChild(tr);
+        g.className = 'duo'; cellule(tr, 'Résultat', g, true); cellule(tr, 'Observations', champ(o, 'o', bloque1), true); tb.appendChild(tr);
       });
     }));
 
@@ -116,7 +127,7 @@
         boite.appendChild(table(['Circuit testé', 'Point de test 1', 'Point de test 2', 'Valeur attendue', 'Valeur mesurée', 'Appareil utilisé', 'Conforme ?'], tb => {
           d[cle].forEach(l => {
             const tr = el('tr');
-            cellule(tr, 'Circuit testé', champ(l, 'c', bloque1)); cellule(tr, 'Point de test 1', champ(l, 'p1', bloque1)); cellule(tr, 'Point de test 2', champ(l, 'p2', bloque1));
+            cellule(tr, 'Circuit testé', champ(l, 'c', bloque1), true); cellule(tr, 'Point de test 1', champ(l, 'p1', bloque1)); cellule(tr, 'Point de test 2', champ(l, 'p2', bloque1));
             cellule(tr, 'Valeur attendue', champ(l, 'att', bloque1, unite)); cellule(tr, 'Valeur mesurée', champ(l, 'mes', bloque1, unite)); cellule(tr, 'Appareil utilisé', champ(l, 'app', bloque1));
             cellule(tr, 'Conforme ?', choixOui(l, 'ok', bloque1)); tb.appendChild(tr);
           });
@@ -143,9 +154,9 @@
     if (!lecture && !envoye) zone.appendChild(el('p', 'fms-verrou', 'Cette partie se remplit après l\'envoi de la section 1 au formateur, une fois l\'installation mise sous tension par lui.'));
     zone.appendChild(table(['Essai', 'Résultat attendu', 'Résultat mesuré / constaté', 'Conforme ?'], tb => {
       MODELE.essais.forEach(([nom, att], i) => {
-        const o = d.essais[i], tr = el('tr'); cellule(tr, 'Essai', document.createTextNode(nom));
-        const a = cellule(tr, 'Résultat attendu', document.createTextNode(att)); a.classList.add('fms-att');
-        cellule(tr, 'Résultat mesuré / constaté', champ(o, 'res', bloque2)); cellule(tr, 'Conforme ?', choixOui(o, 'ok', bloque2)); tb.appendChild(tr);
+        const o = d.essais[i], tr = el('tr'); cellule(tr, 'Essai', document.createTextNode(nom), true).classList.add('tit');
+        const a = cellule(tr, 'Résultat attendu', document.createTextNode(att), true); a.classList.add('fms-att');
+        cellule(tr, 'Résultat mesuré / constaté', champ(o, 'res', bloque2), true); cellule(tr, 'Conforme ?', choixOui(o, 'ok', bloque2), true); tb.appendChild(tr);
       });
     }));
 
@@ -155,7 +166,7 @@
     const dessinerR = () => {
       bR.innerHTML = '';
       bR.appendChild(table(['Anomalie constatée', 'Action corrective', 'Date', 'Vérifié par'], tb => {
-        d.reserves.forEach(l => { const tr = el('tr'); cellule(tr, 'Anomalie constatée', champ(l, 'a', bloque2)); cellule(tr, 'Action corrective', champ(l, 'act', bloque2)); cellule(tr, 'Date', champ(l, 'date', bloque2, '', 'date')); cellule(tr, 'Vérifié par', champ(l, 'par', bloque2)); tb.appendChild(tr); });
+        d.reserves.forEach(l => { const tr = el('tr'); cellule(tr, 'Anomalie constatée', champ(l, 'a', bloque2), true); cellule(tr, 'Action corrective', champ(l, 'act', bloque2), true); cellule(tr, 'Date', champ(l, 'date', bloque2, '', 'date')); cellule(tr, 'Vérifié par', champ(l, 'par', bloque2)); tb.appendChild(tr); });
       }));
       if (!bloque2) {
         const plus = el('button', 'fms-add noprint', '+ Ajouter une ligne'); plus.type = 'button'; plus.disabled = d.reserves.length >= MAX_LIGNES;
