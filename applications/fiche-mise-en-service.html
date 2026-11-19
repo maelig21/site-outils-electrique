@@ -101,6 +101,9 @@ h1{font-size:22px;margin:4px 0 10px}
   const ligne = () => ({ c: '', p1: '', p2: '', att: '', mes: '', app: '', ok: '' });
   const reserve = () => ({ a: '', act: '', date: '', par: '' });
   const MAX_LIGNES = 14;
+  const APPAREILS = ['Ohmmètre', 'Mégohmmètre', 'Voltmètre', 'Ampèremètre'];
+  const POINTS = ['Terre du tableau', 'Phase', 'Neutre', "Terre de l'appareil", 'Masse métallique'];
+  let compteur = 0;
 
   function vide() {
     return { v: 1, checks: MODELE.checks.map(() => ({ r: '', o: '' })), cont: [ligne(), ligne(), ligne(), ligne()], cc: [ligne(), ligne(), ligne(), ligne()],
@@ -139,6 +142,7 @@ h1{font-size:22px;margin:4px 0 10px}
 .fms .fms-oui.on{background:#2E7D32;border-color:#2E7D32;color:#fff}.fms .fms-non.on{background:#C62828;border-color:#C62828;color:#fff}
 .fms button:disabled{cursor:default;opacity:.85}
 .fms .fms-add{margin:4px 8px 4px 0;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}.fms .fms-add:disabled{opacity:.4}
+.fms .rap{display:flex;gap:4px}.fms .rap input{flex:1;min-width:0}.fms .fms-idem{flex:0 0 auto;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:5px;font:inherit;font-weight:bold;font-size:16px;padding:0 10px;cursor:pointer}
 .fms .fms-verrou{background:#ECEFF1;border-radius:6px;padding:10px 12px;margin:10px 0;font-size:14px}
 .fms .fms-ok{color:#2E7D32;font-weight:bold}.fms .fms-ko{color:#C62828;font-weight:bold}
 .fms .fms-att{background:#E8EAF6;color:#222;font-weight:normal}
@@ -178,6 +182,25 @@ h1{font-size:22px;margin:4px 0 10px}
       [['', '—'], ['oui', 'Oui'], ['non', 'Non']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.appendChild(o); });
       s.value = obj[cle] || ''; s.onchange = () => { obj[cle] = s.value; change(); }; return s;
     };
+    // champ avec suggestions (valeurs déjà saisies + usuelles) et bouton « comme la ligne du dessus »
+    const champRapide = (liste, i, cle, bloque, ph, usuels, redessiner) => {
+      const l = liste[i], w = el('div', 'rap'), id = 'dl' + (++compteur), dl = document.createElement('datalist'); dl.id = id;
+      const vus = new Set(usuels || []); liste.forEach(x => { if (x[cle] && x[cle].trim()) vus.add(x[cle].trim()); });
+      vus.forEach(v => { const o = document.createElement('option'); o.value = v; dl.appendChild(o); });
+      const inp = champ(l, cle, bloque, ph); inp.setAttribute('list', id); w.append(inp, dl);
+      if (!bloque && i > 0) {
+        const b = el('button', 'fms-idem noprint', '↑'); b.type = 'button'; b.title = 'Comme la ligne du dessus';
+        b.onclick = () => { const v = liste[i - 1][cle]; if (v) { l[cle] = v; change(); redessiner(); } };
+        w.appendChild(b);
+      }
+      return w;
+    };
+    const choixListe = (obj, cle, bloque, options) => {
+      const s = document.createElement('select'); s.disabled = bloque;
+      const vals = options.slice(); if (obj[cle] && !vals.includes(obj[cle])) vals.push(obj[cle]);
+      [''].concat(vals).forEach(v => { const o = el('option', null, v || '— choisir —'); o.value = v; s.appendChild(o); });
+      s.value = obj[cle] || ''; s.onchange = () => { obj[cle] = s.value; change(); }; return s;
+    };
     const cellule = (tr, etiquette, contenu, pleine) => { const td = el('td', pleine ? 'pl' : ''); td.dataset.l = etiquette; td.appendChild(contenu); tr.appendChild(td); return td; };
     const table = (entetes, rempliCorps) => {
       const w = el('div', 'fms-wrap'), t = el('table'), th = el('thead'), r = el('tr');
@@ -213,16 +236,16 @@ h1{font-size:22px;margin:4px 0 10px}
       const dessiner = () => {
         boite.innerHTML = '';
         boite.appendChild(table(['Circuit testé', 'Point de test 1', 'Point de test 2', 'Valeur attendue', 'Valeur mesurée', 'Appareil utilisé', 'Conforme ?'], tb => {
-          d[cle].forEach(l => {
+          d[cle].forEach((l, i) => {
             const tr = el('tr');
-            cellule(tr, 'Circuit testé', champ(l, 'c', bloque1), true); cellule(tr, 'Point de test 1', champ(l, 'p1', bloque1)); cellule(tr, 'Point de test 2', champ(l, 'p2', bloque1));
-            cellule(tr, 'Valeur attendue', champ(l, 'att', bloque1, unite)); cellule(tr, 'Valeur mesurée', champ(l, 'mes', bloque1, unite)); cellule(tr, 'Appareil utilisé', champ(l, 'app', bloque1));
+            cellule(tr, 'Circuit testé', champRapide(d[cle], i, 'c', bloque1, '', [], dessiner), true); cellule(tr, 'Point de test 1', champRapide(d[cle], i, 'p1', bloque1, '', POINTS, dessiner)); cellule(tr, 'Point de test 2', champRapide(d[cle], i, 'p2', bloque1, '', POINTS, dessiner));
+            cellule(tr, 'Valeur attendue', champRapide(d[cle], i, 'att', bloque1, unite, [], dessiner)); cellule(tr, 'Valeur mesurée', champ(l, 'mes', bloque1, unite)); cellule(tr, 'Appareil utilisé', choixListe(l, 'app', bloque1, APPAREILS));
             cellule(tr, 'Conforme ?', choixOui(l, 'ok', bloque1)); tb.appendChild(tr);
           });
         }));
         if (!bloque1) {
-          const plus = el('button', 'fms-add noprint', '+ Ajouter une ligne'); plus.type = 'button'; plus.disabled = d[cle].length >= MAX_LIGNES;
-          plus.onclick = () => { d[cle].push(ligne()); change(); dessiner(); };
+          const plus = el('button', 'fms-add noprint', '+ Ajouter une ligne (comme la précédente)'); plus.type = 'button'; plus.disabled = d[cle].length >= MAX_LIGNES;
+          plus.onclick = () => { const p = d[cle][d[cle].length - 1] || {}, n = ligne(); n.p1 = p.p1 || ''; n.p2 = p.p2 || ''; n.att = p.att || ''; n.app = p.app || ''; d[cle].push(n); change(); dessiner(); };
           const moins = el('button', 'fms-add noprint', 'Retirer la dernière ligne'); moins.type = 'button'; moins.disabled = d[cle].length <= 1;
           moins.onclick = () => { d[cle].pop(); change(); dessiner(); };
           boite.append(plus, moins);
