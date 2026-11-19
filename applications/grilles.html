@@ -849,19 +849,47 @@ function modifie() { majAffichage(); if (!eleve) return; statuts[eleve] = statut
 function enregistrer() {
   clearTimeout(timer); timer = null;
   if (!eleve || !G) return enCours;
-  const c = calcul(cur), corps = { grille_id: G.id, apprenant_id: eleve, formateur_id: EspaceFichiers.uid(), data: cur, total: cur.absent ? null : c.total, note: cur.absent ? null : c.note, maj: new Date().toISOString() };
-  enCours = enCours.then(() => api('/rest/v1/grilles_evaluations?on_conflict=grille_id,apprenant_id', { methode: 'POST', corps, entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' } }))
-    .then(() => { evalExiste = true; etat('Enregistré ✓'); recap(); })
+  const id = eleve, gid = G.id, mien = cur;
+  enCours = enCours.then(async () => {
+    // fusion à 3 voies : on relit la version du serveur (modifiée peut-être depuis un autre appareil)
+    // et on n'y applique que ce qui a changé ici depuis le dernier chargement/enregistrement.
+    let serveur = null;
+    try { const r = await api('/rest/v1/grilles_evaluations?select=data&grille_id=eq.' + gid + '&apprenant_id=eq.' + id); if (r && r[0]) serveur = r[0].data || {}; } catch (e) { /* on enregistre quand même */ }
+    const fusion = serveur ? fusionner(serveur, baseEval, mien) : mien;
+    const c = calcul(fusion), corps = { grille_id: gid, apprenant_id: id, formateur_id: EspaceFichiers.uid(), data: fusion, total: fusion.absent ? null : c.total, note: fusion.absent ? null : c.note, maj: new Date().toISOString() };
+    await api('/rest/v1/grilles_evaluations?on_conflict=grille_id,apprenant_id', { methode: 'POST', corps, entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    baseEval = JSON.parse(JSON.stringify(fusion));
+    if (eleve === id && G && G.id === gid && cur === mien && JSON.stringify(fusion) !== JSON.stringify(mien) && !timer) {
+      cur = Object.assign(blanc(), fusion); cur.lv = Object.assign({}, fusion.lv); cur.photos = arr(fusion.photos);
+      remplirFormulaire(); majAffichage(); statuts[eleve] = statutDe(cur); majOptionEleve(eleve);
+    }
+  }).then(() => { evalExiste = true; etat('Enregistré ✓'); recap(); })
     .catch(e => etat('Enregistrement impossible : ' + confirmerErreur(e), true));
   return enCours;
 }
+let baseEval = {};
+const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function fusionner(serveur, base, local) {
+  const res = JSON.parse(JSON.stringify(serveur)), objet = v => v && typeof v === 'object' && !Array.isArray(v);
+  new Set([...Object.keys(local), ...Object.keys(base || {})]).forEach(k => {
+    const l = local[k], b = (base || {})[k];
+    if (objet(l) && objet(res[k] === undefined ? {} : res[k])) {
+      res[k] = res[k] || {};
+      new Set([...Object.keys(l), ...Object.keys(objet(b) ? b : {})]).forEach(s => {
+        const bs = objet(b) ? b[s] : undefined;
+        if (!egal(l[s], bs)) { if (l[s] === undefined) delete res[k][s]; else res[k][s] = l[s]; }
+      });
+    } else if (!egal(l, b)) { if (l === undefined) delete res[k]; else res[k] = l; }
+  });
+  return res;
+}
 async function choisirEleve(id) {
   await enregistrer(); await enCours;
-  eleve = id || null; cur = blanc(); evalExiste = false;
+  eleve = id || null; cur = blanc(); evalExiste = false; baseEval = JSON.parse(JSON.stringify(cur));
   if (eleve) {
     try {
       const r = await api('/rest/v1/grilles_evaluations?select=data&grille_id=eq.' + G.id + '&apprenant_id=eq.' + eleve);
-      if (r && r[0]) { const d = r[0].data || {}; cur = Object.assign(blanc(), d); cur.lv = Object.assign({}, d.lv); if (Array.isArray(d.levels) && !d.lv) d.levels.forEach((l, i) => { if (CR[i] && l >= 0) cur.lv[CR[i].id] = l; }); delete cur.levels; cur.photos = arr(d.photos); evalExiste = true; }
+      if (r && r[0]) { const d = r[0].data || {}; cur = Object.assign(blanc(), d); cur.lv = Object.assign({}, d.lv); if (Array.isArray(d.levels) && !d.lv) d.levels.forEach((l, i) => { if (CR[i] && l >= 0) cur.lv[CR[i].id] = l; }); delete cur.levels; cur.photos = arr(d.photos); evalExiste = true; baseEval = JSON.parse(JSON.stringify(cur)); }
     } catch (e) { etat('Lecture impossible : ' + confirmerErreur(e), true); }
   }
   etat(eleve ? (evalExiste ? 'Évaluation retrouvée' : 'Nouvelle évaluation') : ''); remplirFormulaire(); majAffichage(); recap(); chargerEmail(); majBarreFiche();
