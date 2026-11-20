@@ -2225,7 +2225,7 @@ const AutoCabin = (() => {
       const led = s.fb.length || (s.sw && s.sw.W) ? `<span class="led" data-led="${esc(s.uid)}"></span>` : '';
       let b = '';
       if (s.move) b = `<button data-press="${esc(s.uid)}" data-how="up" title="Montée">▲</button><button data-press="${esc(s.uid)}" data-how="stop" title="Stop / pas">■</button><button data-press="${esc(s.uid)}" data-how="down" title="Descente">▼</button>`;
-      else if (s.dim) b = `<button data-press="${esc(s.uid)}" data-how="short" title="Appui court : allumer / éteindre">Court</button><button data-hold="${esc(s.uid)}" data-how="longUp" title="Maintenir pour augmenter">▲ maintenir</button><button data-hold="${esc(s.uid)}" data-how="longDown" title="Maintenir pour diminuer">▼ maintenir</button>`;
+      else if (s.dim) b = `<button data-press="${esc(s.uid)}" data-how="short" title="Appui court : allumer / éteindre">Court</button><button data-hold="${esc(s.uid)}" data-how="longUp" title="Maintenir pour augmenter">+ plus</button><button data-hold="${esc(s.uid)}" data-how="longDown" title="Maintenir pour diminuer">− moins</button>`;
       else b = `<button data-press="${esc(s.uid)}" data-how="short">Appuyer</button>`;
       const mode = s.sw ? ({ toggle: 'inversion', on: 'ON', off: 'OFF' })[s.mode] : (s.move ? 'volet' : s.scene ? 'scène' : '');
       const sl = ['level', 'pos'].filter(r => s[r]).map(r => `<label class="small kslider">${r === 'level' ? 'Valeur' : 'Position'}<input type="range" min="0" max="100" step="5" value="50" data-sval="${esc(s.uid)}" data-srole="${r}" aria-label="${r === 'level' ? 'Valeur' : 'Position'} ${esc(s.label)}"></label>`).join('');
@@ -2269,6 +2269,8 @@ const AutoCabin = (() => {
     if (w) { w.hidden = S.mode !== 'apprenti'; w.textContent = T ? traineeName(T) : 'Apprenti non identifié'; }
     $('#projName').textContent = S.project.meta.name;
     $$('#modeSw button').forEach(b => b.classList.toggle('on', b.dataset.m === S.mode));
+    // AJOUT CFA : choix « Programme de l'atelier » pour revenir au programme de démonstration après un import
+    if (!$('#maqSel option[value="demo-atelier"]')) $('#maqSel').insertAdjacentHTML('beforeend', '<option value="demo-atelier">↺ Recharger le programme de l\'atelier</option>');
     $('#maqSel').value = S.settings.maquette;
   }
   const ICON = {
@@ -3506,6 +3508,21 @@ const AutoCabin = (() => {
       if (ds.act === 'settime') { const v = new Date(t.value).getTime(); if (!isNaN(v)) { sim.time = v; save(); } return; }
       if (t.id === 'maqSel') {
         if (t.value === 'perso') { t.value = S.settings.maquette; loadGlbFile(); return; }
+        // AJOUT CFA : la cabine atelier est câblée pour le programme de démonstration. Après l'import d'un
+        // autre projet, changer seulement de cabine laissait le projet importé : aucun bouton ne marchait.
+        const pas = p => JSON.stringify(p.devices.map(d => d.pa).sort());
+        const autre = pas(S.project) !== pas(demoState().project);
+        const demoAtelier = () => {
+          const keep = { mode: S.mode, pin: S.settings.pin, theme: S.settings.theme, poste: S.settings.poste };
+          S = demoState(); S.mode = keep.mode; Object.assign(S.settings, { pin: keep.pin, theme: keep.theme, poste: keep.poste }); sim.time = S.time;
+          switchMaquette('atelier').then(() => { rebuild(); renderAll(); save(); toast('Programme et cabine de l\'atelier rechargés.'); });
+        };
+        if (t.value === 'demo-atelier') {
+          t.value = S.settings.maquette;
+          if (confirm('Recharger le programme et la cabine de l\'atelier ?\n\nLe projet actuel est remplacé : exporte-le avant si tu veux le garder.')) demoAtelier();
+          return;
+        }
+        if (t.value === 'atelier' && autre && confirm('La cabine de l\'atelier est câblée pour le programme de l\'atelier.\n\nOK : recharger aussi le programme de l\'atelier (le projet actuel est remplacé, exporte-le avant si tu veux le garder).\nAnnuler : changer seulement la cabine 3D.')) { demoAtelier(); return; }
         switchMaquette(t.value).then(() => { renderAll(); save(); }); return;
       }
       if (t.id === 'monFilter') { monDirty = true; monitorRender(); }

@@ -835,7 +835,7 @@ const CFA = (() => {
       return pendingHtml() + (c.ok < c.n ? `<div class="card" style="border-color:var(--warn)"><b>${c.n - c.ok} appareil(s) à programmer sur ${c.n}</b><div class="small">Comme sur une vraie installation, un appareil ne fonctionne qu'après le téléchargement de son adresse physique puis de son application.</div><button class="btn sm pri" data-cfa="open" style="margin-top:6px">Programmer les appareils</button></div>` : '');
     }
     let h = `<div class="card"><div class="row between"><b>Programmation ETS (réaliste)</b><label class="small"><input type="checkbox" data-cfa="real" checked> activée</label></div>
-      <div class="small">${c.ok} / ${c.n} appareil(s) à jour. Pour chaque appareil : 1. Programmer l'adresse physique puis appuyer sur son bouton Prog, 2. Programmer l'application. En 3D, clique sur un appareillage pour le retourner et voir son bouton Prog. Après une modification (liaisons, flags, paramètres), reprogramme l'application.</div>
+      <div class="small">${c.ok} / ${c.n} appareil(s) à jour. Pour chaque appareil : 1. Programmer l'adresse physique puis appuyer sur son bouton Prog, 2. Programmer l'application. En 3D, clique sur un appareillage pour le retourner et voir son bouton Prog ; clique sur le tableau pour le voir de près et appuyer sur la touche Prog d'un module. Après une modification (liaisons, flags, paramètres), reprogramme l'application.</div>
       ${ui.isF() ? `<div class="row" style="margin-top:6px"><button class="btn sm" data-cfa="all">Tout programmer (formateur)</button><button class="btn sm danger" data-cfa="factory-all">Tout remettre en sortie d'usine</button></div>` : ''}</div>${pendingHtml()}`;
     // le cadre « ETS attend… » reste en haut ; anchored() garde la fiche en cours au même endroit à l'écran
     h += `<div class="list" style="margin-bottom:12px">${phys.map(rd => { const st = status(sim, rd); return `<div class="card" data-cfacard="${e(rd.pa)}" style="padding:8px 10px;${rd.pa === selPa ? HILITE : ''}"><div class="row between"><span><b>${e(rd.pa)}</b> ${e(rd.dev.name || rd.dev.product || '')}</span>${stBadge(st)}</div>${st.k === 'ok' ? '' : etsButtons(rd)}</div>`; }).join('')}</div>`;
@@ -1031,21 +1031,79 @@ const CFA = (() => {
     if (flip.t >= 1 && flip.dir > 0) flip.dir = 0;            // retourné : la caméra reste libre
     if (flip.t <= 0 && flip.dir < 0) endFlipNow(sc);
   }
+  // ---------------------------------------------------------------- zoom sur le tableau (onglet Programmer)
+  // Un clic sur le tableau rapproche la caméra de la face avant ; on appuie ensuite sur la touche Prog
+  // du bon module (petite touche grise en haut à droite, LED rouge à côté), comme pour les boutons-poussoirs.
+  let zoom = null;
+  const tabRoot = sc => sc.byName.TAB_Atelier || sc.byName.TAB_Cabine || Object.values(sc.byName).find(o => o.userData.knx_type === 'tableau' && /^TAB_[A-Za-z]+$/.test(o.name));
+  const isTab = o => !!o && (o.userData.knx_type === 'module_knx' || o.userData.knx_type === 'tableau');
+  function startZoom(sc) {
+    const t = tabRoot(sc); if (!t) return false;
+    if (flip) endFlipNow(sc);
+    if (sc.mode !== '3d') sc.setMode('3d');
+    const bt = new THREE.Box3().setFromObject(t), st = bt.getSize(new THREE.Vector3());
+    // cadrage sur les modules KNX (touches Prog lisibles) ; à défaut, tout le tableau
+    const mods = Object.values(sc.byName).filter(o => /^MOD_[A-Z]+(_\d+)?$/.test(o.name) && o.visible !== false);
+    const b = mods.length ? mods.reduce((a, o) => a.union(new THREE.Box3().setFromObject(o)), new THREE.Box3()) : bt;
+    const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+    // la face avant est perpendiculaire à l'axe le plus mince du panneau, côté caméra
+    const n = st.x < st.z ? new THREE.Vector3(Math.sign(sc.cam.position.x - c.x) || 1, 0, 0) : new THREE.Vector3(0, 0, Math.sign(sc.cam.position.z - c.z) || 1);
+    const w = n.x ? s.z : s.x, h = s.y, f = Math.tan(sc.cam.fov * Math.PI / 360);
+    const d = Math.max(h / 2 / f, w / 2 / f / Math.max(sc.cam.aspect, 0.3)) * 1.25 + 0.05;
+    zoom = { t: 0, dir: 1, camFrom: sc.cam.position.clone(), tgtFrom: sc.controls.target.clone(), camTo: c.clone().addScaledVector(n, d), tgtTo: c.clone() };
+    const tip = document.getElementById('tip'); if (tip) tip.hidden = true;
+    return true;
+  }
+  function unzoom(sc) { if (!zoom) return; zoom.camTo = sc.cam.position.clone(); zoom.tgtTo = sc.controls.target.clone(); zoom.dir = -1; }
+  function animZoom(sc, S) {
+    if (!zoom) return;
+    if (!progView(S) && zoom.dir >= 0) unzoom(sc);
+    const now = performance.now(); const dt = zoom.last ? Math.min(0.1, (now - zoom.last) / 1000) : 0; zoom.last = now;
+    if (zoom.dir !== 0) {
+      zoom.t = Math.max(0, Math.min(1, zoom.t + zoom.dir * dt / 0.7));
+      const e = zoom.t < 0.5 ? 2 * zoom.t * zoom.t : 1 - Math.pow(-2 * zoom.t + 2, 2) / 2;
+      sc.cam.position.lerpVectors(zoom.camFrom, zoom.camTo, e); sc.controls.target.lerpVectors(zoom.tgtFrom, zoom.tgtTo, e); sc.controls.update();
+    }
+    if (zoom.t >= 1 && zoom.dir > 0) zoom.dir = 0;             // zoomé : la caméra reste libre
+    if (zoom.t <= 0 && zoom.dir < 0) zoom = null;
+  }
+  function progPress(pa, what) {
+    const sim = ui.sim;
+    if (!(sim.voltage(pa) > 0) || sim.fault('device_dead', f => f.pa === pa)) { ui.toast('La LED de programmation ne s\'allume pas.'); return; }
+    const on = !(sim.prog || {})[pa];
+    etsLog(sim, `Appui sur le bouton de programmation ${what} ${pa} : LED ${on ? 'allumée' : 'éteinte'}.`);
+    sim.setProg(pa, on); selPa = pa;
+    ui.renderAll();
+  }
+  // clic dans le tableau : touche Prog d'un module, ou zoom
+  function clickTab(sc, p, S) {
+    const hn = (p.hit && p.hit.name) || '';
+    const m = hn.match(/^(.*?)_(?:TOUCHE_)?PROG$/);
+    if (zoom && zoom.dir >= 0 && m) {
+      const pa = paOfPlate(S, m[1]);
+      if (!pa) { ui.toast('Aucun appareil du projet n\'est associé à ce module : choisis-le dans la fiche de l\'appareil (Programmer › Appareils).', 4000); return true; }
+      progPress(pa, 'du module');
+      return true;
+    }
+    if (!zoom || zoom.dir < 0) {
+      if (startZoom(sc)) ui.toast('Tableau : clique sur la touche Prog du bon module (petite touche grise en haut à droite, la LED rouge à côté s\'allume). Clique à côté du tableau pour revenir à la vue complète.', 6000);
+      return true;
+    }
+    if (p.o.userData.knx_type === 'module_knx') ui.toast('Clique sur la petite touche Prog en haut à droite du module.', 2500);
+    return true;
+  }
+
   // clic en 3D dans l'onglet Programmer : retourne la plaque / appuie sur son bouton Prog
   function click3d(sc, p, S) {
     if (!progView(S)) return false;
+    // tableau : zoom, puis touche Prog de chaque module
+    if (p && p.o && isTab(p.o)) return clickTab(sc, p, S);
+    if (zoom && zoom.dir >= 0) { unzoom(sc); return true; } // clic à côté du tableau : retour à la vue complète
     // clic à côté de la plaque retournée : elle se remet en place et la vue complète revient
     if (flip && flip.dir >= 0 && (!p || !p.o || p.o !== flip.obj)) { unflip(sc); return true; }
     if (!p || !p.o || p.o.userData.knx_type !== 'bouton_poussoir') return false;
     const pa = paOfPlate(S, p.o.name);
-    if (p.hit && p.hit.name === 'CFA_PROG_BTN' && pa) {
-      const sim = ui.sim;
-      if (!(sim.voltage(pa) > 0) || sim.fault('device_dead', f => f.pa === pa)) { ui.toast('La LED de programmation ne s\'allume pas.'); return true; }
-      const on = !(sim.prog || {})[pa];
-      etsLog(sim, `Appui sur le bouton de programmation de l'appareillage ${pa} : LED ${on ? 'allumée' : 'éteinte'}.`);
-      sim.setProg(pa, on);
-      ui.renderAll(); return true;
-    }
+    if (p.hit && p.hit.name === 'CFA_PROG_BTN' && pa) { progPress(pa, 'de l\'appareillage'); return true; }
     if (p.hit && /^CFA_/.test(p.hit.name)) return true;
     if (pa) selPa = pa;
     startFlip(sc, S, p.o); ui.renderAll();
@@ -1491,6 +1549,7 @@ const CFA = (() => {
     greyLamps(sc);
     walls(sc);
     animFlip(sc, S);
+    animZoom(sc, S);
     const pa = selPa && S.ui.nav === 'programmer' && !(flip && paOfPlate(S, flip.obj.name) === selPa) ? selPa : null;
     const name = pa && S.cfg.devAssoc[pa]; const obj = name && sc.byName[name];
     if (!obj || obj.visible === false) { if (haloMesh) haloMesh.visible = false; return; }
