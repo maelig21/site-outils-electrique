@@ -209,8 +209,17 @@ function fichierACorriger(ex) {
   const logiciel = ex.techno === 'logo' ? 'LOGO!Soft Comfort' : 'Zelio Soft';
   return `<p class="hors-impression note" style="margin:8px 0"><b>Programme à corriger :</b> <a class="petit" style="display:inline-block;text-decoration:none;padding:3px 9px;border:1px solid #003566;border-radius:6px;color:#003566" href="../documents/exercices-a-corriger/${esc(ex.id)}.${ext}" download>Télécharger le fichier .${ext} (à ouvrir dans ${logiciel})</a></p>`;
 }
+// KNX : matériel installé (à insérer dans ETS avec la bonne référence) et test dans la maquette
+function materielKnx(ex) {
+  if (ex.techno !== 'knx' || !ex.materiel) return '';
+  return tableau({ titre: 'Matériel installé (à insérer dans ETS depuis le catalogue)', entetes: ['Adresse physique', 'Rôle', 'Fabricant', 'Nom dans le catalogue ETS', 'Référence'],
+    lignes: ex.materiel.map(a => [a.pa, a.role, a.fab, a.nom, a.ref]) }) +
+    `<p class="hors-impression note" style="margin:4px 0">Dans ETS, cherche la <b>référence</b> dans le catalogue. Un autre appareil ne pourra pas être programmé dans la maquette.
+    <button type="button" class="petit" data-knx="${esc(ex.id)}">Tester dans la maquette KNX</button></p>`;
+}
 function schemaCablage(ex) {
-  if (ex.techno === 'knx' || !ex.es || !ex.es.entrees.length) return '';
+  if (ex.techno === 'knx') return materielKnx(ex);
+  if (!ex.es || !ex.es.entrees.length) return '';
   return fichierACorriger(ex) + `<p style="margin:10px 0 2px;font-weight:700;font-size:13.5px">Schéma de l'installation</p><div class="dessin">${SchemasExercices.cablage(ex)}</div>
     <p class="hors-impression note" style="margin:4px 0">Schéma de câblage à charger dans la maquette : <button type="button" class="petit" data-edit="${esc(ex.id)}">Ouvrir dans l'éditeur de schémas</button>
     <button type="button" class="petit" data-schema="${esc(ex.id)}">Télécharger le schéma</button>
@@ -226,6 +235,14 @@ function dessinProgramme(ex) {
   return `<p style="margin:2px 0;font-weight:700;font-size:13.5px">Programme à obtenir ${ex.techno === 'logo' ? '(logigramme LOGO!)' : '(langage à contacts Zelio)'}</p><div class="dessin">${d}</div>`;
 }
 document.addEventListener('click', e => {
+  const k = e.target.closest('[data-knx]');
+  if (k) {
+    const ex = EX.find(x => x.id === k.dataset.knx); if (!ex) return;
+    const exo = { id: ex.id, titre: ex.titre, contexte: ex.contexte, consignes: ex.consignes, criteres: ex.criteres, tableaux: ex.tableaux, materiel: ex.materiel };
+    try { localStorage.setItem('knx:exercice', JSON.stringify({ exo, t: Date.now() })); } catch (err) { /* stockage indisponible */ }
+    if (window.top !== window) { try { window.top.location.hash = '#knx'; return; } catch (err) { /* page externe */ } }
+    window.open('maquette-knx.html', '_blank'); return;
+  }
   const b = e.target.closest('[data-box],[data-schema],[data-edit]'); if (!b) return;
   const ex = EX.find(x => x.id === (b.dataset.box || b.dataset.schema || b.dataset.edit)); if (!ex) return;
   if (b.dataset.schema || b.dataset.edit) {

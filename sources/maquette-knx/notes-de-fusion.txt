@@ -91,6 +91,17 @@ par le commentaire « AJOUT CFA » (rechercher ce texte pour les retrouver).
      volet, S2 → BSO, S3 → chauffage) : S.cfg.assoc est imposé, l'apprenti programme la bonne sortie.
    - Cabine adaptée au projet : câblage selon le programme (associations existantes).
 
+9. EXERCICES KNX DE LA BIBLIOTHÈQUE (page Exercices › « Tester dans la maquette KNX »)
+   - Le matériel de chaque exercice (sources/exercices/donnees.js, MATERIEL_KNX : adresse, rôle,
+     fabricant, nom dans le catalogue ETS, référence) est transmis par localStorage « knx:exercice ».
+   - La maquette construit une cabine avec ces appareils (appareils simulés marqués exo:true),
+     ouvre Programmer et affiche la carte « Exercice : matériel installé ». Clic sur une plaque ou
+     un module : rappel de la référence à insérer dans ETS.
+   - Après l'import du .knxproj, l'exercice reste actif (S.cfg.exoKnx) : un appareil d'une autre
+     référence (ou à une adresse non prévue) refuse le téléchargement de l'application.
+   - « ↺ Recharger le programme de l'atelier » (menu des cabines) quitte l'exercice.
+   - Programmer : un clic sur le tableau zoome sur les modules ; on appuie sur la touche Prog du module.
+
 POUR REPORTER CES AJOUTS DANS UNE NOUVELLE VERSION DU COLLÈGUE
    - Copier le bloc « const CFA = (() => { … })(); » (juste avant l'interface).
    - Refaire les points d'accroche « AJOUT CFA » :

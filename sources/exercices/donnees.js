@@ -578,5 +578,30 @@
     aide: ['Un télégramme qui **part** mais qu\'aucun appareil ne **reçoit** : regarde l\'adresse de groupe et le flag W du destinataire.', 'Un appareil remplacé n\'a pas l\'adresse physique ni l\'application du projet.'],
     corrige: ['1. **Détecteur non associé** à l\'actionneur (adresse de groupe absente ou flag W manquant côté actionneur). Moniteur : le télégramme de présence part-il ? À quelle adresse ? Correction : associer l\'adresse et vérifier les flags.', '2. **Priorité d\'alarme non réglée** dans l\'actionneur de store, ou objet Alarme non associé. Moniteur : l\'alarme 1/1/1 passe-t-elle ? Correction : associer l\'objet et activer la priorité.', '3. **Contact de fenêtre mal associé** (autre adresse ou DPT 1.001 au lieu de 1.019) ou polarité inversée dans le paramétrage du thermostat. Correction : adresse et DPT du contact, polarité.', '4. **Appareil remplacé non reprogrammé** : lui attribuer l\'**adresse physique** du projet puis télécharger l\'**application** et les adresses de groupe.', '5. **Actionneur de la salle de vente absent de la scène** (objet Scène non associé à 5/0/1, ou valeur de la scène 2 non réglée). Moniteur : l\'actionneur reçoit-il le numéro de scène ? Correction : associer l\'objet et régler les valeurs.', 'Ordre conseillé (du plus simple au plus long) : 4, 1, 2, 5, 3.'] }));
 
+  // ---- KNX : matériel installé dans la maquette pour chaque exercice (références du catalogue ETS du CFA :
+  // nom affiché dans ETS + référence de commande, relevés dans les projets ETS de l'atelier).
+  // type : actionneur | variateur | volets | poussoir ; voies / touches : pour dessiner la cabine.
+  const M = {
+    minibox: { fab: 'Zennio', nom: 'MINiBOX 40 v3', ref: 'ZIOMN40V3', type: 'actionneur', voies: 4 },
+    diminbox: { fab: 'Zennio', nom: 'DIMinBOX DX2', ref: 'ZDI-DBDX2', type: 'variateur', voies: 2 },
+    txa624c: { fab: 'Hager', nom: '4-fold blind/shutter actuator 6A 230V AC', ref: 'TXA624C', type: 'volets', voies: 4 },
+    celiane4: { fab: 'Legrand', nom: 'command 4 push Arteor/Celiane', ref: '067571', type: 'poussoir', touches: 4 },
+    touch4: { fab: 'Legrand', nom: 'KNX-Touch control command 4 push Celiane-White', ref: '067572', type: 'poussoir', touches: 4 },
+    mosaic4: { fab: 'Legrand', nom: 'command 4 push with label display Mosaic', ref: '078491', type: 'poussoir', touches: 4 },
+    mosaicVolets: { fab: 'Legrand', nom: 'command 4 push Mosaic - 2 covers', ref: '078496', type: 'poussoir', touches: 4 },
+  };
+  const app = (pa, m, role) => Object.assign({ pa, role }, M[m]);
+  const MATERIEL_KNX = {
+    'knx-eclairage': [app('1.1.1', 'minibox', 'Actionneur de l\'éclairage'), app('1.1.2', 'celiane4', 'Poussoir avec voyant')],
+    'knx-va-et-vient': [app('1.1.1', 'minibox', 'Actionneur du couloir'), app('1.1.2', 'mosaic4', 'Poussoir côté 1'), app('1.1.3', 'mosaic4', 'Poussoir côté 2')],
+    'knx-variation': [app('1.1.1', 'diminbox', 'Variateur du salon'), app('1.1.2', 'celiane4', 'Poussoir du salon')],
+    'knx-volet': [app('1.1.1', 'txa624c', 'Actionneur de volet roulant'), app('1.1.2', 'mosaicVolets', 'Poussoir « montée »'), app('1.1.3', 'mosaicVolets', 'Poussoir « descente »')],
+    'knx-corriger': [app('1.1.1', 'minibox', 'Actionneur de l\'éclairage'), app('1.1.2', 'celiane4', 'Poussoir avec voyant')],
+    'knx-centralise': [app('1.1.1', 'minibox', 'Actionneur 4 sorties (salon, cuisine)'), app('1.1.2', 'mosaic4', 'Poussoir du salon'), app('1.1.3', 'mosaic4', 'Poussoir de la cuisine'), app('1.1.4', 'touch4', 'Poussoir central « Tout éteindre »')],
+    'knx-corriger-variateur': [app('1.1.1', 'diminbox', 'Variateur'), app('1.1.2', 'mosaic4', 'Poussoir')],
+    'knx-scene': [app('1.1.1', 'touch4', 'Poussoir de scène'), app('1.1.2', 'diminbox', 'Variateur du salon'), app('1.1.3', 'txa624c', 'Actionneur de volet')],
+  };
+  for (const ex of liste) if (MATERIEL_KNX[ex.id]) ex.materiel = MATERIEL_KNX[ex.id];
+
   global.EXERCICES = liste;
 })(window);

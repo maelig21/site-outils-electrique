@@ -1113,6 +1113,7 @@ const KnxCatalog = (() => {
     { brand: 'Hager', ref: 'TXA207C', name: 'Module 10 sorties 16 A', type: 'switch', outs: 10, mods: 6, rx: /TXA\s?207/i },
     { brand: 'Hager', ref: 'TXA223', name: 'Module 4 sorties volets roulants', type: 'shutters', outs: 4, mods: 4, rx: /TXA\s?223/i },
     { brand: 'Hager', ref: 'TXA224', name: 'Module 4 sorties stores', type: 'shutters', bso: true, outs: 4, mods: 4, rx: /TXA\s?224/i },
+    { brand: 'Hager', ref: 'TXA624C', name: 'Actionneur 4 volets / stores 6 A', type: 'shutters', outs: 4, mods: 4, rx: /TXA\s?624/i }, // AJOUT CFA
     // ---- Schneider Electric (SpaceLogic KNX, ex-Merten)
     { brand: 'Schneider', ref: 'MTN647593', name: 'Actionneur REG-K/4x230/16 à commande manuelle', type: 'switch', outs: 4, mods: 4, rx: /MTN6475|REG-K\/4x230\/16/i },
     { brand: 'Schneider', ref: 'MTN649212', name: 'Actionneur REG-K/12x230/10 à commande manuelle', type: 'switch', outs: 12, mods: 6, rx: /MTN649212|REG-K\/12x230\/10/i },
@@ -3207,12 +3208,15 @@ const AutoCabin = (() => {
     busy = true;
     try {
       const p = await KnxParse.parse(await file.arrayBuffer(), { progress: m => { prog.textContent = m; } });
+      const exoK = S.cfg.exoKnx, exoT = S.cfg.exercise; // AJOUT CFA : l'exercice KNX en cours reste actif après l'import
       S.project = p; S.cfg.assoc = {}; S.cfg.devAssoc = {}; S.cfg.maq = {}; S.cfg.sabotage = []; S.cfg.libId = null; S.cfg.diffStart = null; S.cfg.senderModes = {}; S.cfg.loadParams = {}; S.cfg.faults = []; S.cfg.answers = []; S.cfg.results = null;
       S.cfg.exercise = { title: p.meta.name, consigne: '', tests: [] };
-      S.ui.dev = null; S.ui.nav = 'verifier'; monRows.length = 0; sim.resetStates && sim.rt && sim.resetStates();
+      if (exoK) { S.cfg.exoKnx = exoK; S.cfg.exercise = exoT; } // AJOUT CFA
+      S.ui.dev = null; S.ui.nav = exoK ? 'programmer' : 'verifier'; monRows.length = 0; sim.resetStates && sim.rt && sim.resetStates();
       rebuild();
       S.settings.maquette = 'auto'; S.cfg.maq = {}; scene3d.loadAuto(true); autoModules(); renderAll(); save();
       toast(`${p.meta.name} importé : ${p.devices.length} appareils, ${Object.keys(p.gas).length} adresses.`, 4000);
+      if (exoK) { const pb = CFA.exoProblems(S); if (pb.length) setTimeout(() => toast(`Exercice : ${pb.join(' · ')}`, 9000), 4200); } // AJOUT CFA
     } catch (e) {
       toast(e.message || 'Fichier illisible.', 6000);
     } finally { busy = false; $('#loading').hidden = true; prog.textContent = 'Chargement de la maquette…'; }
@@ -3739,6 +3743,41 @@ const AutoCabin = (() => {
     let seenTour = false; try { seenTour = !!localStorage.getItem('knxsim:tour2'); } catch (e) { seenTour = true; }
     if (!seenTour) setTimeout(() => tour(0), 900);
     if (window.claude && window.claude.use) claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
+    // AJOUT CFA : exercice envoyé par la page Exercices (au démarrage, puis à chaque envoi)
+    checkKnxExo();
+    window.addEventListener('storage', e => { if (e.key === KNX_EXO && e.newValue) checkKnxExo(); });
+    window.addEventListener('focus', checkKnxExo);
+  }
+
+  // ---------------------------------------------------------------- AJOUT CFA : exercice KNX de la bibliothèque
+  // La maquette reçoit le matériel de l'exercice (références du catalogue ETS) : la cabine est construite avec ces
+  // appareils, en attendant l'import du projet ETS de l'apprenti. Un appareil d'une autre référence ne se programme pas.
+  const KNX_EXO = 'knx:exercice';
+  function checkKnxExo() {
+    let t = null; try { t = JSON.parse(localStorage.getItem(KNX_EXO)); } catch (e) { return; }
+    if (!t || !t.exo || !t.exo.materiel || Date.now() - (t.t || 0) > 10 * 60 * 1000) return;
+    try { localStorage.removeItem(KNX_EXO); } catch (e) { /* stockage indisponible */ }
+    if (busy) return;
+    if (!confirm(`Charger l'exercice « ${t.exo.titre} » dans la maquette ?\n\nLe projet actuel est remplacé (exporte-le avant si tu veux le garder).`)) return;
+    loadKnxExo(t.exo);
+  }
+  function loadKnxExo(exo) {
+    const nb = n => Array.from({ length: n }, (_, i) => i);
+    const devices = exo.materiel.map(a => {
+      const cfg = a.type === 'poussoir'
+        ? { type: 'bouton', chans: nb(a.touches || 4).map(i => ({ label: `Touche ${i + 1}`, kind: 'switch', ga: {} })) }
+        : { type: 'actionneur', chans: nb(a.voies || 1).map(i => ({ label: `${a.type === 'volets' ? 'Volet' : 'Sortie'} ${i + 1}`, kind: a.type === 'variateur' ? 'dimmer' : a.type === 'volets' ? 'shutter' : 'switch', ga: {} })) };
+      return { id: a.pa, pa: a.pa, name: a.role, product: a.nom, manufacturer: a.fab, order: a.ref, hardware: '', objects: [], params: [], src: 'sim', exo: true, cfg };
+    });
+    const txt = s => String(s || '').replace(/\*\*/g, '');
+    S.project = { meta: { name: exo.titre, ets: '', tool: '' }, gas: {}, ranges: Array.isArray(S.project.ranges) ? [] : {}, devices, rooms: [] };
+    Object.assign(S.cfg, { assoc: {}, devAssoc: {}, maq: {}, sabotage: [], libId: null, diffStart: null, senderModes: {}, loadParams: {}, faults: [], answers: [], results: null, cfaProg: {}, cfaReal: false });
+    S.cfg.exercise = { title: exo.titre, consigne: [txt(exo.contexte), '', ...(exo.consignes || []).map((c, i) => `${i + 1}. ${txt(c)}`), '', 'Matériel installé (à insérer dans ETS) :', ...exo.materiel.map(a => `${a.pa} – ${a.role} : ${a.fab} ${a.nom} (réf. ${a.ref})`)].join('\n'), tests: [] };
+    S.cfg.exoKnx = { id: exo.id, titre: exo.titre, materiel: exo.materiel };
+    S.ui.dev = null; S.ui.nav = 'programmer'; monRows.length = 0;
+    rebuild();
+    S.settings.maquette = 'auto'; scene3d.loadAuto(true); autoModules(); renderAll(); save();
+    toast(`Exercice « ${exo.titre} » chargé. Crée le projet dans ETS avec le matériel indiqué, puis importe-le (Ouvrir un projet ETS).`, 7000);
   }
   window.addEventListener('DOMContentLoaded', start);
 })();

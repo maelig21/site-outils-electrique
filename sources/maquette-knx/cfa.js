@@ -778,6 +778,12 @@ const CFA = (() => {
   }
   function progApp(pa) {
     const sim = ui.sim, rd = sim.rt.devices.find(d => d.pa === pa); if (!rd || busyApp) return;
+    // exercice : l'appareil installé à cette adresse a une référence imposée
+    if (exoOf(ui.getS())) {
+      const att = exoAtt(ui.getS(), pa);
+      if (!att) { ui.toast(`ETS : aucun appareil ne répond à l'adresse ${pa}. Cet appareil n'est pas installé dans la maquette de l'exercice.`, 6000); etsLog(sim, `Téléchargement impossible : aucun appareil à l'adresse ${pa}.`); return; }
+      if (normRef(rd.dev.order) !== normRef(att.ref)) { ui.toast(`ETS : type d'appareil différent à l'adresse ${pa}. Appareil installé : ${attTxt(att)}. Ton projet contient : ${rd.dev.manufacturer || ''} ${rd.dev.product || ''} (réf. ${rd.dev.order || '?'}). Téléchargement refusé : remplace-le dans ETS.`, 9000); etsLog(sim, `Téléchargement refusé : type d'appareil différent à l'adresse ${pa} (installé : réf. ${att.ref}).`); return; }
+    }
     const holders = sim.rt.devices.filter(d => isPhys(d) && slot(sim, d.pa).addr === pa && !sim.fault('device_off', f => f.pa === d.pa) && !sim.fault('device_dead', f => f.pa === d.pa));
     if (!holders.length) { ui.toast(`ETS : aucun appareil ne répond à l'adresse ${pa}. Programme d'abord l'adresse physique.`, 5000); etsLog(sim, `Téléchargement impossible : aucun appareil à l'adresse ${pa}.`); return; }
     if (holders.length > 1) { ui.toast(`ETS : plusieurs appareils répondent à ${pa} (adresse en double).`, 5000); etsLog(sim, `Téléchargement impossible : adresse ${pa} en double.`); return; }
@@ -823,6 +829,32 @@ const CFA = (() => {
     return `<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:6px"><div class="small">Programmation : ${stBadge(st)}</div><div class="row" style="margin-top:6px"><button class="btn sm" data-act="bus-prog" data-pa="${ui.esc(rd.pa)}">Bouton Prog${on ? ' (LED allumée)' : ''}</button></div></div>`;
   }
   // bandeau en tête du panneau
+  // ---------------------------------------------------------------- exercice KNX : matériel installé
+  // Le matériel de l'exercice est celui « posé » dans la maquette : le projet ETS doit utiliser les mêmes références.
+  const normRef = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const exoOf = S => (S && S.cfg && S.cfg.exoKnx) || null;
+  const exoAtt = (S, pa) => { const X = exoOf(S); return X ? X.materiel.find(a => a.pa === pa) || null : null; };
+  const attTxt = a => `${a.fab} ${a.nom} (réf. ${a.ref})`;
+  // état de chaque appareil attendu par rapport au projet importé
+  function exoState(S, a) {
+    const d = S.project.devices.find(x => x.pa === a.pa);
+    if (!d || d.exo) return { k: 'attente', txt: 'pas encore dans le projet' };
+    return normRef(d.order) === normRef(a.ref) ? { k: 'ok', txt: 'bonne référence' } : { k: 'ko', txt: `mauvais appareil dans le projet : ${d.manufacturer || ''} ${d.product || ''} (réf. ${d.order || '?'})` };
+  }
+  function exoProblems(S) {
+    const X = exoOf(S); if (!X) return [];
+    const out = X.materiel.map(a => ({ a, st: exoState(S, a) })).filter(x => x.st.k !== 'ok').map(x => x.st.k === 'ko' ? `${x.a.pa} : ${x.st.txt}, il faut ${attTxt(x.a)}` : `${x.a.pa} absent du projet (${attTxt(x.a)})`);
+    for (const d of S.project.devices) if (!d.exo && /^\d+\.\d+\.\d+$/.test(d.pa) && !X.materiel.some(a => a.pa === d.pa)) out.push(`${d.pa} n'existe pas dans la maquette`);
+    return out;
+  }
+  function exoCard(S) {
+    const X = exoOf(S), e = ui.esc; if (!X || S.ui.nav !== 'programmer') return '';
+    const col = { ok: 'var(--ok,#1E7D3A)', ko: 'var(--err,#B3261E)', attente: 'var(--text-2,#5B666C)' };
+    const rows = X.materiel.map(a => { const st = exoState(S, a); return `<tr><td><b>${e(a.pa)}</b></td><td>${e(a.role)}</td><td>${e(a.fab)} – ${e(a.nom)}<br><b>réf. ${e(a.ref)}</b></td><td style="color:${col[st.k]}">${e(st.txt)}</td></tr>`; }).join('');
+    return `<div class="card" style="margin-bottom:10px"><b>Exercice : ${e(X.titre)}</b><div class="muted small" style="margin:2px 0 6px">Matériel installé dans la maquette. Dans ETS, insère chaque appareil depuis le catalogue avec <b>cette référence</b> et cette adresse physique, puis importe ton projet. Un autre appareil ne pourra pas être programmé. En 3D, clique sur un appareil pour revoir sa référence.</div>
+      <table class="small" style="width:100%;border-collapse:collapse"><tbody>${rows}</tbody></table></div>`;
+  }
+
   function panelTop(S) {
     const sim = ui.sim, e = ui.esc; if (!sim.rt) return '';
     const isList = S.ui.nav === 'programmer' && (S.ui.projTab || 'appareils') === 'appareils' && !S.ui.dev;
@@ -1043,7 +1075,7 @@ const CFA = (() => {
     if (sc.mode !== '3d') sc.setMode('3d');
     const bt = new THREE.Box3().setFromObject(t), st = bt.getSize(new THREE.Vector3());
     // cadrage sur les modules KNX (touches Prog lisibles) ; à défaut, tout le tableau
-    const mods = Object.values(sc.byName).filter(o => /^MOD_[A-Z]+(_\d+)?$/.test(o.name) && o.visible !== false);
+    const mods = Object.values(sc.byName).filter(o => /^MOD_/.test(o.name) && o.userData.knx_type && o.visible !== false); // corps des modules (pas leurs pièces)
     const b = mods.length ? mods.reduce((a, o) => a.union(new THREE.Box3().setFromObject(o)), new THREE.Box3()) : bt;
     const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
     // la face avant est perpendiculaire à l'axe le plus mince du panneau, côté caméra
@@ -1089,7 +1121,10 @@ const CFA = (() => {
       if (startZoom(sc)) ui.toast('Tableau : clique sur la touche Prog du bon module (petite touche grise en haut à droite, la LED rouge à côté s\'allume). Clique à côté du tableau pour revenir à la vue complète.', 6000);
       return true;
     }
-    if (p.o.userData.knx_type === 'module_knx') ui.toast('Clique sur la petite touche Prog en haut à droite du module.', 2500);
+    if (p.o.userData.knx_type === 'module_knx') {
+      const pa = paOfPlate(S, p.o.name), att = pa && exoAtt(S, pa);
+      ui.toast(att ? `${pa} – ${att.role}. Dans ETS : ${attTxt(att)}. Pour la programmation, clique sur sa petite touche Prog (en haut à droite du module).` : 'Clique sur la petite touche Prog en haut à droite du module.', att ? 8000 : 2500);
+    }
     return true;
   }
 
@@ -1107,6 +1142,8 @@ const CFA = (() => {
     if (p.hit && /^CFA_/.test(p.hit.name)) return true;
     if (pa) selPa = pa;
     startFlip(sc, S, p.o); ui.renderAll();
+    const att = pa && exoAtt(S, pa); // exercice : référence à insérer dans ETS
+    if (att && (!flip || flip.dir > 0)) { ui.toast(`${pa} – ${att.role}. Dans ETS : ${attTxt(att)}. Clique sur le bouton rouge PROG pour la programmation, à côté pour revenir.`, 8000); return true; }
     if (!flip || flip.dir > 0) ui.toast("Arrière de l'appareillage : clique sur le bouton rouge PROG. La LED rouge à côté s'allume en mode programmation. Clique à côté de la plaque pour revenir à la vue complète.", 5000);
     return true;
   }
@@ -1582,5 +1619,5 @@ const CFA = (() => {
     fns.sim.on((ev, x) => { if (ev === 'object' && x && x.rd && x.rd.kind === 'actionneur' && !fns.sim.silent) for (const c of x.rd.chans) if (c.objs.includes(x.o)) lastRx[c.uid] = performance.now(); });
   }
   const noTip = p => !!(flip && p && p.o === flip.obj);
-  return { attach, halo, click3d, progView, noTip, senderGa, _debug: () => ({ sc: lastSc, flip, ui, AMB }), panelTop: S => (S.ui.nav === 'ambiance' && ui ? ambianceHtml() : '') + (ui && S.ui.nav === 'programmer' && (S.ui.projTab === 'maquette' || S.ui.dev) && S.settings.maquette === 'atelier' ? cablageNote() : '') + panelTop(S), deviceHtml, keyHtml, busHtml, busBadge, progHtml, lgParamsFromEts, status: (rd) => ui && status(ui.sim, rd) };
+  return { attach, halo, click3d, progView, noTip, senderGa, exoProblems, _debug: () => ({ sc: lastSc, flip, ui, AMB }), panelTop: S => (ui ? exoCard(S) : '') + (S.ui.nav === 'ambiance' && ui ? ambianceHtml() : '') +(ui && S.ui.nav === 'programmer' && (S.ui.projTab === 'maquette' || S.ui.dev) && S.settings.maquette === 'atelier' ? cablageNote() : '') + panelTop(S), deviceHtml, keyHtml, busHtml, busBadge, progHtml, lgParamsFromEts, status: (rd) => ui && status(ui.sim, rd) };
 })();
