@@ -1,10 +1,12 @@
-// « Mot de passe oublié » des formateurs (fonction Vercel) : envoie par mail un lien à usage unique pour choisir un nouveau mot de passe.
-// Réservé aux comptes formateur (l'identifiant d'un formateur est son adresse e-mail). La réponse est toujours la même, que le compte existe ou non.
+// « Mot de passe oublié » (fonction Vercel) : envoie par mail un lien à usage unique pour choisir un nouveau mot de passe.
+// Formateurs : ils donnent leur adresse e-mail. Apprenants : ils donnent leur identifiant ; le mail part à l'adresse que le formateur
+// a enregistrée pour eux (table apprenants_mails), sinon rien n'est envoyé. La réponse est toujours la même, que le compte existe ou non.
 // Variables d'environnement Vercel : SUPABASE_SERVICE_ROLE_KEY (déjà utilisée par comptes.js), RESEND_API_KEY et MAIL_EXPEDITEUR (déjà utilisées pour les mails de grilles).
 // Le lien (https://mev-formation.fr/?reinit=…) contient le jeton de récupération ; la page « Mon espace » l'échange contre une session au moment où la personne valide son nouveau mot de passe.
 const SB = process.env.SUPABASE_URL || 'https://rbawulhabkujhwqysfwl.supabase.co';
 const CLE = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SITE = process.env.SITE_URL || 'https://mev-formation.fr';
+const DOMAINE = '@apprenants.example.com';           // même valeur dans api/comptes.js et sources/accueil/espace.js
 
 class Refus extends Error { constructor(msg, code) { super(msg); this.code = code || 400; } }
 
@@ -24,22 +26,34 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') throw new Refus('méthode non autorisée', 405);
     if (!CLE || !process.env.RESEND_API_KEY || !process.env.MAIL_EXPEDITEUR) throw new Refus('envoi de mail non configuré : variables SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY et MAIL_EXPEDITEUR à renseigner dans Vercel', 503);
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-    const email = String(b.email || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) throw new Refus('adresse e-mail invalide');
-    const derniere = recents.get(email);
+    // formateur : son adresse e-mail ; apprenant : son identifiant (prenom.nom), le lien part à l'adresse enregistrée par le formateur
+    const saisie = String(b.identifiant || b.email || '').trim().toLowerCase();
+    const estFormateur = saisie.includes('@');
+    if (estFormateur ? (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(saisie) || saisie.length > 120) : !/^[a-z0-9.-]{3,60}$/.test(saisie)) throw new Refus(estFormateur ? 'adresse e-mail invalide' : 'identifiant invalide (de la forme prenom.nom)');
+    const derniere = recents.get(saisie);
     if (derniere && Date.now() - derniere < 60000) return repondre(200, { ok: true });
-    recents.set(email, Date.now());
+    recents.set(saisie, Date.now());
 
     try {
-      const p = await sb('/rest/v1/profils?select=id,nom_affiche&role=eq.formateur&identifiant=eq.' + encodeURIComponent(email));
+      let p, compte, email;            // compte : adresse du compte Supabase ; email : où part le mail
+      if (estFormateur) {
+        p = await sb('/rest/v1/profils?select=id,nom_affiche&role=eq.formateur&identifiant=eq.' + encodeURIComponent(saisie));
+        compte = email = saisie;
+      } else {
+        p = await sb('/rest/v1/profils?select=id,nom_affiche&role=eq.apprenant&identifiant=eq.' + encodeURIComponent(saisie));
+        const m = p && p[0] ? await sb('/rest/v1/apprenants_mails?select=email&apprenant_id=eq.' + p[0].id) : null;
+        email = m && m[0] && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m[0].email) ? m[0].email : null;
+        compte = saisie + DOMAINE;
+        if (!email) p = null;          // pas d'adresse enregistrée : seul le formateur peut donner un nouveau mot de passe
+      }
       if (p && p[0]) {
-        const l = await sb('/auth/v1/admin/generate_link', { methode: 'POST', corps: { type: 'recovery', email } });
+        const l = await sb('/auth/v1/admin/generate_link', { methode: 'POST', corps: { type: 'recovery', email: compte } });
         const jeton = l && (l.hashed_token || (l.properties && l.properties.hashed_token));
         if (!jeton) throw new Error('jeton de récupération absent');
         const lien = SITE + '/?reinit=' + encodeURIComponent(jeton);
         const html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1b1b1b;max-width:560px">'
           + '<p>Bonjour ' + echap(p[0].nom_affiche) + ',</p>'
-          + '<p>Vous avez demandé à choisir un nouveau mot de passe pour votre compte formateur du site MEV.</p>'
+          + '<p>Vous avez demandé à choisir un nouveau mot de passe pour votre compte ' + (estFormateur ? 'formateur' : '<b>' + echap(saisie) + '</b>') + ' du site MEV.</p>'
           + '<p style="margin:18px 0"><a href="' + echap(lien) + '" style="background:#1565C0;color:#fff;padding:11px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Choisir un nouveau mot de passe</a></p>'
           + '<p>Ce lien est valable environ une heure et ne fonctionne qu\'une seule fois. Si le bouton ne marche pas, copiez cette adresse dans votre navigateur :<br><span style="font-size:13px;word-break:break-all">' + echap(lien) + '</span></p>'
           + '<p>Si vous n\'êtes pas à l\'origine de cette demande, ignorez simplement ce message : votre mot de passe actuel reste valable.</p></div>';

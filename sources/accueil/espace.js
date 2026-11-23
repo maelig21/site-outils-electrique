@@ -56,7 +56,10 @@
     try {
       const r = await brut('/auth/v1/token?grant_type=password', { methode: 'POST', corps: { email, password: mdp }, sansJeton: true });
       garder({ access_token: r.access_token, refresh_token: r.refresh_token, expires_at: r.expires_at, user: r.user });
-    } catch (e) { throw new Error(/invalid login|credentials/i.test(e.message) ? 'Identifiant ou mot de passe incorrect.' : e.message); }
+    } catch (e) {
+      if (/rate limit|too many|429/i.test(e.message)) throw new Error('Trop d\'essais de connexion depuis ce réseau (toute la classe passe par la même connexion). Attendez quelques minutes, puis réessayez avec le bon mot de passe.');
+      throw new Error(/invalid login|credentials/i.test(e.message) ? 'Identifiant ou mot de passe incorrect.' : e.message);
+    }
     await chargerProfil();
   }
   async function chargerProfil() {
@@ -214,7 +217,7 @@
           <label>Mot de passe<input id="e-mdp1" type="password" autocomplete="current-password" required></label>
           <button class="e-btn principal" type="submit">Se connecter</button>
         </form>
-        <p class="espace-note"><a href="#espace" id="e-oubli">Mot de passe oublié ?</a> (formateurs : un lien pour en choisir un nouveau vous est envoyé par mail ; apprenants : demandez-le à votre formateur)</p>
+        <p class="espace-note"><a href="#espace" id="e-oubli">Mot de passe oublié ?</a> (un lien pour en choisir un nouveau est envoyé par mail)</p>
         <p class="espace-note">Vous êtes formateur et n'avez pas de compte ? <a href="#espace" id="e-inscrire">Créer un compte formateur</a></p>
         <div id="espace-msg" class="espace-msg"></div>
       </div>`;
@@ -223,14 +226,15 @@
     $('#e-oubli').onclick = ev => { ev.preventDefault(); dessinerOubli(); };
   }
 
-  // Mot de passe oublié (formateurs) : on demande l'adresse e-mail, le site envoie un lien à usage unique (fonction api/mot-de-passe-oublie.js)
+  // Mot de passe oublié : formateur = adresse e-mail ; apprenant = identifiant (le lien part à l'adresse enregistrée par son formateur).
+  // Le site envoie un lien à usage unique (fonction api/mot-de-passe-oublie.js).
   function dessinerOubli() {
     racine.innerHTML = `
       <div class="espace-connexion">
         <h1>Mot de passe oublié</h1>
-        <p class="intro">Réservé aux formateurs : indiquez l'adresse e-mail de votre compte, vous recevrez un lien (valable environ une heure) pour choisir un nouveau mot de passe. Les apprenants demandent un nouveau mot de passe à leur formateur.</p>
+        <p class="intro">Formateurs : indiquez l'adresse e-mail de votre compte. Apprenants : indiquez votre identifiant (prenom.nom) ; le lien part à l'adresse e-mail que votre formateur a enregistrée pour vous. Le lien est valable environ une heure. Sans adresse enregistrée, demandez un nouveau mot de passe à votre formateur.</p>
         <form id="e-form">
-          <label>Adresse e-mail<input id="o-mail" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="120"></label>
+          <label>Identifiant ou adresse e-mail<input id="o-mail" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="120" placeholder="apprenant : prenom.nom · formateur : adresse e-mail"></label>
           <button class="e-btn principal" type="submit">Envoyer le lien</button>
           <button class="e-btn" type="button" id="o-retour">← Retour à la connexion</button>
         </form>
@@ -240,10 +244,12 @@
     $('#e-form').onsubmit = ev => {
       ev.preventDefault();
       action(async () => {
-        const r = await fetch('/api/mot-de-passe-oublie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: $('#o-mail').value }) });
+        const saisie = $('#o-mail').value.trim();
+        const r = await fetch('/api/mot-de-passe-oublie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifiant: saisie }) });
         const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { /* page d'erreur */ }
         if (!r.ok) throw new Error((j && j.erreur) || (r.status === 404 ? 'Fonction introuvable (site ouvert hors ligne ?).' : 'erreur ' + r.status));
-        signaler('Si un compte formateur existe avec cette adresse, un mail vient d\'être envoyé. Pensez à regarder dans les courriers indésirables.');
+        signaler(saisie.includes('@') ? 'Si un compte formateur existe avec cette adresse, un mail vient d\'être envoyé. Pensez à regarder dans les courriers indésirables.'
+          : 'Si ce compte existe et qu\'une adresse e-mail est enregistrée pour lui, un mail vient d\'y être envoyé (regardez aussi les courriers indésirables). Rien reçu ? Demandez un nouveau mot de passe à votre formateur.');
       });
     };
   }
@@ -253,7 +259,7 @@
     racine.innerHTML = `
       <div class="espace-connexion">
         <h1>Nouveau mot de passe</h1>
-        <p class="intro">Choisissez le nouveau mot de passe de votre compte formateur (8 caractères minimum).</p>
+        <p class="intro">Choisissez le nouveau mot de passe de votre compte (8 caractères minimum).</p>
         <form id="e-form">
           <label>Nouveau mot de passe<input id="n-mdp1" type="password" autocomplete="new-password" minlength="8" required></label>
           <label>Confirmez-le<input id="n-mdp2" type="password" autocomplete="new-password" minlength="8" required></label>
