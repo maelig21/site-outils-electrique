@@ -22,7 +22,7 @@
   // appareil -> [modèle, largeur et hauteur du modèle (cm), monté directement (sans boîtier de saillie)]
   const MODELE = {
     pc: ['d_prise', 8, 8], ps: ['d_prise', 8, 8], pcc: ['d_prise', 8, 8], sa: ['d_inter', 8, 8], va: ['d_inter', 8, 8], da: ['d_inter', 8, 8], dvv: ['d_inter', 8, 8], pm: ['d_inter', 8, 8], pm6: ['d_inter', 8, 8], ivr: ['d_inter', 8, 8],
-    bp: ['d_bp', 8, 8], rj: ['d_rj', 8, 8], dcl: ['d_dcl', 7, 7, 1], det: ['d_det', 8, 8, 1], bd: ['d_bd', 8, 8, 1], tableau: ['d_tableau', 24, 30, 1], tl: ['d_modul', 6, 9, 1], mn: ['d_modul', 6, 9, 1], pcm: ['d_modul', 6, 9, 1],
+    bp: ['d_bp', 8, 8], rj: ['d_rj', 8, 8], dcl: ['d_dcl', 7, 7, 1], det: ['d_det', 8, 8, 1], bd: ['d_bd', 8, 8, 1], tableau: ['d_tableau', 24, 30, 1], tl: ['d_modul', 6, 9, 1], mn: ['d_modul', 6, 9, 1], ct: ['d_modul', 6, 9, 1], pcm: ['d_modul', 6, 9, 1],
     son: ['d_boite', 10, 8, 1], vmc: ['d_boite', 10, 8, 1], vr: ['d_boite', 10, 8, 1], autre: ['d_boite', 10, 8, 1],
   };
   const V = (x, y, z) => new T.Vector3(x, y, z);
