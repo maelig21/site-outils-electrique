@@ -505,7 +505,7 @@
     racine.innerHTML = `
       <div class="espace-connexion">
         <h1>Mot de passe oublié</h1>
-        <p class="intro">Formateurs : indiquez l'adresse e-mail de votre compte. Apprenants : indiquez votre identifiant (prenom.nom) ; le lien part à l'adresse e-mail que votre formateur a enregistrée pour vous. Le lien est valable environ une heure. Sans adresse enregistrée, demandez un nouveau mot de passe à votre formateur.</p>
+        <p class="intro">Formateurs : indiquez l'adresse e-mail de votre compte. Apprenants : indiquez votre identifiant (prenom.nom) ou votre adresse e-mail ; le lien part à l'adresse e-mail que votre formateur a enregistrée pour vous. Le lien est valable environ une heure. Sans adresse enregistrée, demandez un nouveau mot de passe à votre formateur.</p>
         <form id="e-form">
           <label>Identifiant ou adresse e-mail<input id="o-mail" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="120" placeholder="apprenant : prenom.nom · formateur : adresse e-mail"></label>
           <button class="e-btn principal" type="submit">Envoyer le lien</button>
@@ -521,7 +521,7 @@
         const r = await fetch('/api/mot-de-passe-oublie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifiant: saisie }) });
         const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { /* page d'erreur */ }
         if (!r.ok) throw new Error((j && j.erreur) || (r.status === 404 ? 'Fonction introuvable (site ouvert hors ligne ?).' : 'erreur ' + r.status));
-        signaler(saisie.includes('@') ? 'Si un compte formateur existe avec cette adresse, un mail vient d\'être envoyé. Pensez à regarder dans les courriers indésirables.'
+        signaler(saisie.includes('@') ? 'Si un compte (formateur, ou apprenant dont le formateur a enregistré cette adresse) existe, un mail vient d\'être envoyé à cette adresse. Regardez aussi les courriers indésirables. Apprenant et rien reçu après quelques minutes ? Essayez avec votre identifiant (prenom.nom), ou demandez un nouveau mot de passe à votre formateur.'
           : 'Si ce compte existe et qu\'une adresse e-mail est enregistrée pour lui, un mail vient d\'y être envoyé (regardez aussi les courriers indésirables). Rien reçu ? Demandez un nouveau mot de passe à votre formateur.');
       });
     };

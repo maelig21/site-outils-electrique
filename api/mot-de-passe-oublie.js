@@ -35,10 +35,16 @@ module.exports = async (req, res) => {
     recents.set(saisie, Date.now());
 
     try {
-      let p, compte, email;            // compte : adresse du compte Supabase ; email : où part le mail
+      let p, compte, email, apprenant = !estFormateur;   // compte : adresse du compte Supabase ; email : où part le mail
       if (estFormateur) {
         p = await sb('/rest/v1/profils?select=id,nom_affiche&role=eq.formateur&identifiant=eq.' + encodeURIComponent(saisie));
         compte = email = saisie;
+        if (!p || !p[0]) {
+          // pas de formateur à cette adresse : c'est peut-être l'adresse qu'un formateur a enregistrée pour un apprenant
+          const m = await sb('/rest/v1/apprenants_mails?select=apprenant_id,email&email=ilike.' + encodeURIComponent(saisie.replace(/[%_*]/g, '')));
+          const a = m && m[0] ? await sb('/rest/v1/profils?select=id,nom_affiche,identifiant&role=eq.apprenant&id=eq.' + m[0].apprenant_id) : null;
+          if (a && a[0]) { p = a; compte = a[0].identifiant + DOMAINE; email = m[0].email; apprenant = a[0].identifiant; }
+        }
       } else {
         p = await sb('/rest/v1/profils?select=id,nom_affiche&role=eq.apprenant&identifiant=eq.' + encodeURIComponent(saisie));
         const m = p && p[0] ? await sb('/rest/v1/apprenants_mails?select=email&apprenant_id=eq.' + p[0].id) : null;
@@ -53,7 +59,7 @@ module.exports = async (req, res) => {
         const lien = SITE + '/?reinit=' + encodeURIComponent(jeton);
         const html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1b1b1b;max-width:560px">'
           + '<p>Bonjour ' + echap(p[0].nom_affiche) + ',</p>'
-          + '<p>Vous avez demandé à choisir un nouveau mot de passe pour votre compte ' + (estFormateur ? 'formateur' : '<b>' + echap(saisie) + '</b>') + ' du site MEV.</p>'
+          + '<p>Vous avez demandé à choisir un nouveau mot de passe pour votre compte ' + (apprenant ? '<b>' + echap(apprenant === true ? saisie : apprenant) + '</b>' : 'formateur') + ' du site MEV.</p>'
           + '<p style="margin:18px 0"><a href="' + echap(lien) + '" style="background:#1565C0;color:#fff;padding:11px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Choisir un nouveau mot de passe</a></p>'
           + '<p>Ce lien est valable environ une heure et ne fonctionne qu\'une seule fois. Si le bouton ne marche pas, copiez cette adresse dans votre navigateur :<br><span style="font-size:13px;word-break:break-all">' + echap(lien) + '</span></p>'
           + '<p>Si vous n\'êtes pas à l\'origine de cette demande, ignorez simplement ce message : votre mot de passe actuel reste valable.</p></div>';
