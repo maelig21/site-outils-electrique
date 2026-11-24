@@ -242,6 +242,8 @@ const TYPES = {
   tl:{nom:'Télérupteur', pre:'KA', w:6, h:9},
   mn:{nom:'Minuterie', pre:'KM', w:6, h:9},
   ct:{nom:'Contacteur (ex. heures creuses)', pre:'KM', w:6, h:9},
+  th:{nom:'Thermostat d\'ambiance', pre:'TH', w:8, h:8},
+  rad:{nom:'Radiateur / convecteur', pre:'RAD', w:20, h:10},
   pcm:{nom:'Prise modulaire (tableau)', pre:'PCM', w:7, h:6},
   det:{nom:'Détecteur de mouvement', pre:'DET', w:8, h:8},
   son:{nom:'Sonnette / carillon', pre:'SON', w:9, h:7},
@@ -1154,7 +1156,7 @@ const VOYANT_MODES = {
   permanent:{short:'voyant permanent', long:'Permanent : toujours allumé'},
 };
 // Ce qui commande quelque chose. Le télérupteur et la minuterie sont commandés (par des poussoirs) et commandent (des lampes).
-const SWITCH_NAMES = {sa:'Simple allumage', va:'Va-et-vient', da:'Double allumage', dvv:'Double va-et-vient', pm:'Permutateur', pm6:'Permutateur 6 fils', bp:'Bouton poussoir', tl:'Télérupteur', mn:'Minuterie', ct:'Contacteur', det:'Détecteur', ivr:'Commande de volet'};
+const SWITCH_NAMES = {sa:'Simple allumage', va:'Va-et-vient', da:'Double allumage', dvv:'Double va-et-vient', pm:'Permutateur', pm6:'Permutateur 6 fils', bp:'Bouton poussoir', tl:'Télérupteur', mn:'Minuterie', ct:'Contacteur', th:'Thermostat', det:'Détecteur', ivr:'Commande de volet'};
 const VOYANT_TYPES = ['sa', 'va', 'da', 'dvv', 'bp'];
 // Ce que commande chaque interrupteur : une liste de lampes, deux pour le double allumage (une par touche).
 // [liste commandée, suffixe, clé du voyant, clé du mode du voyant]
@@ -1162,7 +1164,7 @@ const ctlKeys = it => (it.type === 'da' || it.type === 'dvv') ? [['controls', ' 
 const isSwitch = it => it.type in SWITCH_NAMES;
 // RELAIS : appareils du tableau commandés par un interrupteur / poussoir et qui commandent à leur tour (même circuit)
 const RELAIS = ['tl', 'mn', 'ct'];
-const isTarget = it => ['dcl', 'pcc', 'ps', 'tl', 'mn', 'ct', 'son', 'vmc', 'vr', 'autre'].includes(it.type);
+const isTarget = it => ['dcl', 'pcc', 'ps', 'tl', 'mn', 'ct', 'rad', 'son', 'vmc', 'vr', 'autre'].includes(it.type);
 /* Les données du bas de feuille, en texte simple : elles servent à la page ET à l'image de la feuille. */
 function infoData(){
   const eleve = doc.view.eleve, D = {eleve};
@@ -1314,7 +1316,7 @@ function sideLegend(x, y, w, kinds){
 }
 /* ---------- Tableau électrique : interrupteurs différentiels et circuits ----------
    doc.tab = {ids:[{id, cal, sens, type}], circuits:[{id, num, nom, diff, cal, sec}]} ; chaque appareil a item.circ = id du circuit. */
-const CIRC_TYPES = ['pcm', 'dcl', 'sa', 'va', 'da', 'dvv', 'pm', 'pm6', 'bp', 'det', 'tl', 'mn', 'ct', 'pcc', 'pc', 'ps', 'son', 'vmc', 'ivr', 'vr', 'autre'];
+const CIRC_TYPES = ['pcm', 'dcl', 'sa', 'va', 'da', 'dvv', 'pm', 'pm6', 'bp', 'det', 'tl', 'mn', 'ct', 'th', 'pcc', 'pc', 'ps', 'rad', 'son', 'vmc', 'ivr', 'vr', 'autre'];
 const inCircuit = it => CIRC_TYPES.includes(it.type);
 function ensureTab(){
   doc.tab ||= {ids:[], circuits:[]};
@@ -1325,8 +1327,8 @@ const circById = id => doc.tab?.circuits.find(c => c.id === id);
 const circName = c => `C${c.num}`;
 // Calibre et section par défaut selon ce que contient le circuit (vos cours : éclairage 16 A 1,5 mm², prises 20 A 2,5 mm², commande 2 A)
 const CIRC_DEFAULTS = {ecl:{nom:'Éclairage', cal:16, sec:'1,5'}, pc:{nom:'Prises de courant', cal:20, sec:'2,5'}, ps:{nom:'Prise spécialisée', cal:20, sec:'2,5'},
-  vr:{nom:'Volets roulants', cal:16, sec:'1,5'}, vmc:{nom:'VMC', cal:2, sec:'1,5'}, pcm:{nom:'Prise modulaire', cal:16, sec:'2,5'}, son:{nom:'Sonnette', cal:2, sec:'1,5'}, autre:{nom:'Autre', cal:16, sec:'1,5'}};
-const familyOf = t => ({pcm:'pcm', dcl:'ecl', sa:'ecl', va:'ecl', da:'ecl', dvv:'ecl', pm:'ecl', pm6:'ecl', bp:'ecl', det:'ecl', tl:'ecl', mn:'ecl', ct:'autre', pcc:'ecl', pc:'pc', ps:'ps', ivr:'vr', vr:'vr', vmc:'vmc', son:'son', autre:'autre'})[t];
+  vr:{nom:'Volets roulants', cal:16, sec:'1,5'}, vmc:{nom:'VMC', cal:2, sec:'1,5'}, pcm:{nom:'Prise modulaire', cal:16, sec:'2,5'}, son:{nom:'Sonnette', cal:2, sec:'1,5'}, chauf:{nom:'Chauffage', cal:20, sec:'2,5'}, autre:{nom:'Autre', cal:16, sec:'1,5'}};
+const familyOf = t => ({pcm:'pcm', dcl:'ecl', sa:'ecl', va:'ecl', da:'ecl', dvv:'ecl', pm:'ecl', pm6:'ecl', bp:'ecl', det:'ecl', tl:'ecl', mn:'ecl', ct:'autre', th:'chauf', rad:'chauf', pcc:'ecl', pc:'pc', ps:'ps', ivr:'vr', vr:'vr', vmc:'vmc', son:'son', autre:'autre'})[t];
 // Crée les circuits à partir des appareils de la maquette (remplace les circuits existants)
 function autoCircuits(){
   const tab = ensureTab(), d0 = tab.ids[0].id, list = [];
@@ -1350,7 +1352,7 @@ function autoCircuits(){
   }
   const pc = by('pc'); for (let i = 0; i < pc.length; i += 12) add('pc', pc.slice(i, i + 12), pc.length > 12 ? ' ' + (i / 12 + 1) : '');
   for (const p of by('ps')) add('ps', [p], ' ' + p.label);
-  for (const fam of ['pcm', 'vr', 'vmc', 'son', 'autre']){ const it = by(fam); if (it.length) add(fam, it); }
+  for (const fam of ['pcm', 'chauf', 'vr', 'vmc', 'son', 'autre']){ const it = by(fam); if (it.length) add(fam, it); }
   tab.circuits = list;
 }
 // Circuits qui passent dans une liaison : ceux des appareils au bout, en traversant les raccords en T et les boîtes de dérivation
@@ -1457,6 +1459,7 @@ function multifilaireSvg(rows = 1){   // rows = 2 : commandes en haut, lampes / 
       const r = `R${sw.label}${key === 'controls2' ? 'b' : ''}`; ret(r);
       for (const t of tg) feedOf[t] = r;
       if (RELAIS.includes(sw.type)){ T(sw, '1', 'Ph'); T(sw, '2', r); }
+      else if (sw.type === 'th'){ T(sw, 'L', 'Ph'); T(sw, 'N', 'N'); T(sw, '1', r); }   // thermostat électronique : phase, neutre, sortie vers le radiateur
       else if (sw.type === 'da'){ T(sw, key === 'controls' ? 'P1' : 'P2', 'Ph'); T(sw, key === 'controls' ? '1' : '2', r); }
       else if (sw.type === 'ivr'){ ret('M' + sw.label); ret('D' + sw.label); T(sw, 'P', 'Ph'); T(sw, 'M', 'M' + sw.label); T(sw, 'D', 'D' + sw.label);
         for (const t of tg) feedOf[t] = {m:'M' + sw.label, d:'D' + sw.label}; }
@@ -1502,7 +1505,7 @@ function multifilaireSvg(rows = 1){   // rows = 2 : commandes en haut, lampes / 
       if ((it.type === 'dcl' || it.type === 'pcc') && !f) continue;
       if (it.type === 'pc' || it.type === 'ps' || it.type === 'pcm'){ T(it, 'N', 'N'); T(it, 'P', it.type === 'ps' && typeof f === 'string' ? f : 'Ph'); T(it, 'T', 'PE'); continue; }   // prise spécialisée : peut passer par un contacteur
       if (it.type === 'vr'){ T(it, 'N', 'N'); T(it, 'M', f?.m || 'Ph'); T(it, 'D', f?.d || 'Ph'); T(it, 'T', 'PE'); continue; }
-      T(it, 'N', 'N'); T(it, 'L', typeof f === 'string' ? f : 'Ph'); if (it.type !== 'son') T(it, 'T', 'PE');
+      T(it, 'N', 'N'); T(it, 'L', typeof f === 'string' ? f : 'Ph'); if (it.type !== 'son' && it.type !== 'rad') T(it, 'T', 'PE');   // radiateur : classe II, sans terre
     }
     // Couleur de chaque retour réellement câblé, dans l'ordre (orange, marron, noir, gris…)
     for (const k of new Set(term.map(t => t.net))) if (nets[k] && !nets[k].col) nets[k].col = RET_COLS[retN++ % RET_COLS.length];
@@ -1666,6 +1669,18 @@ function devSymbol(it, x, y, w, h, tx){
     return down(p, yc) + down(a, yc - 9) + down(b, yc + 5) + dot(p, yc) + dot(a, yc - 9) + dot(b, yc + 5) +
       `<line x1="${r2(p)}" y1="${yc}" x2="${r2(a - 3)}" y2="${yc - 9}" ${S}/><line x1="${r2(b - 4)}" y1="${yc + 5}" x2="${r2(b)}" y2="${yc + 5}" ${S}/>`;
   };
+  if (t === 'th'){
+    // thermostat : contact L → 1 commandé par la température (θ), alimentation de l'électronique par N
+    let s = box + contact(tx.L, tx['1']);
+    if (tx.N !== undefined) s += down(tx.N, yc + 4);
+    return s + `<text x="${r2(cx)}" y="${yc + 12}" text-anchor="middle" font-size="9" font-style="italic">θ</text><text x="${cx}" y="${y + h - 1}" text-anchor="middle" font-size="6">thermostat</text>`;
+  }
+  if (t === 'rad'){
+    // radiateur : résistance (rectangle) alimentée par L et N
+    let s = box + `<rect x="${r2(cx - 14)}" y="${yc - 4}" width="28" height="9" fill="#fff" stroke="#111" stroke-width="1.2"/><path d="M${r2(cx - 10)} ${yc + 3} l3 -6 l3 6 l3 -6 l3 6 l3 -6 l3 6" ${S}/>`;
+    for (const X of Object.values(tx)) s += `<line x1="${r2(X)}" y1="${ty}" x2="${r2(X)}" y2="${yc - 4}" ${S}/>`;
+    return s + `<text x="${cx}" y="${y + h - 2}" text-anchor="middle" font-size="6.5">radiateur</text>`;
+  }
   if (t === 'sa' || t === 'det') return box + contact(tx.P, tx['1']) + (t === 'det' ? `<text x="${cx}" y="${y + h - 3}" text-anchor="middle" font-size="6.5">détecteur</text>` : '');
   if (t === 'bp') return box + contact(tx.P, tx['1'], true);
   if (t === 'va') return box + (tx['2'] !== undefined ? inverseur(tx.P, tx['1'], tx['2']) : contact(tx.P, tx['1']));
