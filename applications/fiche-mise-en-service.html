@@ -103,6 +103,8 @@ h1{font-size:22px;margin:4px 0 10px}
   const MAX_LIGNES = 14;
   const APPAREILS = ['Ohmmètre', 'Mégohmmètre', 'Voltmètre', 'Ampèremètre'];
   const POINTS = ['Terre du tableau', 'Phase', 'Neutre', "Terre de l'appareil", 'Masse métallique'];
+  // valeurs proposées partout (attendue et mesurée, continuité et isolement) : l'apprenti doit choisir la bonne ; « Autre… » pour noter la valeur exacte
+  const VALEURS = ['0 V', '230 V', '400 V', '0 Ω', '< 2 Ω', '∞ (circuit ouvert)', '> 0,25 MΩ', '> 0,5 MΩ', '> 2 GΩ'];
   let compteur = 0;
 
   function vide() {
@@ -142,7 +144,7 @@ h1{font-size:22px;margin:4px 0 10px}
 .fms .fms-oui.on{background:#2E7D32;border-color:#2E7D32;color:#fff}.fms .fms-non.on{background:#C62828;border-color:#C62828;color:#fff}
 .fms button:disabled{cursor:default;opacity:.85}
 .fms .fms-add{margin:4px 8px 4px 0;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}.fms .fms-add:disabled{opacity:.4}
-.fms .rap{display:flex;gap:4px}.fms .rap input{flex:1;min-width:0}.fms .fms-idem{flex:0 0 auto;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:5px;font:inherit;font-weight:bold;font-size:16px;padding:0 10px;cursor:pointer}
+.fms .val{display:flex;flex-direction:column;gap:4px}.fms .val input[hidden]{display:none}.fms .rap{display:flex;gap:4px}.fms .rap input{flex:1;min-width:0}.fms .fms-idem{flex:0 0 auto;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:5px;font:inherit;font-weight:bold;font-size:16px;padding:0 10px;cursor:pointer}
 .fms .fms-verrou{background:#ECEFF1;border-radius:6px;padding:10px 12px;margin:10px 0;font-size:14px}
 .fms .fms-ok{color:#2E7D32;font-weight:bold}.fms .fms-ko{color:#C62828;font-weight:bold}
 .fms .fms-att{background:#E8EAF6;color:#222;font-weight:normal}
@@ -201,6 +203,20 @@ h1{font-size:22px;margin:4px 0 10px}
       [''].concat(vals).forEach(v => { const o = el('option', null, v || '— choisir —'); o.value = v; s.appendChild(o); });
       s.value = obj[cle] || ''; s.onchange = () => { obj[cle] = s.value; change(); }; return s;
     };
+    // liste de valeurs + « Autre… » qui ouvre une case pour la valeur exacte (la donnée reste un simple texte)
+    const choixValeur = (obj, cle, bloque, unite) => {
+      const w = el('div', 'val'), s = document.createElement('select'); s.disabled = bloque;
+      [['', '— choisir —']].concat(VALEURS.map(v => [v, v]), [['__autre', 'Autre…']]).forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.appendChild(o); });
+      const v = obj[cle] || '', libre = !!v && !VALEURS.includes(v);
+      s.value = libre ? '__autre' : v;
+      const inp = champ(obj, cle, bloque, 'valeur exacte' + (unite ? ' (' + unite + ')' : '')); inp.hidden = !libre;
+      s.onchange = () => {
+        if (s.value === '__autre') { inp.hidden = false; if (VALEURS.includes(obj[cle])) { obj[cle] = ''; inp.value = ''; } inp.focus(); }
+        else { obj[cle] = s.value; inp.value = s.value; inp.hidden = true; }
+        change();
+      };
+      w.append(s, inp); return w;
+    };
     const cellule = (tr, etiquette, contenu, pleine) => { const td = el('td', pleine ? 'pl' : ''); td.dataset.l = etiquette; td.appendChild(contenu); tr.appendChild(td); return td; };
     const table = (entetes, rempliCorps) => {
       const w = el('div', 'fms-wrap'), t = el('table'), th = el('thead'), r = el('tr');
@@ -239,7 +255,7 @@ h1{font-size:22px;margin:4px 0 10px}
           d[cle].forEach((l, i) => {
             const tr = el('tr');
             cellule(tr, 'Circuit testé', champRapide(d[cle], i, 'c', bloque1, '', [], dessiner), true); cellule(tr, 'Point de test 1', champRapide(d[cle], i, 'p1', bloque1, '', POINTS, dessiner)); cellule(tr, 'Point de test 2', champRapide(d[cle], i, 'p2', bloque1, '', POINTS, dessiner));
-            cellule(tr, 'Valeur attendue', champRapide(d[cle], i, 'att', bloque1, unite, [], dessiner)); cellule(tr, 'Valeur mesurée', champ(l, 'mes', bloque1, unite)); cellule(tr, 'Appareil utilisé', choixListe(l, 'app', bloque1, APPAREILS));
+            cellule(tr, 'Valeur attendue', choixValeur(l, 'att', bloque1, unite)); cellule(tr, 'Valeur mesurée', choixValeur(l, 'mes', bloque1, unite)); cellule(tr, 'Appareil utilisé', choixListe(l, 'app', bloque1, APPAREILS));
             cellule(tr, 'Conforme ?', choixOui(l, 'ok', bloque1)); tb.appendChild(tr);
           });
         }));
