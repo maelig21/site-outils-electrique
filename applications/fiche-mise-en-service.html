@@ -98,32 +98,40 @@ h1{font-size:22px;margin:4px 0 10px}
       ['Fonctionnement de la commande – arrêt', 'Extinction effective'], ['Fonctionnement du voyant / témoin (si présent)', 'Conforme au fonctionnement attendu'],
       ['Test du disjoncteur différentiel (bouton test)', 'Déclenchement immédiat'], ['Absence d\'échauffement anormal des appareillages', 'Aucun échauffement constaté']]
   };
-  const ligne = () => ({ c: '', p1: '', p2: '', att: '', mes: '', app: '', ok: '' });
+  // s : point de test supplémentaire du bloc au-dessus (même circuit, même valeur attendue, même appareil, recopiés de la 1re ligne du bloc)
+  const ligne = () => ({ c: '', p1: '', p2: '', att: '', mes: '', app: '', ok: '', s: false });
+  // repris de la 1re ligne du bloc : circuit, valeur attendue, appareil et « Conforme ? » (une seule fois par circuit)
+  const HERITE = ['c', 'att', 'app', 'ok'];
+  function synchro(liste) { let tete = null; for (const l of liste) { if (l.s && tete) HERITE.forEach(k => { l[k] = tete[k]; }); else { l.s = false; tete = l; } } }
+  // isolement d'un circuit : 3 mesures sur le même disjoncteur, points déjà posés
+  const ISOLEMENT = [['Phase', 'Neutre'], ['Phase', 'Terre'], ['Neutre', 'Terre']];
+  const blocIsolement = () => ISOLEMENT.map(([p1, p2], i) => Object.assign(ligne(), { p1, p2, s: i > 0 }));
   const reserve = () => ({ a: '', act: '', date: '', par: '' });
-  const MAX_LIGNES = 14;
+  const MAX_LIGNES = 30;
   const APPAREILS = ['Ohmmètre', 'Mégohmmètre', 'Voltmètre', 'Ampèremètre'];
-  const POINTS = ['Terre du tableau', 'Phase', 'Neutre', "Terre de l'appareil", 'Masse métallique'];
+  const POINTS = ['Terre du tableau', 'Phase', 'Neutre', 'Terre', "Terre de l'appareil", 'Masse métallique'];
   // valeurs proposées partout (attendue et mesurée, continuité et isolement) : l'apprenti doit choisir la bonne ; « Autre… » pour noter la valeur exacte
   const VALEURS = ['0 V', '230 V', '400 V', '0 Ω', '< 2 Ω', '∞ (circuit ouvert)', '> 0,25 MΩ', '> 0,5 MΩ', '> 2 GΩ'];
   let compteur = 0;
 
   function vide() {
-    return { v: 1, checks: MODELE.checks.map(() => ({ r: '', o: '' })), cont: [ligne(), ligne(), ligne(), ligne()], cc: [ligne(), ligne(), ligne(), ligne()],
+    return { v: 1, checks: MODELE.checks.map(() => ({ r: '', o: '' })), cont: [ligne(), ligne(), ligne(), ligne()], cc: blocIsolement().concat(blocIsolement()),
       essais: MODELE.essais.map(() => ({ res: '', ok: '' })), reserves: [reserve(), reserve(), reserve()] };
   }
   // complète des données anciennes ou incomplètes
   function normaliser(d) {
     const b = vide(); d = (d && typeof d === 'object') ? d : {};
     const liste = (x, n, f) => { const a = Array.isArray(x) ? x.map(o => Object.assign(f(), o)) : []; while (a.length < n) a.push(f()); return a; };
-    return { v: 1, checks: liste(d.checks, b.checks.length, () => ({ r: '', o: '' })).slice(0, b.checks.length), cont: liste(d.cont, 4, ligne), cc: liste(d.cc, 4, ligne),
+    return { v: 1, checks: liste(d.checks, b.checks.length, () => ({ r: '', o: '' })).slice(0, b.checks.length), cont: liste(d.cont, 4, ligne), cc: Array.isArray(d.cc) && d.cc.length ? liste(d.cc, 1, ligne) : b.cc,
       essais: liste(d.essais, b.essais.length, () => ({ res: '', ok: '' })).slice(0, b.essais.length), reserves: liste(d.reserves, 3, reserve) };
   }
-  const rempli = l => Object.keys(l).some(k => k !== 'ok' && String(l[k]).trim());
+  const rempli = l => Object.keys(l).some(k => k !== 'ok' && k !== 's' && String(l[k]).trim());
   function resume(d) {
     d = normaliser(d);
     const c = d.checks.filter(x => x.r).length, cNC = d.checks.filter(x => x.r === 'nc').length;
-    const cont = d.cont.filter(rempli), cc = d.cc.filter(rempli);
-    const testsNC = cont.concat(cc).filter(l => l.ok === 'non').length;
+    const fait = l => String(l.mes || '').trim() || String(l.c || '').trim();      // mesure faite (les points d'isolement sont posés d'avance)
+    const cont = d.cont.filter(fait), cc = d.cc.filter(fait);
+    const testsNC = cont.concat(cc).filter(l => !l.s && l.ok === 'non').length;   // « Conforme ? » une fois par circuit
     const ess = d.essais.filter(x => x.res.trim() || x.ok).length, essNC = d.essais.filter(x => x.ok === 'non').length;
     return { controles: c, controlesTotal: d.checks.length, controlesNC: cNC, continuite: cont.length, courtCircuit: cc.length, testsNC, essais: ess, essaisTotal: d.essais.length, essaisNC: essNC, reserves: d.reserves.filter(rempli).length,
       pret: c === d.checks.length && cont.length > 0 && cc.length > 0 };
@@ -144,7 +152,10 @@ h1{font-size:22px;margin:4px 0 10px}
 .fms .fms-oui.on{background:#2E7D32;border-color:#2E7D32;color:#fff}.fms .fms-non.on{background:#C62828;border-color:#C62828;color:#fff}
 .fms button:disabled{cursor:default;opacity:.85}
 .fms .fms-add{margin:4px 8px 4px 0;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}.fms .fms-add:disabled{opacity:.4}
-.fms .val{display:flex;flex-direction:column;gap:4px}.fms .val input[hidden]{display:none}.fms .rap{display:flex;gap:4px}.fms .rap input{flex:1;min-width:0}.fms .fms-idem{flex:0 0 auto;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:5px;font:inherit;font-weight:bold;font-size:16px;padding:0 10px;cursor:pointer}
+.fms .val{display:flex;flex-direction:column;gap:4px}.fms .fms-fin{display:flex;flex-direction:column;gap:4px}
+.fms .fms-pt{border:1px solid #1565C0;background:#E3F2FD;color:#0D47A1;border-radius:5px;font:inherit;font-size:13px;font-weight:bold;padding:4px 8px;cursor:pointer;white-space:nowrap}
+.fms .fms-x{border:0;background:none;color:#B3261E;font:inherit;font-size:12px;cursor:pointer;padding:0;text-align:left}
+.fms tr.fms-suite td{border-top:1px dashed #B8C1C6;background:#FAFBFC}.fms .fms-idem-txt{color:#607D8B;font-size:13px}.fms .val input[hidden]{display:none}.fms .rap{display:flex;gap:4px}.fms .rap input{flex:1;min-width:0}.fms .fms-idem{flex:0 0 auto;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:5px;font:inherit;font-weight:bold;font-size:16px;padding:0 10px;cursor:pointer}
 .fms .fms-verrou{background:#ECEFF1;border-radius:6px;padding:10px 12px;margin:10px 0;font-size:14px}
 .fms .fms-ok{color:#2E7D32;font-weight:bold}.fms .fms-ko{color:#C62828;font-weight:bold}
 .fms .fms-att{background:#E8EAF6;color:#222;font-weight:normal}
@@ -173,7 +184,7 @@ h1{font-size:22px;margin:4px 0 10px}
     const bloque1 = lecture || envoye;                // partie « hors tension » verrouillée après l'envoi
     const bloque2 = lecture || !envoye;               // essais sous tension : seulement après l'envoi de la partie hors tension
     zone.innerHTML = ''; zone.classList.add('fms');
-    const change = () => { if (opts.onChange) opts.onChange(d); };
+    const change = () => { synchro(d.cont); synchro(d.cc); if (opts.onChange) opts.onChange(d); };
 
     const champ = (obj, cle, bloque, ph, type) => {
       const i = document.createElement('input'); i.type = type || 'text'; i.value = obj[cle] || ''; i.disabled = bloque; if (ph) i.placeholder = ph;
@@ -251,19 +262,39 @@ h1{font-size:22px;margin:4px 0 10px}
       const boite = el('div'); zone.appendChild(boite);
       const dessiner = () => {
         boite.innerHTML = '';
+        synchro(d[cle]);
+        const L = d[cle], idem = () => { const s = el('span', 'fms-idem-txt', '″ idem'); s.title = 'Comme la première ligne du bloc'; return s; };
         boite.appendChild(table(['Circuit testé', 'Point de test 1', 'Point de test 2', 'Valeur attendue', 'Valeur mesurée', 'Appareil utilisé', 'Conforme ?'], tb => {
-          d[cle].forEach((l, i) => {
-            const tr = el('tr');
-            cellule(tr, 'Circuit testé', champRapide(d[cle], i, 'c', bloque1, '', [], dessiner), true); cellule(tr, 'Point de test 1', champRapide(d[cle], i, 'p1', bloque1, '', POINTS, dessiner)); cellule(tr, 'Point de test 2', champRapide(d[cle], i, 'p2', bloque1, '', POINTS, dessiner));
-            cellule(tr, 'Valeur attendue', choixValeur(l, 'att', bloque1, unite)); cellule(tr, 'Valeur mesurée', choixValeur(l, 'mes', bloque1, unite)); cellule(tr, 'Appareil utilisé', choixListe(l, 'app', bloque1, APPAREILS));
-            cellule(tr, 'Conforme ?', choixOui(l, 'ok', bloque1)); tb.appendChild(tr);
+          L.forEach((l, i) => {
+            const tr = el('tr', l.s ? 'fms-suite' : 'fms-tete'), finBloc = !L[i + 1] || !L[i + 1].s;
+            // ligne supplémentaire : circuit, valeur attendue et appareil repris de la 1re ligne du bloc (non modifiables ici)
+            cellule(tr, 'Circuit testé', l.s ? idem(l.c) : champRapide(L, i, 'c', bloque1, '', [], dessiner), true);
+            cellule(tr, 'Point de test 1', champRapide(L, i, 'p1', bloque1, '', POINTS, dessiner)); cellule(tr, 'Point de test 2', champRapide(L, i, 'p2', bloque1, '', POINTS, dessiner));
+            cellule(tr, 'Valeur attendue', l.s ? idem(l.att) : choixValeur(l, 'att', bloque1, unite)); cellule(tr, 'Valeur mesurée', choixValeur(l, 'mes', bloque1, unite));
+            cellule(tr, 'Appareil utilisé', l.s ? idem(l.app) : choixListe(l, 'app', bloque1, APPAREILS));
+            const fin = el('div', 'fms-fin'); fin.appendChild(l.s ? idem() : choixOui(l, 'ok', bloque1));
+            if (!bloque1) {
+              if (l.s) { const x = el('button', 'fms-x noprint', '× retirer ce point'); x.type = 'button'; x.onclick = () => { L.splice(i, 1); change(); dessiner(); }; fin.appendChild(x); }
+              if (finBloc) {
+                const p = el('button', 'fms-pt noprint', '+ point de test'); p.type = 'button'; p.disabled = L.length >= MAX_LIGNES;
+                p.title = 'Ajoute un point de test pour ce même circuit : la valeur attendue et l\'appareil sont repris';
+                p.onclick = () => { const n = ligne(); n.s = true; L.splice(i + 1, 0, n); change(); dessiner(); };
+                fin.appendChild(p);
+              }
+            }
+            cellule(tr, 'Conforme ?', fin); tb.appendChild(tr);
           });
         }));
         if (!bloque1) {
-          const plus = el('button', 'fms-add noprint', '+ Ajouter une ligne (comme la précédente)'); plus.type = 'button'; plus.disabled = d[cle].length >= MAX_LIGNES;
-          plus.onclick = () => { const p = d[cle][d[cle].length - 1] || {}, n = ligne(); n.p1 = p.p1 || ''; n.p2 = p.p2 || ''; n.att = p.att || ''; n.app = p.app || ''; d[cle].push(n); change(); dessiner(); };
-          const moins = el('button', 'fms-add noprint', 'Retirer la dernière ligne'); moins.type = 'button'; moins.disabled = d[cle].length <= 1;
-          moins.onclick = () => { d[cle].pop(); change(); dessiner(); };
+          const plus = el('button', 'fms-add noprint', '+ Ajouter un autre circuit'); plus.type = 'button'; plus.disabled = d[cle].length >= MAX_LIGNES;
+          plus.onclick = () => {
+            if (cle === 'cc') { if (d[cle].length + 3 > MAX_LIGNES) return; d[cle].push(...blocIsolement()); change(); dessiner(); return; }   // nouveau circuit : ses 3 mesures d'isolement
+            const p = d[cle][d[cle].length - 1] || {}, n = ligne(); n.p1 = p.p1 || ''; n.p2 = p.p2 || ''; n.att = p.att || ''; n.app = p.app || ''; d[cle].push(n); change(); dessiner();
+          };
+          const moins = el('button', 'fms-add noprint', 'Retirer le dernier circuit'); moins.type = 'button';
+          let debut = d[cle].length - 1; while (debut > 0 && d[cle][debut].s) debut--;      // 1re ligne du dernier bloc
+          moins.disabled = debut <= 0;
+          moins.onclick = () => { d[cle].splice(debut); change(); dessiner(); };
           boite.append(plus, moins);
         }
       };
