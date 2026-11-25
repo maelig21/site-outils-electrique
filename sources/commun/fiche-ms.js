@@ -34,7 +34,7 @@
   function normaliser(d) {
     const b = vide(); d = (d && typeof d === 'object') ? d : {};
     const liste = (x, n, f) => { const a = Array.isArray(x) ? x.map(o => Object.assign(f(), o)) : []; while (a.length < n) a.push(f()); return a; };
-    return { v: 1, checks: liste(d.checks, b.checks.length, () => ({ r: '', o: '' })).slice(0, b.checks.length), cont: liste(d.cont, 4, ligne), cc: Array.isArray(d.cc) && d.cc.length ? liste(d.cc, 1, ligne) : b.cc,
+    return { v: 1, sansPE: !!d.sansPE, checks: liste(d.checks, b.checks.length, () => ({ r: '', o: '' })).slice(0, b.checks.length), cont: liste(d.cont, 4, ligne), cc: Array.isArray(d.cc) && d.cc.length ? liste(d.cc, 1, ligne) : b.cc,
       essais: liste(d.essais, b.essais.length, () => ({ res: '', ok: '' })).slice(0, b.essais.length), reserves: liste(d.reserves, 3, reserve) };
   }
   const rempli = l => Object.keys(l).some(k => k !== 'ok' && k !== 's' && String(l[k]).trim());
@@ -45,8 +45,8 @@
     const cont = d.cont.filter(fait), cc = d.cc.filter(fait);
     const testsNC = cont.concat(cc).filter(l => !l.s && l.ok === 'non').length;   // « Conforme ? » une fois par circuit
     const ess = d.essais.filter(x => x.res.trim() || x.ok).length, essNC = d.essais.filter(x => x.ok === 'non').length;
-    return { controles: c, controlesTotal: d.checks.length, controlesNC: cNC, continuite: cont.length, courtCircuit: cc.length, testsNC, essais: ess, essaisTotal: d.essais.length, essaisNC: essNC, reserves: d.reserves.filter(rempli).length,
-      pret: c === d.checks.length && cont.length > 0 && cc.length > 0 };
+    return { sansPE: !!d.sansPE, controles: c, controlesTotal: d.checks.length, controlesNC: cNC, continuite: cont.length, courtCircuit: cc.length, testsNC, essais: ess, essaisTotal: d.essais.length, essaisNC: essNC, reserves: d.reserves.filter(rempli).length,
+      pret: c === d.checks.length && (cont.length > 0 || !!d.sansPE) && cc.length > 0 };
   }
 
   const CSS = `
@@ -64,6 +64,8 @@
 .fms .fms-oui.on{background:#2E7D32;border-color:#2E7D32;color:#fff}.fms .fms-non.on{background:#C62828;border-color:#C62828;color:#fff}
 .fms button:disabled{cursor:default;opacity:.85}
 .fms .fms-add{margin:4px 8px 4px 0;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}.fms .fms-add:disabled{opacity:.4}
+.fms .fms-sanspe{display:flex;align-items:center;gap:8px;margin:4px 0 6px;font-weight:bold;color:#0D47A1;cursor:pointer}.fms .fms-sanspe input{width:20px;height:20px}
+.fms .fms-gris{opacity:.4;pointer-events:none}
 .fms .val{display:flex;flex-direction:column;gap:4px}.fms .fms-fin{display:flex;flex-direction:column;gap:4px}
 .fms .fms-pt{border:1px solid #1565C0;background:#E3F2FD;color:#0D47A1;border-radius:5px;font:inherit;font-size:13px;font-weight:bold;padding:4px 8px;cursor:pointer;white-space:nowrap}
 .fms .fms-x{border:0;background:none;color:#B3261E;font:inherit;font-size:12px;cursor:pointer;padding:0;text-align:left}
@@ -171,21 +173,36 @@
     // tests de mesure (lignes ajoutables)
     const testsMesure = (titre, note, cle, unite) => {
       zone.appendChild(el('h3', null, titre)); zone.appendChild(el('p', 'fms-note', note));
-      const boite = el('div'); zone.appendChild(boite);
+      const boite = el('div');
+      if (cle === 'cont') {
+        // installation sans conducteur de protection sur le schéma : pas de test de continuité à faire
+        const lab = el('label', 'fms-sanspe'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!d.sansPE; cb.disabled = bloque1;
+        cb.onchange = () => { d.sansPE = cb.checked; change(); dessiner(); };
+        lab.append(cb, document.createTextNode(' Pas de conducteur de protection (PE) sur le schéma : pas de test de continuité'));
+        zone.appendChild(lab);
+      }
+      zone.appendChild(boite);
       const dessiner = () => {
         boite.innerHTML = '';
+        const gris = cle === 'cont' && d.sansPE, B = bloque1 || gris;
+        boite.classList.toggle('fms-gris', !!gris);
         synchro(d[cle]);
         const L = d[cle], idem = () => { const s = el('span', 'fms-idem-txt', '″ idem'); s.title = 'Comme la première ligne du bloc'; return s; };
         boite.appendChild(table(['Circuit testé', 'Point de test 1', 'Point de test 2', 'Valeur attendue', 'Valeur mesurée', 'Appareil utilisé', 'Conforme ?'], tb => {
           L.forEach((l, i) => {
             const tr = el('tr', l.s ? 'fms-suite' : 'fms-tete'), finBloc = !L[i + 1] || !L[i + 1].s;
             // ligne supplémentaire : circuit, valeur attendue et appareil repris de la 1re ligne du bloc (non modifiables ici)
-            cellule(tr, 'Circuit testé', l.s ? idem(l.c) : champRapide(L, i, 'c', bloque1, '', [], dessiner), true);
-            cellule(tr, 'Point de test 1', champRapide(L, i, 'p1', bloque1, '', POINTS, dessiner)); cellule(tr, 'Point de test 2', champRapide(L, i, 'p2', bloque1, '', POINTS, dessiner));
-            cellule(tr, 'Valeur attendue', l.s ? idem(l.att) : choixValeur(l, 'att', bloque1, unite)); cellule(tr, 'Valeur mesurée', choixValeur(l, 'mes', bloque1, unite));
-            cellule(tr, 'Appareil utilisé', l.s ? idem(l.app) : choixListe(l, 'app', bloque1, APPAREILS));
-            const fin = el('div', 'fms-fin'); fin.appendChild(l.s ? idem() : choixOui(l, 'ok', bloque1));
-            if (!bloque1) {
+            cellule(tr, 'Circuit testé', l.s ? idem(l.c) : champRapide(L, i, 'c', B, '', [], dessiner), true);
+            cellule(tr, 'Point de test 1', champRapide(L, i, 'p1', B, '', POINTS, dessiner)); cellule(tr, 'Point de test 2', champRapide(L, i, 'p2', B, '', POINTS, dessiner));
+            cellule(tr, 'Valeur attendue', l.s ? idem(l.att) : choixValeur(l, 'att', B, unite)); cellule(tr, 'Valeur mesurée', choixValeur(l, 'mes', B, unite));
+            cellule(tr, 'Appareil utilisé', l.s ? idem(l.app) : choixListe(l, 'app', B, APPAREILS));
+            const fin = el('div', 'fms-fin'); fin.appendChild(l.s ? idem() : choixOui(l, 'ok', B));
+            if (!B) {
+              if (!l.s && L.filter(x => !x.s).length > 1) {
+                const x = el('button', 'fms-x noprint', '🗑 supprimer ce circuit'); x.type = 'button'; x.title = 'Supprime ce circuit et tous ses points de test';
+                x.onclick = () => { let n = 1; while (L[i + n] && L[i + n].s) n++; if (n > 1 && !confirm('Supprimer ce circuit et ses ' + n + ' lignes ?')) return; L.splice(i, n); change(); dessiner(); };
+                fin.appendChild(x);
+              }
               if (l.s) { const x = el('button', 'fms-x noprint', '× retirer ce point'); x.type = 'button'; x.onclick = () => { L.splice(i, 1); change(); dessiner(); }; fin.appendChild(x); }
               if (finBloc) {
                 const p = el('button', 'fms-pt noprint', '+ point de test'); p.type = 'button'; p.disabled = L.length >= MAX_LIGNES;
@@ -197,7 +214,7 @@
             cellule(tr, 'Conforme ?', fin); tb.appendChild(tr);
           });
         }));
-        if (!bloque1) {
+        if (!B) {
           const plus = el('button', 'fms-add noprint', '+ Ajouter un autre circuit'); plus.type = 'button'; plus.disabled = d[cle].length >= MAX_LIGNES;
           plus.onclick = () => {
             if (cle === 'cc') { if (d[cle].length + 3 > MAX_LIGNES) return; d[cle].push(...blocIsolement()); change(); dessiner(); return; }   // nouveau circuit : ses 3 mesures d'isolement

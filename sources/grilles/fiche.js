@@ -56,7 +56,7 @@ async function voirFiche() {
   $('ficheTitre').textContent = 'Fiche de mise en service — ' + (a ? a.nom_affiche : '') + ' — ' + G.titre;
   const sit = [libelleFiche(f),
     'vérifications ' + res.controles + '/' + res.controlesTotal + (res.controlesNC ? ' (dont ' + res.controlesNC + ' non conforme' + (res.controlesNC > 1 ? 's' : '') + ')' : ''),
-    'continuité : ' + res.continuite + ' ligne' + (res.continuite > 1 ? 's' : ''), 'court-circuit / fuite : ' + res.courtCircuit + ' ligne' + (res.courtCircuit > 1 ? 's' : ''),
+    res.sansPE ? 'continuité : pas de PE sur le schéma' : 'continuité : ' + res.continuite + ' ligne' + (res.continuite > 1 ? 's' : ''), 'court-circuit / fuite : ' + res.courtCircuit + ' ligne' + (res.courtCircuit > 1 ? 's' : ''),
     res.testsNC ? res.testsNC + ' mesure' + (res.testsNC > 1 ? 's' : '') + ' non conforme' + (res.testsNC > 1 ? 's' : '') : 'mesures : aucune non conforme',
     'essais sous tension ' + res.essais + '/' + res.essaisTotal + (res.essaisNC ? ' (dont ' + res.essaisNC + ' non conforme' + (res.essaisNC > 1 ? 's' : '') + ')' : '')].join(' · ');
   $('ficheResume').textContent = sit;

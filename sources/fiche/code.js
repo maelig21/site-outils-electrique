@@ -67,11 +67,11 @@ function dessinerFiche() {
         b.innerHTML = '<p><b>Quand toute la section 1 est remplie</b> (les 5 vérifications et au moins une ligne dans chaque test), envoie-la au formateur : il verra que tu as contrôlé ton installation avant de la mettre sous tension.</p>';
         const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn'; bt.textContent = 'Envoyer la section 1 au formateur'; bt.disabled = !r.pret; b.appendChild(bt);
         const aide = document.createElement('p'); aide.style.cssText = 'margin:8px 0 0;font-size:13.5px;color:#555';
-        aide.textContent = r.pret ? '' : 'Il manque : ' + [r.controles < r.controlesTotal ? 'des vérifications (' + r.controles + '/' + r.controlesTotal + ')' : '', r.continuite ? '' : 'le test de continuité', r.courtCircuit ? '' : 'le test court-circuit / fuite'].filter(Boolean).join(', ') + '.';
+        aide.textContent = r.pret ? '' : 'Il manque : ' + [r.controles < r.controlesTotal ? 'des vérifications (' + r.controles + '/' + r.controlesTotal + ')' : '', r.continuite || r.sansPE ? '' : 'le test de continuité', r.courtCircuit ? '' : 'le test court-circuit / fuite'].filter(Boolean).join(', ') + '.';
         b.appendChild(aide);
         bt.onclick = () => envoyer();
         // le bouton se met à jour quand on remplit (sans redessiner le formulaire)
-        window.__majEnvoi = () => { const r2 = FicheMS.resume(donnees); bt.disabled = !r2.pret; aide.textContent = r2.pret ? '' : 'Il manque : ' + [r2.controles < r2.controlesTotal ? 'des vérifications (' + r2.controles + '/' + r2.controlesTotal + ')' : '', r2.continuite ? '' : 'le test de continuité', r2.courtCircuit ? '' : 'le test court-circuit / fuite'].filter(Boolean).join(', ') + '.'; };
+        window.__majEnvoi = () => { const r2 = FicheMS.resume(donnees); bt.disabled = !r2.pret; aide.textContent = r2.pret ? '' : 'Il manque : ' + [r2.controles < r2.controlesTotal ? 'des vérifications (' + r2.controles + '/' + r2.controlesTotal + ')' : '', r2.continuite || r2.sansPE ? '' : 'le test de continuité', r2.courtCircuit ? '' : 'le test court-circuit / fuite'].filter(Boolean).join(', ') + '.'; };
       }
       zone.appendChild(b);
     },
