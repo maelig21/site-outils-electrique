@@ -197,7 +197,7 @@
     if (formateur && onglet === 'grilles') { $('#espace-corps').innerHTML = '<iframe src="applications/grilles.html" title="Grilles d évaluation" style="position:fixed;top:var(--h);left:0;width:100%;height:calc(100% - var(--h));border:0;z-index:5;background:#fff"></iframe>'; }
     else if (formateur && onglet === 'gestion') { if (voir) dessinerFichiers(voir.id, voir.nom, false); else action(async () => { await chargerGestion(); dessinerGestion(); }); }
     else if (!formateur && onglet === 'fiches') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-mise-en-service.html" title="Fiche de mise en service" style="width:100%;height:calc(100vh - 230px);min-height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff"></iframe>'; }
-    else if (!formateur && onglet === 'depannage') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-depannage.html" title="Fiche de dépannage" style="width:100%;height:calc(100vh - 230px);min-height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff"></iframe>'; }
+    else if (!formateur && onglet === 'depannage') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-depannage.html" title="Fiche de dépannage" allow="fullscreen" style="width:100%;height:calc(100vh - 230px);min-height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff"></iframe>'; }
     else dessinerFichiers(profil.id, null, true);
     if (message) signaler(message.texte, message.erreur);
   }

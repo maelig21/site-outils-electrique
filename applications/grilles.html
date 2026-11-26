@@ -673,7 +673,17 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
 .fdp textarea,.fdp input[type=text],.fdp select{width:100%;box-sizing:border-box;border:1px solid #9AA6AC;border-radius:5px;padding:7px 8px;font:inherit;background:#fff}
 .fdp textarea{min-height:74px;resize:vertical}
 .fdp input:disabled,.fdp select:disabled,.fdp textarea:disabled{background:#F1F3F4;color:#222;border-color:#D5DADD}
-.fdp .fdp-bac{width:100%;height:600px;border:1px solid #B8C1C6;border-radius:8px;display:block;background:#fff}
+.fdp .fdp-bac-boite{position:relative;border:1px solid #B8C1C6;border-radius:8px;overflow:hidden;background:#fff}
+.fdp .fdp-bac{width:100%;height:340px;border:0;display:block;background:#fff}
+.fdp .fdp-bac-barre{display:none}
+.fdp .fdp-bac-voile{position:absolute;inset:0;width:100%;border:0;background:rgba(0,53,102,.06);color:#003566;font:bold 17px Arial,sans-serif;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px}
+.fdp .fdp-bac-voile:hover{background:rgba(0,53,102,.12)}
+.fdp .fdp-bac-boite.plein{position:fixed;inset:0;z-index:1000;border:0;border-radius:0;display:flex;flex-direction:column}
+.fdp .fdp-bac-boite.plein .fdp-bac-barre{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;background:#003566;color:#fff}
+.fdp .fdp-bac-boite.plein .fdp-bac{flex:1;height:auto}
+.fdp .fdp-bac-boite.plein .fdp-bac-voile{display:none}
+.fdp .fdp-bac-fini{border:0;background:#ffd707;color:#003566;font:bold 16px Arial,sans-serif;border-radius:8px;padding:8px 16px;min-height:44px;cursor:pointer}
+html.fdp-plein,html.fdp-plein body{overflow:hidden}
 .fdp .fdp-note{font-size:13.5px;color:#555;margin:0 0 6px}
 .fdp table{border-collapse:collapse;width:100%;margin:6px 0}.fdp th{background:#455A64;color:#fff;text-align:left;padding:7px 8px;font-size:14px}
 .fdp td{border:1px solid #B8C1C6;padding:5px 6px;vertical-align:middle}
@@ -684,7 +694,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
 .fdp .fdp-add{margin:4px 8px 0 0;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:6px;padding:8px 14px;font:inherit;font-weight:bold;cursor:pointer;min-height:44px}
 .fdp .fdp-x{border:0;background:none;color:#B3261E;font:inherit;font-size:13px;cursor:pointer;padding:2px 0}
 @media (max-width:760px){
-.fdp .fdp-bac{height:760px}
+.fdp .fdp-bac{height:280px}
 .fdp thead{display:none}.fdp table,.fdp tbody{display:block;width:100%}
 .fdp tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;background:#fff;border:1px solid #B8C1C6;border-left:5px solid #455A64;border-radius:8px;margin:10px 0;padding:10px}
 .fdp tr.cible{background:#E3F2FD}
@@ -713,8 +723,22 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
 
     // schéma : le bac à sable des Schémas électriques, intégré
     zone.appendChild(el('h2', null, 'Schéma du circuit que vous remettez en cause'));
-    if (!lecture) zone.appendChild(el('p', 'fdp-note noprint', 'Pose les appareillages depuis la palette, puis relie les bornes. Le schéma s\'enregistre tout seul.'));
-    const fr = document.createElement('iframe'); fr.className = 'fdp-bac'; fr.title = 'Schéma du circuit'; fr.src = 'schemas-electriques.html?bac=1';
+    if (!lecture) zone.appendChild(el('p', 'fdp-note noprint', 'Touche le schéma pour l\'ouvrir en plein écran. Ajoute les appareils avec le menu « Ajouter un appareil… », puis relie les bornes. Le schéma s\'enregistre tout seul.'));
+    // aperçu dans la fiche ; on dessine en plein écran (écran du téléphone ou de l'ordinateur)
+    const boiteBac = el('div', 'fdp-bac-boite'), barre = el('div', 'fdp-bac-barre noprint');
+    barre.appendChild(el('b', null, 'Schéma du circuit'));
+    const fini = el('button', 'fdp-bac-fini', '✓ Terminer'); fini.type = 'button'; barre.appendChild(fini);
+    const voile = el('button', 'fdp-bac-voile noprint', lecture ? '⛶ Agrandir le schéma' : '⛶ Toucher pour dessiner en plein écran'); voile.type = 'button';
+    const fr = document.createElement('iframe'); fr.className = 'fdp-bac'; fr.title = 'Schéma du circuit'; fr.src = 'schemas-electriques.html?bac=1'; fr.setAttribute('allow', 'fullscreen');
+    const plein = on => {
+      boiteBac.classList.toggle('plein', on); document.documentElement.classList.toggle('fdp-plein', on);
+      if (on && boiteBac.requestFullscreen && !document.fullscreenElement) boiteBac.requestFullscreen().catch(() => { /* refusé (iPhone…) : la boîte occupe toute la page */ });
+      if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+    voile.onclick = () => plein(true);
+    fini.onclick = () => plein(false);
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && boiteBac.classList.contains('plein')) plein(false); });
+    boiteBac.append(barre, fr, voile);
     fr.onload = () => {
       const w = fr.contentWindow; if (!w || !w.sandboxBoard) return;
       try {
@@ -724,7 +748,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
         w.__bacChange = () => { clearTimeout(t); t = setTimeout(() => { const s = w.sandboxBoard.lire(); const avant = JSON.stringify(d.schema); d.schema = s.comps.some(c => c.type !== 'source') || s.wires.length ? s : null; if (JSON.stringify(d.schema) !== avant) change(); }, 500); };
       } catch (e) { /* schéma indisponible : le reste de la fiche fonctionne */ }
     };
-    zone.appendChild(fr);
+    zone.appendChild(boiteBac);
     if (lecture && !d.schema) zone.appendChild(el('p', 'fdp-note', 'Aucun schéma dessiné.'));
 
     zone.appendChild(el('h2', null, 'Pourquoi vous remettez ce circuit en cause et pas un autre ?'));
