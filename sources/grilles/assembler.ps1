@@ -7,6 +7,7 @@ $morceaux = [ordered]@{
   '/*POLICES*/' = "$d\..\accueil\polices-barlow.css"
   '/*ESPACEFICHIERS*/' = "$d\..\commun\espace-fichiers.js"
   '/*FICHEMS*/' = "$d\..\commun\fiche-ms.js"
+  '/*FICHEDEP*/' = "$d\..\commun\fiche-dep.js"
   '/*CODE*/' = "$d\code.js"
   '/*MESURE*/' = "$d\mesure.js"
   '/*FICHE*/' = "$d\fiche.js"

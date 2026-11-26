@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiche de dépannage</title>
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1b1b1b;background:#fff}
+.page{max-width:1100px;margin:0 auto;padding:14px 16px 60px}
+h1{font-size:22px;margin:4px 0 10px}
+.btn{border:1px solid #455A64;background:#455A64;color:#fff;border-radius:6px;padding:9px 16px;font:inherit;font-weight:bold;cursor:pointer;min-height:44px}
+.btn.sec{background:#fff;color:#455A64}.btn.danger{background:#fff;color:#B3261E;border-color:#B3261E}.btn:disabled{opacity:.45;cursor:not-allowed}
+.refus{background:#FFEBEE;border:1px solid #C62828;color:#8e1b1b;border-radius:6px;padding:10px 12px;margin:10px 0}
+.carte{border:1px solid #B8C1C6;border-radius:8px;padding:12px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.carte h3{margin:0;font-size:17px;flex:1 1 220px}.etat{font-size:14px;color:#455A64}.etat.ok{color:#2E7D32;font-weight:bold}
+.barre{position:sticky;top:0;z-index:5;background:#fff;padding:6px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;border-bottom:1px solid #ECEFF1}
+.enreg{font-size:13px;color:#555}.enreg.err{color:#C62828;font-weight:bold}
+.entete{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#ECEFF1;border-radius:8px;padding:12px;margin:8px 0 4px}
+.entete label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:bold;color:#455A64}
+.entete input,.entete select{font:inherit;font-size:16px;border:1px solid #9AA6AC;border-radius:5px;padding:8px;min-height:44px;background:#fff;font-weight:normal;color:#1b1b1b}
+.entete .aide{grid-column:1/-1;font-size:13px;color:#555;margin:0}
+@media (max-width:760px){.page{padding:10px 10px 50px}h1{font-size:19px}.entete{grid-template-columns:1fr}}
+@media print{.barre,.noprint,.entete select{display:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Fiche de dépannage</h1>
+  <div id="refus" class="refus" hidden></div>
+  <div id="vueListe" hidden>
+    <p>Fais une fiche à chaque dépannage. Elles restent dans ton espace ; joins à un TP seulement celle que ton formateur doit voir.</p>
+    <button class="btn" id="nouvelle" type="button">+ Nouvelle fiche de dépannage</button>
+    <div id="liste"></div>
+  </div>
+  <div id="vueFiche" hidden>
+    <div class="barre noprint"><button class="btn sec" id="retour" type="button">← Mes fiches</button><button class="btn sec" id="imprimer" type="button">Imprimer</button><button class="btn danger" id="supprimer" type="button">Supprimer</button><span id="enreg" class="enreg"></span></div>
+    <div class="entete">
+      <label>Nom de la fiche<input id="titre" type="text" maxlength="80"></label>
+      <label class="noprint">Joindre à un TP (ton formateur la verra)<select id="tp"></select></label>
+      <p class="aide noprint" id="tpAide"></p>
+    </div>
+    <div id="fiche"></div>
+  </div>
+</div>
+<script>
+/*ESPACEFICHIERS*/
+</script>
+<script>
+/*FICHEMS*/
+</script>
+<script>
+/*FICHEDEP*/
+</script>
+<script>
+/*CODE*/
+</script>
+</body>
+</html>

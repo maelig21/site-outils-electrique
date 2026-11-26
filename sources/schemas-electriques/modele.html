@@ -438,6 +438,7 @@
   .mode-btn.active { background: var(--accent-strong); color: #fff; }
   .mode-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+  body.bac-integre .sheet-header, body.bac-integre .legend, body.bac-integre .switcher, body.bac-integre .sheet-footer, body.bac-integre .key-point, body.bac-integre .section-title, body.bac-integre .section-note, body.bac-integre #sandbox-title, body.bac-integre #sandbox-caption { display: none !important; }
   .sandbox-toolbar {
     display: flex;
     align-items: center;
@@ -2116,6 +2117,7 @@
     }
 
     select.addEventListener('change', function () { showSchema(select.value); });
+    if (/[?&]bac=1/.test(location.search)) { document.body.classList.add('bac-integre'); select.value = 'schema-sandbox'; }   // intégré dans la fiche de dépannage
     showSchema(select.value);
   })();
 
@@ -3045,6 +3047,7 @@
     }
 
     function render() {
+      if (window.__bacChange) setTimeout(window.__bacChange, 0);   // page qui intègre le bac à sable (fiche de dépannage) : le schéma a changé
       var wiresG = document.getElementById('sandbox-wires');
       var compsG = document.getElementById('sandbox-components');
       wiresG.innerHTML = ''; compsG.innerHTML = '';
@@ -4436,7 +4439,16 @@
       setMode('test');
     }
 
-    window.sandboxBoard = { show: showBoard, showPreset: showPreset };
+    window.sandboxBoard = { show: showBoard, showPreset: showPreset,
+      // utilisé par la fiche de dépannage : lire / recharger le schéma du bac à sable, ou l'afficher en lecture seule
+      lire: function () { return { comps: JSON.parse(JSON.stringify(placed)), wires: JSON.parse(JSON.stringify(wires)), w: CANVAS_W, h: CANVAS_H }; },
+      charger: function (spec) {
+        if (boardKind !== 'sandbox') showBoard('sandbox');
+        if (spec && spec.comps) { loadSpec({ comps: spec.comps, wires: spec.wires || [], w: spec.w || 640, h: spec.h || 460 }); idCounter = 100 + placed.length + 1; }
+        setMode('implantation');
+      },
+      voir: function (spec) { showBoard('viewer'); if (spec && spec.comps) loadSpec({ comps: spec.comps, wires: spec.wires || [], w: spec.w || 640, h: spec.h || 460 }); mode = 'test'; setMode('test'); }
+    };
 
     render();
   })();

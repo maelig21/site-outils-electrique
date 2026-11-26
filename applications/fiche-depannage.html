@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiche de dépannage</title>
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1b1b1b;background:#fff}
+.page{max-width:1100px;margin:0 auto;padding:14px 16px 60px}
+h1{font-size:22px;margin:4px 0 10px}
+.btn{border:1px solid #455A64;background:#455A64;color:#fff;border-radius:6px;padding:9px 16px;font:inherit;font-weight:bold;cursor:pointer;min-height:44px}
+.btn.sec{background:#fff;color:#455A64}.btn.danger{background:#fff;color:#B3261E;border-color:#B3261E}.btn:disabled{opacity:.45;cursor:not-allowed}
+.refus{background:#FFEBEE;border:1px solid #C62828;color:#8e1b1b;border-radius:6px;padding:10px 12px;margin:10px 0}
+.carte{border:1px solid #B8C1C6;border-radius:8px;padding:12px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.carte h3{margin:0;font-size:17px;flex:1 1 220px}.etat{font-size:14px;color:#455A64}.etat.ok{color:#2E7D32;font-weight:bold}
+.barre{position:sticky;top:0;z-index:5;background:#fff;padding:6px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;border-bottom:1px solid #ECEFF1}
+.enreg{font-size:13px;color:#555}.enreg.err{color:#C62828;font-weight:bold}
+.entete{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#ECEFF1;border-radius:8px;padding:12px;margin:8px 0 4px}
+.entete label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:bold;color:#455A64}
+.entete input,.entete select{font:inherit;font-size:16px;border:1px solid #9AA6AC;border-radius:5px;padding:8px;min-height:44px;background:#fff;font-weight:normal;color:#1b1b1b}
+.entete .aide{grid-column:1/-1;font-size:13px;color:#555;margin:0}
+@media (max-width:760px){.page{padding:10px 10px 50px}h1{font-size:19px}.entete{grid-template-columns:1fr}}
+@media print{.barre,.noprint,.entete select{display:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Fiche de dépannage</h1>
+  <div id="refus" class="refus" hidden></div>
+  <div id="vueListe" hidden>
+    <p>Fais une fiche à chaque dépannage. Elles restent dans ton espace ; joins à un TP seulement celle que ton formateur doit voir.</p>
+    <button class="btn" id="nouvelle" type="button">+ Nouvelle fiche de dépannage</button>
+    <div id="liste"></div>
+  </div>
+  <div id="vueFiche" hidden>
+    <div class="barre noprint"><button class="btn sec" id="retour" type="button">← Mes fiches</button><button class="btn sec" id="imprimer" type="button">Imprimer</button><button class="btn danger" id="supprimer" type="button">Supprimer</button><span id="enreg" class="enreg"></span></div>
+    <div class="entete">
+      <label>Nom de la fiche<input id="titre" type="text" maxlength="80"></label>
+      <label class="noprint">Joindre à un TP (ton formateur la verra)<select id="tp"></select></label>
+      <p class="aide noprint" id="tpAide"></p>
+    </div>
+    <div id="fiche"></div>
+  </div>
+</div>
+<script>
+// Fichiers en ligne (« Mon espace », Supabase) pour les applications du site.
+// Utilise la session ouverte sur la page d'accueil (localStorage « mev:session ») : pas de nouvelle connexion.
+// Les applications l'utilisent ainsi : EspaceFichiers.connecte(), .lister(dossier), .envoyer(dossier, nom, texte), .lire(dossier, nom), .supprimer(dossier, nom).
+(function (global) {
+  'use strict';
+  const SB = 'https://rbawulhabkujhwqysfwl.supabase.co';
+  const CLE = 'sb_publishable_TBUdFKEK5qe0HuHnG1GKYg_og0lVqqV';       // clé publique
+  const CLEF = 'mev:session';
+
+  const lire = () => { try { return JSON.parse(localStorage.getItem(CLEF)); } catch (e) { return null; } };
+  const nomSur = nom => String(nom).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'fichier';
+  const seg = encodeURIComponent;
+
+  async function jeton() {
+    const s = lire(); if (!s) return null;
+    if (s.expires_at * 1000 - Date.now() > 60000) return s.access_token;
+    const r = await fetch(SB + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: CLE, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    try { localStorage.setItem(CLEF, JSON.stringify({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, user: j.user })); } catch (e) { /* stockage bloqué */ }
+    return j.access_token;
+  }
+  async function appel(chemin, { methode = 'GET', corps, entetes, texte, blob } = {}) {
+    const t = await jeton(); if (!t) throw new Error('Connectez-vous dans « Mon espace » pour utiliser l\'enregistrement en ligne.');
+    const h = Object.assign({ apikey: CLE, Authorization: 'Bearer ' + t }, entetes);
+    if (corps !== undefined && typeof corps !== 'string' && !(corps instanceof Blob)) { h['Content-Type'] = 'application/json'; corps = JSON.stringify(corps); }
+    const r = await fetch(SB + chemin, { method: methode, headers: h, body: corps });
+    if (blob && r.ok) return r.blob();
+    const rep = await r.text();
+    if (!r.ok) { let m = ''; try { const j = JSON.parse(rep); m = j.message || j.error || j.msg || ''; } catch (e) { /* non JSON */ } throw new Error(m || 'erreur ' + r.status); }
+    if (texte) return rep;
+    try { return rep ? JSON.parse(rep) : null; } catch (e) { return rep; }
+  }
+  const uid = () => { const s = lire(); if (!s || !s.user) throw new Error('Connectez-vous dans « Mon espace ».'); return s.user.id; };
+
+  global.EspaceFichiers = {
+    nomSur, api: appel, uid, jeton,
+    connecte: () => { const s = lire(); return !!(s && s.access_token && s.user); },
+    lister: async dossier => (await appel('/storage/v1/object/list/fichiers', { methode: 'POST', corps: { prefix: uid() + '/' + dossier, limit: 500, sortBy: { column: 'updated_at', order: 'desc' } } }))
+      .filter(o => o.name && o.id).map(o => ({ nom: o.name, taille: (o.metadata && o.metadata.size) || 0, date: o.updated_at || o.created_at })),
+    envoyer: (dossier, nom, contenu) => appel('/storage/v1/object/fichiers/' + uid() + '/' + dossier + '/' + seg(nomSur(nom)), { methode: 'POST', corps: contenu, entetes: { 'x-upsert': 'true', 'Content-Type': 'application/json' } }),
+    lire: (dossier, nom) => appel('/storage/v1/object/authenticated/fichiers/' + uid() + '/' + dossier + '/' + seg(nom), { texte: true }),
+    supprimer: (dossier, nom) => appel('/storage/v1/object/fichiers', { methode: 'DELETE', corps: { prefixes: [uid() + '/' + dossier + '/' + nom] } })
+  };
+})(window);
+
+</script>
+<script>
+// Fiche de mise en service d'une installation : formulaire rempli par l'apprenti avant la mise sous tension,
+// relu par le formateur dans la grille d'évaluation. Module partagé par applications/fiche-mise-en-service.html et applications/grilles.html.
+// Utilisation : FicheMS.rendre(conteneur, donnees, { lecture, envoye, onChange, apprenti, tp, date }) puis FicheMS.resume(donnees).
+(function (global) {
+  'use strict';
+  const MODELE = {
+    checks: ['Serrage de toutes les connexions', 'Respect des couleurs réglementaires des conducteurs', 'Respect du schéma de câblage prévu',
+      'Aucun conducteur dénudé apparent, aucun isolant endommagé', 'Sections de conducteurs conformes à la norme'],
+    essais: [['Tension mesurée entre phase et neutre', '230 V (± 10 %)'], ['Fonctionnement de la commande – marche', 'Allumage effectif'],
+      ['Fonctionnement de la commande – arrêt', 'Extinction effective'], ['Fonctionnement du voyant / témoin (si présent)', 'Conforme au fonctionnement attendu'],
+      ['Test du disjoncteur différentiel (bouton test)', 'Déclenchement immédiat'], ['Absence d\'échauffement anormal des appareillages', 'Aucun échauffement constaté']]
+  };
+  // s : point de test supplémentaire du bloc au-dessus (même circuit, même valeur attendue, même appareil, recopiés de la 1re ligne du bloc)
+  const ligne = () => ({ c: '', p1: '', p2: '', att: '', mes: '', app: '', ok: '', s: false });
+  // repris de la 1re ligne du bloc : circuit, valeur attendue, appareil et « Conforme ? » (une seule fois par circuit)
+  const HERITE = ['c', 'att', 'app', 'ok'];
+  function synchro(liste) { let tete = null; for (const l of liste) { if (l.s && tete) HERITE.forEach(k => { l[k] = tete[k]; }); else { l.s = false; tete = l; } } }
+  // isolement d'un circuit : 3 mesures sur le même disjoncteur, points déjà posés
+  const ISOLEMENT = [['Phase', 'Neutre'], ['Phase', 'Terre'], ['Neutre', 'Terre']];
+  const blocIsolement = () => ISOLEMENT.map(([p1, p2], i) => Object.assign(ligne(), { p1, p2, s: i > 0 }));
+  const reserve = () => ({ a: '', act: '', date: '', par: '' });
+  const MAX_LIGNES = 30;
+  const APPAREILS = ['Ohmmètre', 'Mégohmmètre', 'Voltmètre', 'Ampèremètre'];
+  const POINTS = ['Terre du tableau', 'Phase', 'Neutre', 'Terre', "Terre de l'appareil", 'Masse métallique'];
+  // valeurs proposées partout (attendue et mesurée, continuité et isolement) : l'apprenti doit choisir la bonne ; « Autre… » pour noter la valeur exacte
+  const VALEURS = ['0 V', '230 V', '400 V', '0 Ω', '< 2 Ω', '∞ (circuit ouvert)', '> 0,25 MΩ', '> 0,5 MΩ', '> 2 GΩ'];
+  let compteur = 0;
+
+  function vide() {
+    return { v: 1, checks: MODELE.checks.map(() => ({ r: '', o: '' })), cont: [ligne(), ligne(), ligne(), ligne()], cc: blocIsolement().concat(blocIsolement()),
+      essais: MODELE.essais.map(() => ({ res: '', ok: '' })), reserves: [reserve(), reserve(), reserve()] };
+  }
+  // complète des données anciennes ou incomplètes
+  function normaliser(d) {
+    const b = vide(); d = (d && typeof d === 'object') ? d : {};
+    const liste = (x, n, f) => { const a = Array.isArray(x) ? x.map(o => Object.assign(f(), o)) : []; while (a.length < n) a.push(f()); return a; };
+    return { v: 1, sansPE: !!d.sansPE, checks: liste(d.checks, b.checks.length, () => ({ r: '', o: '' })).slice(0, b.checks.length), cont: liste(d.cont, 4, ligne), cc: Array.isArray(d.cc) && d.cc.length ? liste(d.cc, 1, ligne) : b.cc,
+      essais: liste(d.essais, b.essais.length, () => ({ res: '', ok: '' })).slice(0, b.essais.length), reserves: liste(d.reserves, 3, reserve) };
+  }
+  const rempli = l => Object.keys(l).some(k => k !== 'ok' && k !== 's' && String(l[k]).trim());
+  function resume(d) {
+    d = normaliser(d);
+    const c = d.checks.filter(x => x.r).length, cNC = d.checks.filter(x => x.r === 'nc').length;
+    const fait = l => String(l.mes || '').trim() || String(l.c || '').trim();      // mesure faite (les points d'isolement sont posés d'avance)
+    const cont = d.cont.filter(fait), cc = d.cc.filter(fait);
+    const testsNC = cont.concat(cc).filter(l => !l.s && l.ok === 'non').length;   // « Conforme ? » une fois par circuit
+    const ess = d.essais.filter(x => x.res.trim() || x.ok).length, essNC = d.essais.filter(x => x.ok === 'non').length;
+    return { sansPE: !!d.sansPE, controles: c, controlesTotal: d.checks.length, controlesNC: cNC, continuite: cont.length, courtCircuit: cc.length, testsNC, essais: ess, essaisTotal: d.essais.length, essaisNC: essNC, reserves: d.reserves.filter(rempli).length,
+      pret: c === d.checks.length && (cont.length > 0 || !!d.sansPE) && cc.length > 0 };
+  }
+
+  const CSS = `
+.fms{font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1b1b1b;max-width:1100px;margin:0 auto}
+.fms h2{font-size:18px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid #455A64}.fms h3{font-size:16px;margin:18px 0 6px}
+.fms .fms-info{display:flex;flex-wrap:wrap;gap:6px 24px;margin:6px 0 12px;font-size:14px}.fms .fms-info b{font-weight:bold}
+.fms .fms-regle{background:#FFF3B0;border:2px solid #E0B400;border-radius:6px;padding:9px 12px;margin:10px 0;font-weight:bold}
+.fms .fms-note{color:#555;font-size:13.5px;margin:4px 0 8px}
+.fms .fms-wrap{overflow-x:auto}
+.fms table{border-collapse:collapse;width:100%;margin:6px 0}.fms th{background:#455A64;color:#fff;text-align:left;padding:7px 8px;font-size:14px}
+.fms td{border:1px solid #B8C1C6;padding:5px 6px;vertical-align:middle}
+.fms input[type=text],.fms input[type=date],.fms select,.fms textarea{width:100%;box-sizing:border-box;border:1px solid #9AA6AC;border-radius:5px;padding:7px 8px;font:inherit;background:#fff}
+.fms input:disabled,.fms select:disabled,.fms textarea:disabled{background:#F1F3F4;color:#222;border-color:#D5DADD}
+.fms .fms-oui,.fms .fms-non{border:2px solid #9AA6AC;background:#fff;border-radius:6px;padding:7px 10px;font:inherit;font-weight:bold;cursor:pointer;margin-right:5px}
+.fms .fms-oui.on{background:#2E7D32;border-color:#2E7D32;color:#fff}.fms .fms-non.on{background:#C62828;border-color:#C62828;color:#fff}
+.fms button:disabled{cursor:default;opacity:.85}
+.fms .fms-add{margin:4px 8px 4px 0;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}.fms .fms-add:disabled{opacity:.4}
+.fms .fms-sanspe{display:flex;align-items:center;gap:8px;margin:4px 0 6px;font-weight:bold;color:#0D47A1;cursor:pointer}.fms .fms-sanspe input{width:20px;height:20px}
+.fms .fms-gris{opacity:.4;pointer-events:none}
+.fms .val{display:flex;flex-direction:column;gap:4px}.fms .fms-fin{display:flex;flex-direction:column;gap:4px}
+.fms .fms-pt{border:1px solid #1565C0;background:#E3F2FD;color:#0D47A1;border-radius:5px;font:inherit;font-size:13px;font-weight:bold;padding:4px 8px;cursor:pointer;white-space:nowrap}
+.fms .fms-x{border:0;background:none;color:#B3261E;font:inherit;font-size:12px;cursor:pointer;padding:0;text-align:left}
+.fms tr.fms-suite td{border-top:1px dashed #B8C1C6;background:#FAFBFC}.fms .fms-idem-txt{color:#607D8B;font-size:13px}.fms .val input[hidden]{display:none}.fms .rap{display:flex;gap:4px}.fms .rap input{flex:1;min-width:0}.fms .fms-idem{flex:0 0 auto;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:5px;font:inherit;font-weight:bold;font-size:16px;padding:0 10px;cursor:pointer}
+.fms .fms-verrou{background:#ECEFF1;border-radius:6px;padding:10px 12px;margin:10px 0;font-size:14px}
+.fms .fms-ok{color:#2E7D32;font-weight:bold}.fms .fms-ko{color:#C62828;font-weight:bold}
+.fms .fms-att{background:#E8EAF6;color:#222;font-weight:normal}
+@media (max-width:760px){
+.fms{font-size:16px}.fms h2{font-size:17px;margin:20px 0 8px}.fms .fms-regle{font-size:14px}
+.fms thead{display:none}.fms table,.fms tbody{display:block;width:100%}
+.fms tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;background:#fff;border:1px solid #B8C1C6;border-left:5px solid #455A64;border-radius:8px;margin:10px 0;padding:10px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.fms td{display:block;border:0;padding:0;min-width:0}.fms td.pl{grid-column:1/-1}
+.fms td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:#555;font-weight:bold;margin-bottom:3px}
+.fms td.tit{font-weight:bold;font-size:16px}.fms td.tit::before{display:none}
+.fms td.fms-att{background:#E8EAF6;border-radius:6px;padding:6px 8px}
+.fms input[type=text],.fms input[type=date],.fms select,.fms textarea{font-size:16px;min-height:46px;padding:9px 10px}
+.fms .duo{display:flex;gap:8px}.fms .duo button{flex:1;margin:0;min-height:48px;font-size:15px}
+.fms .fms-add{min-height:44px;font-size:15px}
+}
+@media print{.fms .fms-add,.fms .noprint{display:none!important}.fms input,.fms select,.fms textarea{border:0!important;background:none!important;padding:2px 0!important}.fms .fms-wrap{overflow:visible}}
+`;
+  let cssPose = false;
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+
+  function rendre(zone, donnees, opts) {
+    opts = opts || {};
+    if (!cssPose) { const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); cssPose = true; }
+    const d = normaliser(donnees);
+    const lecture = !!opts.lecture, envoye = !!opts.envoye;
+    const bloque1 = lecture || envoye;                // partie « hors tension » verrouillée après l'envoi
+    const bloque2 = lecture || !envoye;               // essais sous tension : seulement après l'envoi de la partie hors tension
+    zone.innerHTML = ''; zone.classList.add('fms');
+    const change = () => { synchro(d.cont); synchro(d.cc); if (opts.onChange) opts.onChange(d); };
+
+    const champ = (obj, cle, bloque, ph, type) => {
+      const i = document.createElement('input'); i.type = type || 'text'; i.value = obj[cle] || ''; i.disabled = bloque; if (ph) i.placeholder = ph;
+      i.oninput = () => { obj[cle] = i.value; change(); }; return i;
+    };
+    const choixOui = (obj, cle, bloque) => {
+      const s = document.createElement('select'); s.disabled = bloque;
+      [['', '—'], ['oui', 'Oui'], ['non', 'Non']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.appendChild(o); });
+      s.value = obj[cle] || ''; s.onchange = () => { obj[cle] = s.value; change(); }; return s;
+    };
+    // champ avec suggestions (valeurs déjà saisies + usuelles) et bouton « comme la ligne du dessus »
+    const champRapide = (liste, i, cle, bloque, ph, usuels, redessiner) => {
+      const l = liste[i], w = el('div', 'rap'), id = 'dl' + (++compteur), dl = document.createElement('datalist'); dl.id = id;
+      const vus = new Set(usuels || []); liste.forEach(x => { if (x[cle] && x[cle].trim()) vus.add(x[cle].trim()); });
+      vus.forEach(v => { const o = document.createElement('option'); o.value = v; dl.appendChild(o); });
+      const inp = champ(l, cle, bloque, ph); inp.setAttribute('list', id); w.append(inp, dl);
+      if (!bloque && i > 0) {
+        const b = el('button', 'fms-idem noprint', '↑'); b.type = 'button'; b.title = 'Comme la ligne du dessus';
+        b.onclick = () => { const v = liste[i - 1][cle]; if (v) { l[cle] = v; change(); redessiner(); } };
+        w.appendChild(b);
+      }
+      return w;
+    };
+    const choixListe = (obj, cle, bloque, options) => {
+      const s = document.createElement('select'); s.disabled = bloque;
+      const vals = options.slice(); if (obj[cle] && !vals.includes(obj[cle])) vals.push(obj[cle]);
+      [''].concat(vals).forEach(v => { const o = el('option', null, v || '— choisir —'); o.value = v; s.appendChild(o); });
+      s.value = obj[cle] || ''; s.onchange = () => { obj[cle] = s.value; change(); }; return s;
+    };
+    // liste de valeurs + « Autre… » qui ouvre une case pour la valeur exacte (la donnée reste un simple texte)
+    const choixValeur = (obj, cle, bloque, unite) => {
+      const w = el('div', 'val'), s = document.createElement('select'); s.disabled = bloque;
+      [['', '— choisir —']].concat(VALEURS.map(v => [v, v]), [['__autre', 'Autre…']]).forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.appendChild(o); });
+      const v = obj[cle] || '', libre = !!v && !VALEURS.includes(v);
+      s.value = libre ? '__autre' : v;
+      const inp = champ(obj, cle, bloque, 'valeur exacte' + (unite ? ' (' + unite + ')' : '')); inp.hidden = !libre;
+      s.onchange = () => {
+        if (s.value === '__autre') { inp.hidden = false; if (VALEURS.includes(obj[cle])) { obj[cle] = ''; inp.value = ''; } inp.focus(); }
+        else { obj[cle] = s.value; inp.value = s.value; inp.hidden = true; }
+        change();
+      };
+      w.append(s, inp); return w;
+    };
+    const cellule = (tr, etiquette, contenu, pleine) => { const td = el('td', pleine ? 'pl' : ''); td.dataset.l = etiquette; td.appendChild(contenu); tr.appendChild(td); return td; };
+    const table = (entetes, rempliCorps) => {
+      const w = el('div', 'fms-wrap'), t = el('table'), th = el('thead'), r = el('tr');
+      entetes.forEach(h => r.appendChild(el('th', null, h))); th.appendChild(r); t.appendChild(th);
+      const tb = el('tbody'); rempliCorps(tb); t.appendChild(tb); w.appendChild(t); return w;
+    };
+
+    // en-tête
+    const info = el('div', 'fms-info');
+    [['Apprenti(e)', opts.apprenti], ['TP', opts.tp], ['Date', opts.date]].forEach(([l, v]) => { if (v) { const s = el('span'); s.appendChild(el('b', null, l + ' : ')); s.appendChild(document.createTextNode(v)); info.appendChild(s); } });
+    zone.appendChild(info);
+
+    // 1. Contrôles hors tension
+    zone.appendChild(el('h2', null, '1. Contrôles avant mise sous tension (hors tension)'));
+    zone.appendChild(el('div', 'fms-regle', 'RÈGLE D\'OR DE SÉCURITÉ : ne jamais mettre sous tension une installation qui n\'a pas été entièrement contrôlée hors tension.'));
+    zone.appendChild(table(['Vérification', 'Résultat', 'Observations'], tb => {
+      MODELE.checks.forEach((nom, i) => {
+        const o = d.checks[i], tr = el('tr'); cellule(tr, 'Vérification', document.createTextNode(nom), true).classList.add('tit');
+        const g = el('div');
+        [['oui', 'Conforme', 'c'], ['non', 'Non conforme', 'nc']].forEach(([cl, t, val]) => {
+          const b = el('button', 'fms-' + cl, t); b.type = 'button'; b.disabled = bloque1; b.classList.toggle('on', o.r === val);
+          b.onclick = () => { o.r = o.r === val ? '' : val; g.querySelectorAll('button').forEach(x => x.classList.remove('on')); if (o.r) b.classList.add('on'); change(); };
+          g.appendChild(b);
+        });
+        g.className = 'duo'; cellule(tr, 'Résultat', g, true); cellule(tr, 'Observations', champ(o, 'o', bloque1), true); tb.appendChild(tr);
+      });
+    }));
+
+    // tests de mesure (lignes ajoutables)
+    const testsMesure = (titre, note, cle, unite) => {
+      zone.appendChild(el('h3', null, titre)); zone.appendChild(el('p', 'fms-note', note));
+      const boite = el('div');
+      if (cle === 'cont') {
+        // installation sans conducteur de protection sur le schéma : pas de test de continuité à faire
+        const lab = el('label', 'fms-sanspe'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!d.sansPE; cb.disabled = bloque1;
+        cb.onchange = () => { d.sansPE = cb.checked; change(); dessiner(); };
+        lab.append(cb, document.createTextNode(' Pas de conducteur de protection (PE) sur le schéma : pas de test de continuité'));
+        zone.appendChild(lab);
+      }
+      zone.appendChild(boite);
+      const dessiner = () => {
+        boite.innerHTML = '';
+        const gris = cle === 'cont' && d.sansPE, B = bloque1 || gris;
+        boite.classList.toggle('fms-gris', !!gris);
+        synchro(d[cle]);
+        const L = d[cle], idem = () => { const s = el('span', 'fms-idem-txt', '″ idem'); s.title = 'Comme la première ligne du bloc'; return s; };
+        boite.appendChild(table(['Circuit testé', 'Point de test 1', 'Point de test 2', 'Valeur attendue', 'Valeur mesurée', 'Appareil utilisé', 'Conforme ?'], tb => {
+          L.forEach((l, i) => {
+            const tr = el('tr', l.s ? 'fms-suite' : 'fms-tete'), finBloc = !L[i + 1] || !L[i + 1].s;
+            // ligne supplémentaire : circuit, valeur attendue et appareil repris de la 1re ligne du bloc (non modifiables ici)
+            cellule(tr, 'Circuit testé', l.s ? idem(l.c) : champRapide(L, i, 'c', B, '', [], dessiner), true);
+            cellule(tr, 'Point de test 1', champRapide(L, i, 'p1', B, '', POINTS, dessiner)); cellule(tr, 'Point de test 2', champRapide(L, i, 'p2', B, '', POINTS, dessiner));
+            cellule(tr, 'Valeur attendue', l.s ? idem(l.att) : choixValeur(l, 'att', B, unite)); cellule(tr, 'Valeur mesurée', choixValeur(l, 'mes', B, unite));
+            cellule(tr, 'Appareil utilisé', l.s ? idem(l.app) : choixListe(l, 'app', B, APPAREILS));
+            const fin = el('div', 'fms-fin'); fin.appendChild(l.s ? idem() : choixOui(l, 'ok', B));
+            if (!B) {
+              if (!l.s && L.filter(x => !x.s).length > 1) {
+                const x = el('button', 'fms-x noprint', '🗑 supprimer ce circuit'); x.type = 'button'; x.title = 'Supprime ce circuit et tous ses points de test';
+                x.onclick = () => { let n = 1; while (L[i + n] && L[i + n].s) n++; if (n > 1 && !confirm('Supprimer ce circuit et ses ' + n + ' lignes ?')) return; L.splice(i, n); change(); dessiner(); };
+                fin.appendChild(x);
+              }
+              if (l.s) { const x = el('button', 'fms-x noprint', '× retirer ce point'); x.type = 'button'; x.onclick = () => { L.splice(i, 1); change(); dessiner(); }; fin.appendChild(x); }
+              if (finBloc) {
+                const p = el('button', 'fms-pt noprint', '+ point de test'); p.type = 'button'; p.disabled = L.length >= MAX_LIGNES;
+                p.title = 'Ajoute un point de test pour ce même circuit : la valeur attendue et l\'appareil sont repris';
+                p.onclick = () => { const n = ligne(); n.s = true; L.splice(i + 1, 0, n); change(); dessiner(); };
+                fin.appendChild(p);
+              }
+            }
+            cellule(tr, 'Conforme ?', fin); tb.appendChild(tr);
+          });
+        }));
+        if (!B) {
+          const plus = el('button', 'fms-add noprint', '+ Ajouter un autre circuit'); plus.type = 'button'; plus.disabled = d[cle].length >= MAX_LIGNES;
+          plus.onclick = () => {
+            if (cle === 'cc') { if (d[cle].length + 3 > MAX_LIGNES) return; d[cle].push(...blocIsolement()); change(); dessiner(); return; }   // nouveau circuit : ses 3 mesures d'isolement
+            const p = d[cle][d[cle].length - 1] || {}, n = ligne(); n.p1 = p.p1 || ''; n.p2 = p.p2 || ''; n.att = p.att || ''; n.app = p.app || ''; d[cle].push(n); change(); dessiner();
+          };
+          const moins = el('button', 'fms-add noprint', 'Retirer le dernier circuit'); moins.type = 'button';
+          let debut = d[cle].length - 1; while (debut > 0 && d[cle][debut].s) debut--;      // 1re ligne du dernier bloc
+          moins.disabled = debut <= 0;
+          moins.onclick = () => { d[cle].splice(debut); change(); dessiner(); };
+          boite.append(plus, moins);
+        }
+      };
+      dessiner();
+    };
+    testsMesure('Test de continuité des conducteurs de protection', 'Mesure hors tension (en ohms) entre la borne de terre du tableau et chaque masse métallique ou borne de terre des appareils.', 'cont', 'Ω');
+    testsMesure('Test de risque de court-circuit et de fuite de courant', 'Mesures hors tension (en mégohms) : isolement entre conducteurs actifs, et entre chaque conducteur actif et la terre.', 'cc', 'MΩ');
+
+    // envoi de la partie hors tension (uniquement côté apprenti)
+    if (opts.zoneEnvoi) { opts.zoneEnvoi(); }
+
+    // 2. Essais sous tension
+    zone.appendChild(el('h2', null, '2. Essais fonctionnels sous tension'));
+    zone.appendChild(el('div', 'fms-regle', 'Mettre sous tension uniquement après validation complète de la section 1, et sous le contrôle du formateur.'));
+    if (!lecture && !envoye) zone.appendChild(el('p', 'fms-verrou', 'Cette partie se remplit après l\'envoi de la section 1 au formateur, une fois l\'installation mise sous tension par lui.'));
+    zone.appendChild(table(['Essai', 'Résultat attendu', 'Résultat mesuré / constaté', 'Conforme ?'], tb => {
+      MODELE.essais.forEach(([nom, att], i) => {
+        const o = d.essais[i], tr = el('tr'); cellule(tr, 'Essai', document.createTextNode(nom), true).classList.add('tit');
+        const a = cellule(tr, 'Résultat attendu', document.createTextNode(att), true); a.classList.add('fms-att');
+        cellule(tr, 'Résultat mesuré / constaté', champ(o, 'res', bloque2), true); cellule(tr, 'Conforme ?', choixOui(o, 'ok', bloque2), true); tb.appendChild(tr);
+      });
+    }));
+
+    // 3. Réserves
+    zone.appendChild(el('h2', null, '3. Levée de réserves / anomalies constatées'));
+    const bR = el('div'); zone.appendChild(bR);
+    const dessinerR = () => {
+      bR.innerHTML = '';
+      bR.appendChild(table(['Anomalie constatée', 'Action corrective', 'Date', 'Vérifié par'], tb => {
+        d.reserves.forEach(l => { const tr = el('tr'); cellule(tr, 'Anomalie constatée', champ(l, 'a', bloque2), true); cellule(tr, 'Action corrective', champ(l, 'act', bloque2), true); cellule(tr, 'Date', champ(l, 'date', bloque2, '', 'date')); cellule(tr, 'Vérifié par', champ(l, 'par', bloque2)); tb.appendChild(tr); });
+      }));
+      if (!bloque2) {
+        const plus = el('button', 'fms-add noprint', '+ Ajouter une ligne'); plus.type = 'button'; plus.disabled = d.reserves.length >= MAX_LIGNES;
+        plus.onclick = () => { d.reserves.push(reserve()); change(); dessinerR(); }; bR.appendChild(plus);
+      }
+    };
+    dessinerR();
+    if (opts.zoneFin) opts.zoneFin();
+    return { donnees: () => d };
+  }
+
+  global.FicheMS = { rendre, resume, vide, normaliser, APPAREILS, VALEURS, POINTS };   // listes reprises par la fiche de dépannage
+})(window);
+
+</script>
+<script>
+// Fiche de dépannage : remplie par l'apprenti quand il veut, jointe (ou non) à un TP, relue par le formateur dans la grille.
+// Module partagé par applications/fiche-depannage.html et applications/grilles.html. Les listes (appareils, valeurs, points de test)
+// sont celles de la fiche de mise en service (FicheMS) : il faut charger fiche-ms.js avant ce fichier.
+// Utilisation : FicheDep.rendre(conteneur, donnees, { lecture, onChange, apprenti, titre, date }) ; FicheDep.normaliser(d) ; FicheDep.resume(d).
+(function (global) {
+  'use strict';
+  const APPAREILS = (global.FicheMS && FicheMS.APPAREILS) || ['Ohmmètre', 'Mégohmmètre', 'Voltmètre', 'Ampèremètre'];
+  const VALEURS = (global.FicheMS && FicheMS.VALEURS) || ['0 V', '230 V'];
+  const POINTS = (global.FicheMS && FicheMS.POINTS) || ['Phase', 'Neutre', 'Terre'];
+  const ligne = () => ({ e: '', p1: '', p2: '', app: '', att: '', mes: '' });
+  const MAX = 40;
+  let compteur = 0;
+
+  function normaliser(d) {
+    d = (d && typeof d === 'object') ? d : {};
+    const tests = Array.isArray(d.tests) ? d.tests.map(t => Object.assign(ligne(), t)) : [];
+    while (tests.length < 4) tests.push(ligne());
+    return { v: 1, remarque: d.remarque || '', schema: d.schema && d.schema.comps ? d.schema : null, pourquoi: d.pourquoi || '', tests, conclusion: d.conclusion || '' };
+  }
+  function resume(d) {
+    d = normaliser(d);
+    const t = d.tests.filter(l => String(l.mes || '').trim() || String(l.e || '').trim()).length;
+    const n = d.schema ? d.schema.comps.filter(c => c.type !== 'source').length : 0;
+    return { tests: t, schema: n, remarque: !!d.remarque.trim(), pourquoi: !!d.pourquoi.trim(), conclusion: !!d.conclusion.trim() };
+  }
+
+  const CSS = `
+.fdp{font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1b1b1b;max-width:1100px;margin:0 auto}
+.fdp h2{font-size:17px;margin:18px 0 6px;color:#003566}
+.fdp .fdp-info{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin:4px 0 8px}
+.fdp textarea,.fdp input[type=text],.fdp select{width:100%;box-sizing:border-box;border:1px solid #9AA6AC;border-radius:5px;padding:7px 8px;font:inherit;background:#fff}
+.fdp textarea{min-height:74px;resize:vertical}
+.fdp input:disabled,.fdp select:disabled,.fdp textarea:disabled{background:#F1F3F4;color:#222;border-color:#D5DADD}
+.fdp .fdp-bac{width:100%;height:600px;border:1px solid #B8C1C6;border-radius:8px;display:block;background:#fff}
+.fdp .fdp-note{font-size:13.5px;color:#555;margin:0 0 6px}
+.fdp table{border-collapse:collapse;width:100%;margin:6px 0}.fdp th{background:#455A64;color:#fff;text-align:left;padding:7px 8px;font-size:14px}
+.fdp td{border:1px solid #B8C1C6;padding:5px 6px;vertical-align:middle}
+.fdp .val{display:flex;flex-direction:column;gap:4px}.fdp .val input[hidden]{display:none}
+.fdp .glis{display:flex;gap:4px;align-items:stretch}.fdp .glis>*:first-child{flex:1;min-width:0}
+.fdp .poignee{flex:0 0 auto;width:38px;border:1px solid #1565C0;background:#E3F2FD;color:#0D47A1;border-radius:5px;font-size:18px;font-weight:bold;cursor:ns-resize;touch-action:none;user-select:none;padding:0}
+.fdp tr.cible td{background:#E3F2FD}
+.fdp .fdp-add{margin:4px 8px 0 0;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:6px;padding:8px 14px;font:inherit;font-weight:bold;cursor:pointer;min-height:44px}
+.fdp .fdp-x{border:0;background:none;color:#B3261E;font:inherit;font-size:13px;cursor:pointer;padding:2px 0}
+@media (max-width:760px){
+.fdp .fdp-bac{height:520px}
+.fdp thead{display:none}.fdp table,.fdp tbody{display:block;width:100%}
+.fdp tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;background:#fff;border:1px solid #B8C1C6;border-left:5px solid #455A64;border-radius:8px;margin:10px 0;padding:10px}
+.fdp tr.cible{background:#E3F2FD}
+.fdp td{display:block;border:0;padding:0;min-width:0}.fdp td.pl{grid-column:1/-1}
+.fdp td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:#555;font-weight:bold;margin-bottom:3px}
+.fdp textarea,.fdp input[type=text],.fdp select{font-size:16px;min-height:46px}
+.fdp .poignee{width:46px}}
+@media print{.fdp .noprint{display:none!important}.fdp textarea,.fdp input,.fdp select{border:0!important;background:none!important}}`;
+  let cssPose = false;
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+
+  function rendre(zone, donnees, opts) {
+    opts = opts || {};
+    if (!cssPose) { const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); cssPose = true; }
+    const d = normaliser(donnees), lecture = !!opts.lecture;
+    zone.innerHTML = ''; zone.classList.add('fdp');
+    const change = () => { if (opts.onChange) opts.onChange(d); };
+    const texte = (cle, ph) => { const t = el('textarea'); t.value = d[cle]; t.disabled = lecture; if (ph) t.placeholder = ph; t.oninput = () => { d[cle] = t.value; change(); }; return t; };
+
+    const info = el('div', 'fdp-info');
+    [['Apprenti(e)', opts.apprenti], ['Fiche', opts.titre], ['Date', opts.date]].forEach(([l, v]) => { if (v) { const s = el('span'); s.appendChild(el('b', null, l + ' : ')); s.appendChild(document.createTextNode(v)); info.appendChild(s); } });
+    zone.appendChild(info);
+
+    zone.appendChild(el('h2', null, 'Remarque visuelle'));
+    zone.appendChild(texte('remarque', 'Ce que tu constates en regardant l\'installation (ce qui marche, ce qui ne marche pas, ce que tu vois)…'));
+
+    // schéma : le bac à sable des Schémas électriques, intégré
+    zone.appendChild(el('h2', null, 'Schéma du circuit que vous remettez en cause'));
+    if (!lecture) zone.appendChild(el('p', 'fdp-note noprint', 'Pose les appareillages depuis la palette, puis relie les bornes. Le schéma s\'enregistre tout seul.'));
+    const fr = document.createElement('iframe'); fr.className = 'fdp-bac'; fr.title = 'Schéma du circuit'; fr.src = 'schemas-electriques.html?bac=1';
+    fr.onload = () => {
+      const w = fr.contentWindow; if (!w || !w.sandboxBoard) return;
+      try {
+        if (lecture) { w.sandboxBoard.voir(d.schema); return; }
+        w.sandboxBoard.charger(d.schema);
+        let t = null;
+        w.__bacChange = () => { clearTimeout(t); t = setTimeout(() => { const s = w.sandboxBoard.lire(); const avant = JSON.stringify(d.schema); d.schema = s.comps.some(c => c.type !== 'source') || s.wires.length ? s : null; if (JSON.stringify(d.schema) !== avant) change(); }, 500); };
+      } catch (e) { /* schéma indisponible : le reste de la fiche fonctionne */ }
+    };
+    zone.appendChild(fr);
+    if (lecture && !d.schema) zone.appendChild(el('p', 'fdp-note', 'Aucun schéma dessiné.'));
+
+    zone.appendChild(el('h2', null, 'Pourquoi vous remettez ce circuit en cause et pas un autre ?'));
+    zone.appendChild(texte('pourquoi'));
+
+    // tests sous tension
+    zone.appendChild(el('h2', null, 'Tests sous tension'));
+    if (!lecture) zone.appendChild(el('p', 'fdp-note noprint', 'La valeur attendue et l\'appareil sont souvent les mêmes : fais glisser la poignée ⇩ vers les lignes du dessous pour les recopier (un simple appui recopie sur la ligne suivante).'));
+    const boite = el('div'); zone.appendChild(boite);
+    const choix = (obj, cle, liste, autre, unite) => {
+      const w = el('div', 'val'), s = document.createElement('select'); s.disabled = lecture;
+      [['', '— choisir —']].concat(liste.map(v => [v, v]), autre ? [['__autre', 'Autre…']] : []).forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.appendChild(o); });
+      const v = obj[cle] || '', libre = !!v && !liste.includes(v);
+      if (libre && !autre) { const o = el('option', null, v); o.value = v; s.appendChild(o); }
+      s.value = libre && autre ? '__autre' : v;
+      const inp = document.createElement('input'); inp.type = 'text'; inp.value = libre ? v : ''; inp.disabled = lecture; inp.placeholder = 'valeur exacte' + (unite || ''); inp.hidden = !(libre && autre);
+      inp.oninput = () => { obj[cle] = inp.value; change(); };
+      s.onchange = () => {
+        if (s.value === '__autre') { inp.hidden = false; if (liste.includes(obj[cle])) { obj[cle] = ''; inp.value = ''; } inp.focus(); }
+        else { obj[cle] = s.value; inp.hidden = true; inp.value = ''; }
+        change();
+      };
+      w.append(s, inp); return w;
+    };
+    const champ = (obj, cle, liste) => {
+      const i = document.createElement('input'); i.type = 'text'; i.value = obj[cle] || ''; i.disabled = lecture;
+      if (liste && liste.length) { const id = 'fdpl' + (++compteur), dl = document.createElement('datalist'); dl.id = id; liste.forEach(v => { const o = document.createElement('option'); o.value = v; dl.appendChild(o); }); i.setAttribute('list', id); i._dl = dl; }
+      i.oninput = () => { obj[cle] = i.value; change(); }; return i;
+    };
+    const avecListe = i => { const w = el('div'); w.appendChild(i); if (i._dl) w.appendChild(i._dl); return w; };
+
+    const dessiner = () => {
+      boite.innerHTML = '';
+      const T = d.tests, t = el('table'), th = el('thead'), hr = el('tr');
+      ['Élément testé', 'Point de test 1', 'Point de test 2', 'Appareil utilisé', 'Valeur attendue', 'Valeur mesurée'].forEach(h => hr.appendChild(el('th', null, h)));
+      if (!lecture) hr.appendChild(el('th', 'noprint', ''));
+      th.appendChild(hr); t.appendChild(th);
+      const tb = el('tbody'); t.appendChild(tb);
+      const deja = k => [...new Set(T.map(l => (l[k] || '').trim()).filter(Boolean))];
+      // poignée : glisser vers le bas recopie la valeur de cette ligne sur les lignes survolées ; un appui la recopie sur la suivante
+      const poignee = (i, cle, contenu) => {
+        const w = el('div', 'glis'); w.appendChild(contenu);
+        if (lecture) return w;
+        const p = el('button', 'poignee noprint', '⇩'); p.type = 'button'; p.title = 'Glisser vers le bas pour recopier sur les lignes suivantes';
+        let fin = i, bouge = false;
+        const lignes = () => [...tb.querySelectorAll('tr[data-i]')];
+        const marquer = () => lignes().forEach(r => r.classList.toggle('cible', +r.dataset.i > i && +r.dataset.i <= fin));
+        p.onpointerdown = ev => { ev.preventDefault(); p.setPointerCapture(ev.pointerId); fin = i; bouge = false; };
+        p.onpointermove = ev => {
+          if (!p.hasPointerCapture(ev.pointerId)) return;
+          const sous = document.elementFromPoint(ev.clientX, ev.clientY), tr = sous && sous.closest('tr[data-i]');
+          if (tr && tb.contains(tr)) { const j = +tr.dataset.i; if (j !== fin) { fin = Math.max(i, j); bouge = true; marquer(); } }
+        };
+        p.onpointerup = ev => {
+          if (!p.hasPointerCapture(ev.pointerId)) return; p.releasePointerCapture(ev.pointerId);
+          const jusque = bouge ? fin : Math.min(i + 1, T.length - 1);
+          if (jusque > i) { for (let k = i + 1; k <= jusque; k++) T[k][cle] = T[i][cle]; change(); }
+          dessiner();
+        };
+        p.onpointercancel = () => dessiner();
+        w.appendChild(p); return w;
+      };
+      T.forEach((l, i) => {
+        const tr = el('tr'); tr.dataset.i = i;
+        const cel = (lab, c, pleine) => { const td = el('td', pleine ? 'pl' : ''); td.dataset.l = lab; td.appendChild(c); tr.appendChild(td); };
+        cel('Élément testé', avecListe(champ(l, 'e', deja('e'))), true);
+        cel('Point de test 1', avecListe(champ(l, 'p1', POINTS))); cel('Point de test 2', avecListe(champ(l, 'p2', POINTS)));
+        cel('Appareil utilisé', poignee(i, 'app', choix(l, 'app', APPAREILS, false)));
+        cel('Valeur attendue', poignee(i, 'att', choix(l, 'att', VALEURS, true)));
+        cel('Valeur mesurée', choix(l, 'mes', VALEURS, true));
+        if (!lecture) { const x = el('button', 'fdp-x noprint', '× retirer'); x.type = 'button'; x.disabled = T.length <= 1; x.onclick = () => { T.splice(i, 1); change(); dessiner(); }; const td = el('td', 'noprint'); td.appendChild(x); tr.appendChild(td); }
+        tb.appendChild(tr);
+      });
+      const w = el('div'); w.appendChild(t); boite.appendChild(w);
+      if (!lecture) {
+        const plus = el('button', 'fdp-add noprint', '+ Ajouter une ligne'); plus.type = 'button'; plus.disabled = T.length >= MAX;
+        plus.title = 'Nouvelle ligne : l\'appareil et la valeur attendue de la dernière ligne sont repris';
+        plus.onclick = () => { const p = T[T.length - 1] || {}, n = ligne(); n.app = p.app || ''; n.att = p.att || ''; T.push(n); change(); dessiner(); };
+        boite.appendChild(plus);
+      }
+    };
+    dessiner();
+
+    zone.appendChild(el('h2', null, 'Conclusion'));
+    zone.appendChild(texte('conclusion', 'La panne trouvée, sa cause et la réparation faite…'));
+    return d;
+  }
+
+  global.FicheDep = { rendre, resume, normaliser };
+})(window);
+
+</script>
+<script>
+// Fiche de dépannage (côté apprenti) : autant de fiches que l'apprenti veut, enregistrées en ligne ;
+// une fiche peut être jointe à un TP donné à la classe (fiches_demandes) : seul le formateur des fiches jointes la voit.
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const api = (p, o) => EspaceFichiers.api(p, o);
+const message = t => { const r = $('refus'); r.textContent = t || ''; r.hidden = !t; };
+const jour = iso => iso ? new Date(iso).toLocaleDateString('fr-FR') : '';
+let fiches = [], tps = [], moi = null, nom = '', courant = null, donnees = null, timer = null, enCours = Promise.resolve();
+
+function etat(msg, erreur) { const s = $('enreg'); s.textContent = msg || ''; s.className = 'enreg' + (erreur ? ' err' : ''); }
+const tpDe = id => tps.find(t => t.id === id);
+
+async function demarrer() {
+  if (!EspaceFichiers.connecte()) return message('Connecte-toi dans « Mon espace » pour faire tes fiches de dépannage.');
+  try {
+    moi = EspaceFichiers.uid();
+    const [f, d, p] = await Promise.all([
+      api('/rest/v1/fiches_depannage?select=id,titre,demande_id,data,cree_le,joint_le,maj&apprenant_id=eq.' + moi + '&order=maj.desc'),
+      api('/rest/v1/fiches_demandes?select=id,titre,cree_le&order=cree_le.desc').catch(() => []),
+      api('/rest/v1/profils?select=nom_affiche&id=eq.' + moi)]);
+    fiches = f || []; tps = d || []; nom = (p && p[0] && p[0].nom_affiche) || '';
+  } catch (e) {
+    return message(/fiches_depannage|schema cache|relation/i.test(e.message) ? 'La fiche de dépannage n\'est pas encore activée sur le site (base de données à mettre à jour par le formateur : supabase/fiche-depannage.sql).' : e.message);
+  }
+  dessinerListe();
+}
+
+function dessinerListe() {
+  $('vueFiche').hidden = true; $('vueListe').hidden = false;
+  const L = $('liste'); L.innerHTML = '';
+  if (!fiches.length) { const p = document.createElement('p'); p.textContent = 'Aucune fiche pour le moment.'; L.appendChild(p); return; }
+  fiches.forEach(f => {
+    const c = document.createElement('div'); c.className = 'carte';
+    const h = document.createElement('h3'); h.textContent = f.titre; c.appendChild(h);
+    const tp = f.demande_id && tpDe(f.demande_id), e = document.createElement('span');
+    e.className = 'etat' + (tp ? ' ok' : ''); e.textContent = (tp ? 'Jointe au TP « ' + tp.titre + ' »' : 'Non jointe') + ' · modifiée le ' + jour(f.maj);
+    c.appendChild(e);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'Ouvrir'; b.onclick = () => ouvrir(f); c.appendChild(b);
+    L.appendChild(c);
+  });
+}
+
+async function nouvelle() {
+  const titre = 'Dépannage du ' + new Date().toLocaleDateString('fr-FR');
+  try {
+    const r = await api('/rest/v1/fiches_depannage', { methode: 'POST', corps: { apprenant_id: moi, titre, data: FicheDep.normaliser(null) }, entetes: { Prefer: 'return=representation' } });
+    const f = r && r[0]; if (!f) return; fiches.unshift(f); ouvrir(f);
+  } catch (e) { message('Création impossible : ' + e.message); }
+}
+
+function ouvrir(f) {
+  courant = f; donnees = FicheDep.normaliser(f.data); etat('');
+  $('vueListe').hidden = true; $('vueFiche').hidden = false;
+  $('titre').value = f.titre;
+  const s = $('tp'); s.innerHTML = '';
+  [['', 'Non jointe (seulement pour moi)']].concat(tps.map(t => [t.id, t.titre])).forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; s.appendChild(o); });
+  s.value = f.demande_id && tpDe(f.demande_id) ? f.demande_id : '';
+  aideTp();
+  FicheDep.rendre($('fiche'), donnees, { apprenti: nom, onChange: d => { donnees = d; planifier(); } });
+  window.scrollTo(0, 0);
+}
+function aideTp() {
+  $('tpAide').textContent = !tps.length ? 'Aucun TP donné à ta classe pour l\'instant : la fiche reste dans ton espace.'
+    : courant.demande_id ? 'Jointe le ' + jour(courant.joint_le) + ' : ton formateur la voit dans ta grille d\'évaluation.' : 'Joins-la au TP seulement si ton formateur doit la voir (une autre fiche jointe au même TP reste visible aussi).';
+}
+
+function planifier(extra) { etat('Modifications non enregistrées…'); clearTimeout(timer); timer = setTimeout(() => sauver(extra), 900); }
+function sauver(extra) {
+  clearTimeout(timer); timer = null;
+  if (!courant) return enCours;
+  const id = courant.id, corps = Object.assign({ titre: ($('titre').value || '').trim() || 'Dépannage', data: donnees, maj: new Date().toISOString() }, extra || {});
+  enCours = enCours.then(() => api('/rest/v1/fiches_depannage?id=eq.' + id, { methode: 'PATCH', corps, entetes: { Prefer: 'return=representation' } }))
+    .then(r => { const x = r && r[0]; if (x) { const f = fiches.find(y => y.id === id); if (f) Object.assign(f, x); } etat('Enregistré ✓'); })
+    .catch(e => etat('Enregistrement impossible : ' + (e.message || e), true));
+  return enCours;
+}
+
+$('titre').oninput = () => planifier();
+$('tp').onchange = async () => {
+  const v = $('tp').value || null;
+  if (v && !confirm('Joindre cette fiche au TP « ' + tpDe(v).titre + ' » ? Ton formateur pourra la lire.')) { $('tp').value = courant.demande_id || ''; return; }
+  courant.demande_id = v; courant.joint_le = v ? new Date().toISOString() : null;
+  await sauver({ demande_id: v, joint_le: courant.joint_le }); aideTp();
+};
+$('nouvelle').onclick = nouvelle;
+$('retour').onclick = async () => { if (timer) await sauver(); courant = null; dessinerListe(); };
+$('imprimer').onclick = () => window.print();
+$('supprimer').onclick = async () => {
+  if (!confirm('Supprimer définitivement la fiche « ' + courant.titre + ' » ?')) return;
+  clearTimeout(timer); timer = null;
+  try { await api('/rest/v1/fiches_depannage?id=eq.' + courant.id, { methode: 'DELETE' }); } catch (e) { etat('Suppression impossible : ' + e.message, true); return; }
+  fiches = fiches.filter(f => f.id !== courant.id); courant = null; dessinerListe();
+};
+window.addEventListener('beforeunload', () => { if (timer) sauver(); });
+demarrer();
+})();
+
+</script>
+</body>
+</html>

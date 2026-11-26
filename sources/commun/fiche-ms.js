@@ -265,5 +265,5 @@
     return { donnees: () => d };
   }
 
-  global.FicheMS = { rendre, resume, vide, normaliser };
+  global.FicheMS = { rendre, resume, vide, normaliser, APPAREILS, VALEURS, POINTS };   // listes reprises par la fiche de dépannage
 })(window);

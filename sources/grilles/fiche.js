@@ -1,6 +1,6 @@
 // ------------------------------------------------------------------ fiche de mise en service : demande aux apprentis de la classe, suivi par élève, consultation
 // (table fiches_demandes : une demande par grille et par classe ; table fiches_mise_en_service : la fiche de chaque apprenti)
-let demandeFiche = null, fichesEleves = {}, ficheIndispo = '';
+let demandeFiche = null, fichesEleves = {}, ficheIndispo = '', depEleves = {};   // depEleves : fiches de dépannage jointes au TP, par élève
 function suffixeFiche(id) {
   if (!demandeFiche) return '';
   const f = fichesEleves[id];
@@ -13,20 +13,23 @@ function libelleFiche(f) {
   return 'en cours (pas encore envoyée)';
 }
 async function chargerFiche() {
-  const g0 = G; demandeFiche = null; fichesEleves = {}; ficheIndispo = '';
+  const g0 = G; demandeFiche = null; fichesEleves = {}; ficheIndispo = ''; depEleves = {};
   if (!G) return majBarreFiche();
   try {
     const d = await api('/rest/v1/fiches_demandes?select=id,groupe_id,titre&grille_id=eq.' + G.id);
     if (G !== g0) return;
     demandeFiche = (d || []).find(x => x.groupe_id === classeDe(G)) || null;
-    if (demandeFiche) { const f = await api('/rest/v1/fiches_mise_en_service?select=apprenant_id,envoye_le,termine_le&demande_id=eq.' + demandeFiche.id); if (G !== g0) return; (f || []).forEach(x => { fichesEleves[x.apprenant_id] = x; }); }
+    if (demandeFiche) { const f = await api('/rest/v1/fiches_mise_en_service?select=apprenant_id,envoye_le,termine_le&demande_id=eq.' + demandeFiche.id); if (G !== g0) return; (f || []).forEach(x => { fichesEleves[x.apprenant_id] = x; });
+      // fiches de dépannage que les élèves ont jointes à ce TP (table absente tant que supabase/fiche-depannage.sql n'est pas lancé)
+      const dp = await api('/rest/v1/fiches_depannage?select=id,apprenant_id&demande_id=eq.' + demandeFiche.id).catch(() => []); if (G !== g0) return;
+      (dp || []).forEach(x => { (depEleves[x.apprenant_id] ||= []).push(x.id); }); }
   } catch (e) { demandeFiche = null; ficheIndispo = /fiches_|schema cache|relation/i.test(confirmerErreur(e)) ? 'base à mettre à jour (supabase/fiche-mise-en-service.sql)' : confirmerErreur(e); }
   majBarreFiche();
   [...$('selEleve').options].forEach(o => { if (o.value) majOptionEleve(o.value); });
 }
 function majBarreFiche() {
   const cl = G ? classeDe(G) : '', b = $('bFicheDemande'), v = $('bFicheVoir'), s = $('ficheEtat');
-  b.hidden = true; v.hidden = true;
+  const dv = $('bDepVoir'); b.hidden = true; v.hidden = true; dv.hidden = true;
   if (!G) { s.textContent = ''; return; }
   if (ficheIndispo) { s.textContent = ficheIndispo; return; }
   if (!cl) { s.textContent = 'attribuez d\'abord une classe à la grille.'; return; }
@@ -36,6 +39,8 @@ function majBarreFiche() {
   s.textContent = 'demandée à la classe · ' + env + ' / ' + ids.length + ' envoyée' + (env > 1 ? 's' : '') + e;
   b.hidden = false; b.textContent = 'Retirer la demande';
   v.hidden = false; v.disabled = !eleve || !fichesEleves[eleve]; v.textContent = 'Voir la fiche de l\'élève';
+  const nd = eleve && depEleves[eleve] ? depEleves[eleve].length : 0;
+  dv.hidden = !eleve; dv.disabled = !nd; dv.textContent = 'Fiches de dépannage (' + nd + ')';
 }
 async function demanderFiche() {
   const cl = classeDe(G); if (!cl) return;
@@ -69,8 +74,26 @@ async function voirFiche() {
   FicheMS.rendre(C, f.data, { lecture: true, envoye: !!f.envoye_le, apprenti: a ? a.nom_affiche : '', tp: G.titre, date: f.envoye_le ? new Date(f.envoye_le).toLocaleDateString('fr-FR') : '' });
   M.classList.add('on'); document.body.classList.add('ficheOuverte'); M.scrollTop = 0;
 }
+// fiches de dépannage jointes par l'élève à ce TP (lecture seule)
+async function voirDepannage() {
+  if (!demandeFiche || !eleve) return;
+  let r; try { r = await api('/rest/v1/fiches_depannage?select=*&demande_id=eq.' + demandeFiche.id + '&apprenant_id=eq.' + eleve + '&order=joint_le.asc'); } catch (e) { etat('Impossible : ' + confirmerErreur(e), true); return; }
+  if (!r || !r.length) { etat('Cet élève n\'a joint aucune fiche de dépannage à ce TP.', true); return; }
+  const a = apprenants.find(x => x.id === eleve), M = $('ficheModal'), C = $('ficheContenu');
+  $('ficheTitre').textContent = 'Fiches de dépannage — ' + (a ? a.nom_affiche : '') + ' — ' + G.titre;
+  $('ficheResume').textContent = r.length + ' fiche' + (r.length > 1 ? 's' : '') + ' jointe' + (r.length > 1 ? 's' : '') + ' à ce TP.';
+  $('bFicheRendre').hidden = true; C.innerHTML = '';
+  r.forEach((f, i) => {
+    const h = document.createElement('h2'); h.style.cssText = 'margin:18px 16px 0;font-size:19px;border-top:' + (i ? '3px solid #455A64' : '0') + ';padding-top:' + (i ? '14px' : '0');
+    h.textContent = f.titre + (f.joint_le ? ' (jointe le ' + new Date(f.joint_le).toLocaleDateString('fr-FR') + ')' : ''); C.appendChild(h);
+    const z = document.createElement('div'); z.style.padding = '0 16px'; C.appendChild(z);
+    FicheDep.rendre(z, f.data, { lecture: true, apprenti: a ? a.nom_affiche : '', date: new Date(f.maj).toLocaleDateString('fr-FR') });
+  });
+  M.classList.add('on'); document.body.classList.add('ficheOuverte'); M.scrollTop = 0;
+}
 function fermerFiche() { $('ficheModal').classList.remove('on'); document.body.classList.remove('ficheOuverte'); }
 $('bFicheDemande').onclick = demanderFiche;
 $('bFicheVoir').onclick = voirFiche;
+$('bDepVoir').onclick = voirDepannage;
 $('bFicheFermer').onclick = fermerFiche;
 $('bFicheImprimer').onclick = () => window.print();
