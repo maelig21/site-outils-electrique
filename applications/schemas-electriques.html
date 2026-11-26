@@ -1,3 +1,4 @@
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prises, interrupteurs & voyants</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
@@ -716,11 +717,27 @@
   }
 
   @media (max-width: 640px) {
-    .sandbox-toolbar { height: 112px; }
-    .toolbar-label { -webkit-line-clamp: 5; line-clamp: 5; }
-    .sandbox-palette { width: 100%; flex-direction: row; flex-wrap: wrap; }
-    .palette-item { flex: 1 1 45%; }
+    .sandbox-toolbar { height: auto; min-height: 64px; flex-wrap: wrap; padding: 8px; }
+    .toolbar-label { -webkit-line-clamp: 3; line-clamp: 3; flex-basis: 100%; }
+    .toolbar-btn { padding: 10px 14px; font-size: 14px; min-height: 44px; }
+    /* téléphone : la zone de dessin d'abord, en pleine largeur ; les appareillages en bande que l'on fait défiler en dessous */
+    .sheet { padding: 10px 6px 30px; }
+    .schema-card { padding: 10px; }
+    .sandbox { flex-direction: column; gap: 8px; }
+    .sandbox-canvas-outer { order: -1; min-width: 0; width: 100%; }
+    .sandbox-canvas-wrap { aspect-ratio: auto !important; height: min(56vh, 460px); }
+    .sandbox-palette { display: flex; flex-wrap: nowrap; overflow-x: auto; width: 100%; gap: 6px; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+    .palette-item { flex: 0 0 80px; flex-direction: column; justify-content: center; text-align: center; min-height: 66px; padding: 6px 4px; font-size: 10.5px; }
+    .zoom-btn { width: 40px; height: 40px; font-size: 20px; }
+    .zoom-reset-btn { padding: 10px 12px; }
+    .mode-btn { padding: 10px 18px; font-size: 14px; }
+    .sandbox-clear { min-height: 44px; }
   }
+  /* doigt : glisser sur le fond fait défiler la zone de dessin (les appareillages et les bornes gardent le glisser-déposer) */
+  @media (pointer: coarse) {
+    .sandbox-canvas-wrap svg { touch-action: pan-x pan-y; }
+  }
+  .term-hit { fill: transparent; stroke: none; cursor: crosshair; }
 
   .sheet-footer {
     margin-top: 30px;
@@ -2792,6 +2809,7 @@
     var NS = 'http://www.w3.org/2000/svg';
     var GRID = 40;
     var CANVAS_W = 640;
+    var TERM_HIT = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ? 13 : 8;   // rayon de la zone de toucher des bornes (plus grand au doigt)
     var CANVAS_H = 460;
 
     function clampPos(x, y, def, rot) {
@@ -3809,6 +3827,10 @@
 
         def.terminals.forEach(function (t) {
           var tid = comp.id + ':' + t.key;
+          // zone de toucher invisible, plus large que la borne (doigt) : même action que la borne
+          var hit = el('circle', { class: 'term-hit', cx: t.dx, cy: t.dy, r: TERM_HIT });
+          hit.addEventListener('pointerdown', function (evt) { evt.stopPropagation(); onTermClick(tid); });
+          g.appendChild(hit);
           var c = el('circle', { class: 'term' + (pendingTerminal === tid ? ' pending' : ''), cx: t.dx, cy: t.dy, r: 4.5 });
           c.addEventListener('pointerdown', function (evt) {
             evt.stopPropagation();
@@ -3858,8 +3880,9 @@
     var bg = document.getElementById('sandbox-bg');
     var modeButtons = Array.prototype.slice.call(document.querySelectorAll('.mode-btn'));
 
-    var ZOOM_MIN = 0.5, ZOOM_MAX = 2, ZOOM_STEP = 0.25;
-    var sandboxZoom = 1;
+    var ZOOM_MIN = 0.5, ZOOM_MAX = 3, ZOOM_STEP = 0.25;
+    var TELEPHONE = window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
+    var sandboxZoom = TELEPHONE ? 2 : 1;   // téléphone : dessin agrandi, on se déplace en glissant le doigt sur le fond
     var zoomInBtn = document.getElementById('zoom-in');
     var zoomOutBtn = document.getElementById('zoom-out');
     var zoomResetBtn = document.getElementById('zoom-reset');
@@ -3881,7 +3904,7 @@
       applyZoom();
     });
     zoomResetBtn.addEventListener('click', function () {
-      sandboxZoom = 1;
+      sandboxZoom = TELEPHONE ? 2 : 1;
       applyZoom();
     });
     applyZoom();
