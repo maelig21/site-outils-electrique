@@ -28,6 +28,7 @@ async function chargerFiche() {
   [...$('selEleve').options].forEach(o => { if (o.value) majOptionEleve(o.value); });
 }
 function majBarreFiche() {
+  majSuiviFiche();
   const cl = G ? classeDe(G) : '', b = $('bFicheDemande'), v = $('bFicheVoir'), s = $('ficheEtat');
   const dv = $('bDepVoir'); b.hidden = true; v.hidden = true; dv.hidden = true;
   if (!G) { s.textContent = ''; return; }
@@ -41,6 +42,31 @@ function majBarreFiche() {
   v.hidden = false; v.disabled = !eleve || !fichesEleves[eleve]; v.textContent = 'Voir la fiche de l\'élève';
   const nd = eleve && depEleves[eleve] ? depEleves[eleve].length : 0;
   dv.hidden = !eleve; dv.disabled = !nd; dv.textContent = 'Fiches de dépannage (' + nd + ')';
+}
+// suivi de la classe (aucun élève choisi) : qui n'a pas commencé, qui a envoyé la partie 1, qui a terminé
+const ETAPES = [['non', 'Pas commencée'], ['cours', 'Commencée, pas envoyée'], ['p1', 'Partie 1 envoyée'], ['fin', 'Terminée']];
+const etapeDe = f => !f ? 'non' : f.termine_le ? 'fin' : f.envoye_le ? 'p1' : 'cours';
+function majSuiviFiche() {
+  const z = $('ficheSuivi'); z.innerHTML = '';
+  const cl = G ? classeDe(G) : '';
+  if (!G || !demandeFiche || eleve || !cl) { z.hidden = true; return; }
+  const liste = apprenants.filter(a => a.groupe_id === cl).map(a => ({ a, f: fichesEleves[a.id], e: etapeDe(fichesEleves[a.id]) }));
+  if (!liste.length) { z.hidden = true; return; }
+  const ordre = ETAPES.map(x => x[0]);
+  liste.sort((x, y) => ordre.indexOf(x.e) - ordre.indexOf(y.e) || String(x.a.nom_affiche).localeCompare(String(y.a.nom_affiche), 'fr'));
+  const r = document.createElement('div'); r.className = 'fsr';
+  ETAPES.forEach(([k, t]) => { const n = liste.filter(x => x.e === k).length; const b = document.createElement('span'); b.innerHTML = '<span class="fst ' + k + '">' + n + '</span> ' + t.toLowerCase(); r.appendChild(b); });
+  z.appendChild(r);
+  const t = document.createElement('table'); t.innerHTML = '<thead><tr><th>Élève</th><th>Fiche de mise en service</th><th>Depuis le</th><th>Dépannages joints</th></tr></thead>';
+  const tb = document.createElement('tbody');
+  liste.forEach(({ a, f, e }) => {
+    const tr = document.createElement('tr'); tr.title = 'Ouvrir l\'évaluation de cet élève';
+    const d = f ? (f.termine_le || f.envoye_le) : null, lib = ETAPES.find(x => x[0] === e)[1];
+    tr.innerHTML = '<td>' + esc(a.nom_affiche) + '</td><td><span class="fst ' + e + '">' + lib + '</span></td><td>' + (d ? new Date(d).toLocaleDateString('fr-FR') : '') + '</td><td>' + (depEleves[a.id] ? depEleves[a.id].length : '') + '</td>';
+    tr.onclick = () => { $('selEleve').value = a.id; choisirEleve(a.id); };
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb); z.appendChild(t); z.hidden = false;
 }
 async function demanderFiche() {
   const cl = classeDe(G); if (!cl) return;

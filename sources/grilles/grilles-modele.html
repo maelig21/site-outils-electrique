@@ -55,6 +55,7 @@ details.pliant summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding
 .planbtn{display:block;margin:8px auto 0;padding:0;border:1px solid var(--gris);background:#fff;cursor:zoom-in;max-width:100%}
 .planbtn img{display:block;width:min(100%,520px);height:auto}
 .hint{font-size:12px;color:var(--gris-f);margin:4px 0 0}
+#ficheSuivi{margin:0 0 12px}#ficheSuivi .fsr{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin:4px 0 6px}#ficheSuivi table{border-collapse:collapse;width:100%;max-width:720px;font-size:14.5px}#ficheSuivi td,#ficheSuivi th{border-bottom:1px solid #D5DADD;padding:6px 8px;text-align:left}#ficheSuivi th{font-size:13px;color:#455A64}#ficheSuivi tbody tr{cursor:pointer}#ficheSuivi tbody tr:hover{background:#F1F5F7}.fst{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:bold;font-size:13px}.fst.non{background:#FDECEA;color:#B3261E}.fst.cours{background:#FFF4D6;color:#8A5A00}.fst.p1{background:#E3F2FD;color:#0D47A1}.fst.fin{background:#E2F1E6;color:#1D6B3A}
 #ficheModal{position:fixed;inset:0;z-index:105;background:#fff;color:#1b1b1b;overflow:auto;display:none}#ficheModal.on{display:block}
 #ficheModal .fbar{position:sticky;top:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#ECEFF1;border-bottom:1px solid #B8C1C6;z-index:2}
 #ficheModal .fresume{margin:8px 16px;font-size:14px;background:#FFF8E1;border:1px solid #E0B400;border-radius:6px;padding:8px 10px}
@@ -261,6 +262,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
   <div class="ban-absent" id="banAbsent" hidden><b>ÉLÈVE ABSENT</b><button type="button" class="btn" id="bPresent">Remettre présent</button></div>
  </div>
  <div class="toolbar noprint" id="barreFiche" style="min-height:44px"><b>Fiche de mise en service&nbsp;:</b> <span id="ficheEtat" class="hint"></span> <button type="button" class="btn sec" id="bFicheDemande" hidden></button> <button type="button" class="btn sec" id="bFicheVoir" hidden>Voir la fiche de l'élève</button> <button type="button" class="btn sec" id="bDepVoir" hidden>Fiches de dépannage</button></div>
+ <div class="noprint" id="ficheSuivi" hidden></div>
  <div class="toolbar noprint cache" id="barreClasse">
   <button type="button" class="btn" id="bClasse" title="Envoie à chaque élève de la classe sa grille remplie, avec photo et plan. Les absents, les élèves non évalués et ceux sans adresse sont laissés de côté.">Envoyer la grille à toute la classe (sauf absents)</button>
   <span id="etatClasse" class="hint"></span>
