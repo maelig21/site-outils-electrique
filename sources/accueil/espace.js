@@ -53,12 +53,20 @@
   async function seConnecter(identifiant, mdp) {
     const id = identifiant.trim().toLowerCase();
     const email = id.includes('@') ? id : id + DOMAINE;
+    const trop = 'Trop d\'essais de connexion depuis ce réseau (toute la classe passe par la même connexion). Attendez quelques minutes, puis réessayez avec le bon mot de passe.';
     try {
       const r = await brut('/auth/v1/token?grant_type=password', { methode: 'POST', corps: { email, password: mdp }, sansJeton: true });
       garder({ access_token: r.access_token, refresh_token: r.refresh_token, expires_at: r.expires_at, user: r.user });
     } catch (e) {
-      if (/rate limit|too many|429/i.test(e.message)) throw new Error('Trop d\'essais de connexion depuis ce réseau (toute la classe passe par la même connexion). Attendez quelques minutes, puis réessayez avec le bon mot de passe.');
-      throw new Error(/invalid login|credentials/i.test(e.message) ? 'Identifiant ou mot de passe incorrect.' : e.message);
+      if (/rate limit|too many|429/i.test(e.message)) throw new Error(trop);
+      if (!/invalid login|credentials/i.test(e.message)) throw e;
+      if (!id.includes('@')) throw new Error('Identifiant ou mot de passe incorrect.');
+      // adresse e-mail d'un apprenant (enregistrée par son formateur) : le serveur retrouve son compte (api/connexion-apprenant.js)
+      let r = null;
+      try { const x = await fetch('/api/connexion-apprenant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: id, motDePasse: mdp }) }); if (x.status === 429) throw new Error(trop); if (x.ok) r = await x.json(); }
+      catch (e2) { if (e2.message === trop) throw e2; }
+      if (!r || !r.access_token) throw new Error('Identifiant ou mot de passe incorrect.');
+      garder({ access_token: r.access_token, refresh_token: r.refresh_token, expires_at: r.expires_at || Math.floor(Date.now() / 1000) + (r.expires_in || 3600), user: r.user });
     }
     await chargerProfil();
   }
@@ -208,13 +216,23 @@
     onglet = e.data.onglet === 'gestion' ? 'gestion' : 'fichiers'; voir = null; dessiner();
   });
 
+  // petit œil à droite de chaque mot de passe : afficher / masquer ce qu'on tape
+  function yeux() {
+    racine.querySelectorAll('input[type="password"]').forEach(i => {
+      if (i.parentElement.classList.contains('mdp-oeil')) return;
+      const w = document.createElement('span'); w.className = 'mdp-oeil'; i.replaceWith(w); w.appendChild(i);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'oeil'; b.title = 'Afficher le mot de passe'; b.setAttribute('aria-label', 'Afficher le mot de passe'); b.textContent = '👁';
+      b.onclick = () => { const voir = i.type === 'password'; i.type = voir ? 'text' : 'password'; b.textContent = voir ? '🙈' : '👁'; b.title = voir ? 'Masquer le mot de passe' : 'Afficher le mot de passe'; b.setAttribute('aria-label', b.title); i.focus(); };
+      w.appendChild(b);
+    });
+  }
   function dessinerConnexion() {
     racine.innerHTML = `
       <div class="espace-connexion">
         <h1>Mon espace</h1>
-        <p class="intro">Connectez-vous pour retrouver vos fichiers (schémas, programmes…) sur n'importe quel ordinateur. Les apprenants se connectent avec l'identifiant et le mot de passe donnés par leur formateur ; les formateurs avec leur adresse e-mail. Le site est réservé aux comptes : il faut se connecter pour utiliser les applications.</p>
+        <p class="intro">Connectez-vous pour retrouver vos fichiers (schémas, programmes…) sur n'importe quel ordinateur. Les apprenants se connectent avec l'identifiant (prenom.nom) donné par leur formateur, ou avec leur adresse e-mail si le formateur l'a enregistrée ; les formateurs avec leur adresse e-mail. Le site est réservé aux comptes : il faut se connecter pour utiliser les applications.</p>
         <form id="e-form">
-          <label>Identifiant ou adresse e-mail<input id="e-id" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="apprenant : prenom.nom · formateur : adresse e-mail"></label>
+          <label>Identifiant ou adresse e-mail<input id="e-id" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="prenom.nom ou adresse e-mail"></label>
           <label>Mot de passe<input id="e-mdp1" type="password" autocomplete="current-password" required></label>
           <button class="e-btn principal" type="submit">Se connecter</button>
         </form>
@@ -225,6 +243,7 @@
     $('#e-form').onsubmit = ev => { ev.preventDefault(); action(async () => { await seConnecter($('#e-id').value, $('#e-mdp1').value); dessiner(); location.hash = '#' + cible; }); };
     $('#e-inscrire').onclick = ev => { ev.preventDefault(); dessinerInscription(); };
     $('#e-oubli').onclick = ev => { ev.preventDefault(); dessinerOubli(); };
+    yeux();
   }
 
   // Mot de passe oublié : formateur = adresse e-mail ; apprenant = identifiant (le lien part à l'adresse enregistrée par son formateur).
@@ -270,6 +289,7 @@
         <div id="espace-msg" class="espace-msg"></div>
       </div>`;
     $('#n-retour').onclick = dessinerConnexion;
+    yeux();
     $('#e-form').onsubmit = ev => {
       ev.preventDefault();
       const a = $('#n-mdp1').value, b = $('#n-mdp2').value;
@@ -302,6 +322,7 @@
         <div id="espace-msg" class="espace-msg"></div>
       </div>`;
     $('#i-retour').onclick = dessinerConnexion;
+    yeux();
     $('#e-form').onsubmit = ev => {
       ev.preventDefault();
       action(async () => {

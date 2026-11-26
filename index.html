@@ -41,6 +41,11 @@
   nav button[aria-current="page"] { color: #fff; background: rgba(255,255,255,.1); }
   nav button i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: rgba(255,255,255,.08); color: var(--c, #fff); }
   nav button[aria-current="page"] i { background: var(--c, #fff); color: #fff; }
+  /* « Mon espace » : hors de la barre qui défile, toujours visible */
+  header .espace-btn { display: inline-flex; align-items: center; gap: 8px; flex: none; background: none; border: 0; color: var(--barre-txt); font: 600 15px "Barlow Semi Condensed", Barlow, sans-serif; padding: 0 12px; height: 40px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+  header .espace-btn:hover, header .espace-btn[aria-current="page"] { color: #fff; background: rgba(255,255,255,.1); }
+  header .espace-btn i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: rgba(255,255,255,.08); color: #fff; }
+  .aller-espace { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; border: 0; background: var(--vert, #1E7D3A); color: #fff; font: 600 17px "Barlow Semi Condensed", Barlow, sans-serif; padding: 10px 18px; border-radius: 10px; cursor: pointer; min-height: 44px; }
   .seul { background: var(--accent); color: #1C2226; border: 0; border-radius: 10px; font: 600 14px "Barlow Semi Condensed", Barlow, sans-serif; padding: 9px 14px; cursor: pointer; white-space: nowrap; }
   .seul[hidden] { display: none; }
 
@@ -86,7 +91,8 @@
   @media (max-width: 760px) {
     .nom { min-width: 0; }
     nav button { padding: 0 8px; font-size: 14px; }
-    nav button span { display: none; }
+    nav button span, header .espace-btn span { display: none; }
+    header .espace-btn { padding: 0 6px; }
     .seul { display: none; }
     h1 { font-size: 27px; }
     .page { padding: 22px 16px 32px; }
@@ -126,6 +132,10 @@
   .espace-msg.ok { background: #E2F1E6; color: #1d6b3a; }
   .espace-msg.err { background: #F8E1DF; color: #B3261E; }
   .espace-connexion { max-width: 460px; margin: 20px auto; }
+  .mdp-oeil { position: relative; display: block; }
+  .mdp-oeil input { width: 100%; padding-right: 48px !important; box-sizing: border-box; }
+  .mdp-oeil .oeil { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; background: none; font-size: 20px; cursor: pointer; border-radius: 8px; }
+  .mdp-oeil .oeil:hover { background: var(--surface-2); }
   #e-form { display: flex; flex-direction: column; gap: 12px; margin: 18px 0; }
   #e-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
   .resultats .err { color: #B3261E; }
@@ -149,8 +159,9 @@
     <button data-aller="etiquettes" style="--c:var(--c-eti)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="8" width="18" height="8" rx="1"/><path d="M8 8v8M13 8v8"/></svg></i><span>Étiquettes de tableau</span></button>
     <button data-aller="alarmes" style="--c:var(--c-ala)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 17V11a6 6 0 0112 0v6l2 2H4z"/><path d="M10 21h4"/></svg></i><span>Alarmes</span></button>
     <button data-aller="exercices" style="--c:var(--c-exo)"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg></i><span>Exercices</span></button>
-    <button data-aller="espace" style="--c:#5B666C"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></i><span id="espace-nom">Mon espace</span></button>
+
   </nav>
+  <button class="espace-btn" data-aller="espace" style="--c:#5B666C"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></i><span id="espace-nom">Mon espace</span></button>
   <button class="seul" id="seul" hidden title="Ouvrir cette application seule dans un nouvel onglet">↗ Plein écran</button>
 </header>
 
@@ -162,6 +173,7 @@
         <div>
           <h1>MEV – Maquette Électrique Virtuelle</h1>
           <p class="intro">Sept applications pour préparer, dessiner et tester vos installations électriques.</p>
+          <button class="aller-espace" data-aller="espace">👤 Aller à mon espace</button>
         </div>
       </div>
 
@@ -326,12 +338,20 @@
   async function seConnecter(identifiant, mdp) {
     const id = identifiant.trim().toLowerCase();
     const email = id.includes('@') ? id : id + DOMAINE;
+    const trop = 'Trop d\'essais de connexion depuis ce réseau (toute la classe passe par la même connexion). Attendez quelques minutes, puis réessayez avec le bon mot de passe.';
     try {
       const r = await brut('/auth/v1/token?grant_type=password', { methode: 'POST', corps: { email, password: mdp }, sansJeton: true });
       garder({ access_token: r.access_token, refresh_token: r.refresh_token, expires_at: r.expires_at, user: r.user });
     } catch (e) {
-      if (/rate limit|too many|429/i.test(e.message)) throw new Error('Trop d\'essais de connexion depuis ce réseau (toute la classe passe par la même connexion). Attendez quelques minutes, puis réessayez avec le bon mot de passe.');
-      throw new Error(/invalid login|credentials/i.test(e.message) ? 'Identifiant ou mot de passe incorrect.' : e.message);
+      if (/rate limit|too many|429/i.test(e.message)) throw new Error(trop);
+      if (!/invalid login|credentials/i.test(e.message)) throw e;
+      if (!id.includes('@')) throw new Error('Identifiant ou mot de passe incorrect.');
+      // adresse e-mail d'un apprenant (enregistrée par son formateur) : le serveur retrouve son compte (api/connexion-apprenant.js)
+      let r = null;
+      try { const x = await fetch('/api/connexion-apprenant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: id, motDePasse: mdp }) }); if (x.status === 429) throw new Error(trop); if (x.ok) r = await x.json(); }
+      catch (e2) { if (e2.message === trop) throw e2; }
+      if (!r || !r.access_token) throw new Error('Identifiant ou mot de passe incorrect.');
+      garder({ access_token: r.access_token, refresh_token: r.refresh_token, expires_at: r.expires_at || Math.floor(Date.now() / 1000) + (r.expires_in || 3600), user: r.user });
     }
     await chargerProfil();
   }
@@ -481,13 +501,23 @@
     onglet = e.data.onglet === 'gestion' ? 'gestion' : 'fichiers'; voir = null; dessiner();
   });
 
+  // petit œil à droite de chaque mot de passe : afficher / masquer ce qu'on tape
+  function yeux() {
+    racine.querySelectorAll('input[type="password"]').forEach(i => {
+      if (i.parentElement.classList.contains('mdp-oeil')) return;
+      const w = document.createElement('span'); w.className = 'mdp-oeil'; i.replaceWith(w); w.appendChild(i);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'oeil'; b.title = 'Afficher le mot de passe'; b.setAttribute('aria-label', 'Afficher le mot de passe'); b.textContent = '👁';
+      b.onclick = () => { const voir = i.type === 'password'; i.type = voir ? 'text' : 'password'; b.textContent = voir ? '🙈' : '👁'; b.title = voir ? 'Masquer le mot de passe' : 'Afficher le mot de passe'; b.setAttribute('aria-label', b.title); i.focus(); };
+      w.appendChild(b);
+    });
+  }
   function dessinerConnexion() {
     racine.innerHTML = `
       <div class="espace-connexion">
         <h1>Mon espace</h1>
-        <p class="intro">Connectez-vous pour retrouver vos fichiers (schémas, programmes…) sur n'importe quel ordinateur. Les apprenants se connectent avec l'identifiant et le mot de passe donnés par leur formateur ; les formateurs avec leur adresse e-mail. Le site est réservé aux comptes : il faut se connecter pour utiliser les applications.</p>
+        <p class="intro">Connectez-vous pour retrouver vos fichiers (schémas, programmes…) sur n'importe quel ordinateur. Les apprenants se connectent avec l'identifiant (prenom.nom) donné par leur formateur, ou avec leur adresse e-mail si le formateur l'a enregistrée ; les formateurs avec leur adresse e-mail. Le site est réservé aux comptes : il faut se connecter pour utiliser les applications.</p>
         <form id="e-form">
-          <label>Identifiant ou adresse e-mail<input id="e-id" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="apprenant : prenom.nom · formateur : adresse e-mail"></label>
+          <label>Identifiant ou adresse e-mail<input id="e-id" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="prenom.nom ou adresse e-mail"></label>
           <label>Mot de passe<input id="e-mdp1" type="password" autocomplete="current-password" required></label>
           <button class="e-btn principal" type="submit">Se connecter</button>
         </form>
@@ -498,6 +528,7 @@
     $('#e-form').onsubmit = ev => { ev.preventDefault(); action(async () => { await seConnecter($('#e-id').value, $('#e-mdp1').value); dessiner(); location.hash = '#' + cible; }); };
     $('#e-inscrire').onclick = ev => { ev.preventDefault(); dessinerInscription(); };
     $('#e-oubli').onclick = ev => { ev.preventDefault(); dessinerOubli(); };
+    yeux();
   }
 
   // Mot de passe oublié : formateur = adresse e-mail ; apprenant = identifiant (le lien part à l'adresse enregistrée par son formateur).
@@ -543,6 +574,7 @@
         <div id="espace-msg" class="espace-msg"></div>
       </div>`;
     $('#n-retour').onclick = dessinerConnexion;
+    yeux();
     $('#e-form').onsubmit = ev => {
       ev.preventDefault();
       const a = $('#n-mdp1').value, b = $('#n-mdp2').value;
@@ -575,6 +607,7 @@
         <div id="espace-msg" class="espace-msg"></div>
       </div>`;
     $('#i-retour').onclick = dessinerConnexion;
+    yeux();
     $('#e-form').onsubmit = ev => {
       ev.preventDefault();
       action(async () => {
@@ -825,7 +858,7 @@
   function afficher(id) {
     if (!VUES.includes(id) || (window.Espace && !Espace.autorise(id))) id = (window.Espace && !Espace.autorise('accueil')) ? 'espace' : 'accueil';
     document.querySelectorAll('.vue').forEach(v => v.classList.toggle('active', v.id === id));
-    document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.aller === id ? 'page' : 'false'));
+    document.querySelectorAll('nav button, header .espace-btn').forEach(b => b.setAttribute('aria-current', b.dataset.aller === id ? 'page' : 'false'));
     const v = document.getElementById(id);
     if (v.dataset.src && !v.querySelector('iframe')) {           // chargé à la première visite, puis gardé
       const f = document.createElement('iframe'); f.src = v.dataset.src; f.title = v.dataset.titre; f.allow = 'camera; fullscreen'; v.appendChild(f);
