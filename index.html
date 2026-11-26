@@ -481,8 +481,8 @@
     racine.querySelectorAll('.espace-onglets button').forEach(b => b.onclick = () => { onglet = b.dataset.o; voir = null; dessiner(); });
     if (formateur && onglet === 'grilles') { $('#espace-corps').innerHTML = '<iframe src="applications/grilles.html" title="Grilles d évaluation" style="position:fixed;top:var(--h);left:0;width:100%;height:calc(100% - var(--h));border:0;z-index:5;background:#fff"></iframe>'; }
     else if (formateur && onglet === 'gestion') { if (voir) dessinerFichiers(voir.id, voir.nom, false); else action(async () => { await chargerGestion(); dessinerGestion(); }); }
-    else if (!formateur && onglet === 'fiches') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-mise-en-service.html" title="Fiche de mise en service" style="width:100%;height:calc(100vh - 230px);min-height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff"></iframe>'; }
-    else if (!formateur && onglet === 'depannage') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-depannage.html" title="Fiche de dépannage" allow="fullscreen" style="width:100%;height:calc(100vh - 230px);min-height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff"></iframe>'; }
+    else if (!formateur && onglet === 'fiches') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-mise-en-service.html" title="Fiche de mise en service" scrolling="no" style="width:100%;height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff;display:block"></iframe>'; hauteurAuto($('#espace-corps iframe')); }
+    else if (!formateur && onglet === 'depannage') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-depannage.html" title="Fiche de dépannage" allow="fullscreen" scrolling="no" style="width:100%;height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff;display:block"></iframe>'; hauteurAuto($('#espace-corps iframe')); }
     else dessinerFichiers(profil.id, null, true);
     if (message) signaler(message.texte, message.erreur);
   }
@@ -509,6 +509,25 @@
       const b = document.createElement('button'); b.type = 'button'; b.className = 'oeil'; b.title = 'Afficher le mot de passe'; b.setAttribute('aria-label', 'Afficher le mot de passe'); b.textContent = '👁';
       b.onclick = () => { const voir = i.type === 'password'; i.type = voir ? 'text' : 'password'; b.textContent = voir ? '🙈' : '👁'; b.title = voir ? 'Masquer le mot de passe' : 'Afficher le mot de passe'; b.setAttribute('aria-label', b.title); i.focus(); };
       w.appendChild(b);
+    });
+  }
+  // Fiches dans Mon espace : le cadre prend toute la hauteur de la fiche, c'est la page entière qui défile (pas une petite fenêtre
+  // sous l'en-tête). Quand le schéma de dépannage passe en plein écran (classe fdp-plein), le cadre couvre tout l'écran.
+  function hauteurAuto(fr) {
+    if (!fr) return;
+    let ro = null, mo = null;
+    const maj = () => {
+      const d = fr.contentDocument; if (!d || !d.documentElement) return;
+      if (d.documentElement.classList.contains('fdp-plein')) { fr.style.cssText += ';position:fixed;inset:0;width:100%;height:100%;z-index:50;border:0;border-radius:0'; return; }
+      fr.style.position = ''; fr.style.inset = ''; fr.style.zIndex = ''; fr.style.width = '100%'; fr.style.border = '1px solid #B8C1C6'; fr.style.borderRadius = '8px';
+      fr.style.height = Math.max(420, Math.ceil(d.body.getBoundingClientRect().height) + 4) + 'px';
+    };
+    fr.addEventListener('load', () => {
+      if (ro) ro.disconnect(); if (mo) mo.disconnect();
+      const d = fr.contentDocument; if (!d) return;
+      ro = new ResizeObserver(maj); ro.observe(d.body);
+      mo = new MutationObserver(maj); mo.observe(d.documentElement, { attributes: true, attributeFilter: ['class'] });
+      maj();
     });
   }
   function dessinerConnexion() {

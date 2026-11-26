@@ -410,7 +410,7 @@ function ouvrir(d) {
   donnees = FicheMS.normaliser(f && f.data);
   $('vueListe').hidden = true; $('vueFiche').hidden = false; etat('');
   dessinerFiche();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); try { if (window.frameElement) window.frameElement.scrollIntoView({ block: 'start' }); } catch (e) { /* page ouverte seule */ }   // dans Mon espace, c'est la page entière qui défile
 }
 
 function dessinerFiche() {

@@ -627,7 +627,7 @@ function ouvrir(f) {
   s.value = f.demande_id && tpDe(f.demande_id) ? f.demande_id : '';
   aideTp();
   FicheDep.rendre($('fiche'), donnees, { apprenti: nom, onChange: d => { donnees = d; planifier(); } });
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); try { if (window.frameElement) window.frameElement.scrollIntoView({ block: 'start' }); } catch (e) { /* page ouverte seule */ }   // dans Mon espace, c'est la page entière qui défile
 }
 function aideTp() {
   $('tpAide').textContent = !tps.length ? 'Aucun TP donné à ta classe pour l\'instant : la fiche reste dans ton espace.'
