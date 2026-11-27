@@ -3963,6 +3963,8 @@
           }
           return;
         }
+        // au doigt, un appui bouge toujours un peu : en dessous de 10 px c'est un toucher (poser un appareil), pas un glisser
+        if (!panned && evt.pointerType === 'touch' && Math.abs(dx) <= 10 && Math.abs(dy) <= 10) return;
         panned = true;
         canvasWrap.scrollLeft = startScrollLeft - dx;
         canvasWrap.scrollTop = startScrollTop - dy;
