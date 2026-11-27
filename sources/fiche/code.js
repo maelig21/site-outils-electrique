@@ -10,7 +10,10 @@ let demandes = [], fiches = {}, moi = null, nom = '';
 let courant = null, donnees = null, timer = null, enCours = Promise.resolve();
 
 function etat(msg, erreur) { const s = $('enreg'); s.textContent = msg || ''; s.className = 'enreg' + (erreur ? ' err' : ''); }
+// points que le formateur demande de refaire (tant que la fiche n'est pas renvoyée)
+const aRefaire = f => (f && !f.envoye_le && !f.termine_le && f.corrections) ? FicheMS.corrActives(f.data, f.corrections).length : 0;
 function statut(f) {
+  const n = aRefaire(f); if (n) return { t: '⚠ ' + n + ' point' + (n > 1 ? 's' : '') + ' à refaire (en rouge), puis renvoie la section 1', c: 'ko' };
   if (f && f.termine_le) return { t: 'Terminée le ' + jour(f.termine_le), c: 'ok' };
   if (f && f.envoye_le) return { t: 'Envoyée au formateur le ' + heure(f.envoye_le) + ' · essais sous tension à faire', c: 'att' };
   if (f) return { t: 'En cours (non envoyée)', c: '' };
@@ -23,7 +26,8 @@ async function demarrer() {
     moi = EspaceFichiers.uid();
     const [d, f, p] = await Promise.all([
       api('/rest/v1/fiches_demandes?select=id,titre,cree_le&order=cree_le.desc'),
-      api('/rest/v1/fiches_mise_en_service?select=id,demande_id,data,envoye_le,termine_le,maj&apprenant_id=eq.' + moi),
+      api('/rest/v1/fiches_mise_en_service?select=id,demande_id,data,envoye_le,termine_le,maj,corrections,corrige_le&apprenant_id=eq.' + moi)
+        .catch(() => api('/rest/v1/fiches_mise_en_service?select=id,demande_id,data,envoye_le,termine_le,maj&apprenant_id=eq.' + moi)),   // colonnes de correction pas encore créées
       api('/rest/v1/profils?select=nom_affiche&id=eq.' + moi)]);
     demandes = d || []; fiches = {}; (f || []).forEach(x => { fiches[x.demande_id] = x; }); nom = (p && p[0] && p[0].nom_affiche) || '';
   } catch (e) {
@@ -57,6 +61,7 @@ function dessinerFiche() {
   const f = fiches[courant.id] || {}, envoye = !!f.envoye_le, termine = !!f.termine_le;
   const zone = $('fiche');
   FicheMS.rendre(zone, donnees, {
+    corrections: f.corrections || {},
     apprenti: nom, tp: courant.titre, date: new Date().toLocaleDateString('fr-FR'), envoye, lecture: termine,
     onChange: d => { donnees = d; planifier(); },
     zoneEnvoi: () => {
@@ -85,6 +90,9 @@ function dessinerFiche() {
       zone.appendChild(b);
     }
   });
+  // bandeau : ce que le formateur demande de refaire
+  const n = aRefaire(f);
+  if (n) { const b = document.createElement('div'); b.className = 'arefaire noprint'; b.innerHTML = '<b>⚠ Ton formateur demande de refaire ' + n + ' point' + (n > 1 ? 's' : '') + '.</b> Ils sont en rouge et barrés ci-dessous. Corrige-les, puis renvoie la section 1.'; zone.insertBefore(b, zone.firstChild); }
 }
 
 function planifier() { etat('Modifications non enregistrées…'); clearTimeout(timer); timer = setTimeout(sauver, 900); if (window.__majEnvoi) window.__majEnvoi(); }

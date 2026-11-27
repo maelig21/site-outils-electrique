@@ -60,7 +60,7 @@ details.pliant summary{cursor:pointer;font-weight:bold;color:var(--bleu);padding
 .planbtn{display:block;margin:8px auto 0;padding:0;border:1px solid var(--gris);background:#fff;cursor:zoom-in;max-width:100%}
 .planbtn img{display:block;width:min(100%,520px);height:auto}
 .hint{font-size:12px;color:var(--gris-f);margin:4px 0 0}
-#ficheSuivi{margin:0 0 12px}#ficheSuivi .fsr{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin:4px 0 6px}#ficheSuivi table{border-collapse:collapse;width:100%;max-width:720px;font-size:14.5px}#ficheSuivi td,#ficheSuivi th{border-bottom:1px solid #D5DADD;padding:6px 8px;text-align:left}#ficheSuivi th{font-size:13px;color:#455A64}#ficheSuivi tbody tr{cursor:pointer}#ficheSuivi tbody tr:hover{background:#F1F5F7}.fst{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:bold;font-size:13px}.fst.non{background:#FDECEA;color:#B3261E}.fst.cours{background:#FFF4D6;color:#8A5A00}.fst.p1{background:#E3F2FD;color:#0D47A1}.fst.fin{background:#E2F1E6;color:#1D6B3A}
+#ficheSuivi{margin:0 0 12px}#ficheSuivi .fsr{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin:4px 0 6px}#ficheSuivi table{border-collapse:collapse;width:100%;max-width:720px;font-size:14.5px}#ficheSuivi td,#ficheSuivi th{border-bottom:1px solid #D5DADD;padding:6px 8px;text-align:left}#ficheSuivi th{font-size:13px;color:#455A64}#ficheSuivi tbody tr{cursor:pointer}#ficheSuivi tbody tr:hover{background:#F1F5F7}.fst{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:bold;font-size:13px}.fst.non{background:#FDECEA;color:#B3261E}.fst.corr{background:#B3261E;color:#fff}.fst.cours{background:#FFF4D6;color:#8A5A00}.fst.p1{background:#E3F2FD;color:#0D47A1}.fst.fin{background:#E2F1E6;color:#1D6B3A}
 #ficheModal{position:fixed;inset:0;z-index:105;background:#fff;color:#1b1b1b;overflow:auto;display:none}#ficheModal.on{display:block}
 #ficheModal .fbar{position:sticky;top:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#ECEFF1;border-bottom:1px solid #B8C1C6;z-index:2}
 #ficheModal .fresume{margin:8px 16px;font-size:14px;background:#FFF8E1;border:1px solid #E0B400;border-radius:6px;padding:8px 10px}
@@ -383,7 +383,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
       ['Test du disjoncteur différentiel (bouton test)', 'Déclenchement immédiat'], ['Absence d\'échauffement anormal des appareillages', 'Aucun échauffement constaté']]
   };
   // s : point de test supplémentaire du bloc au-dessus (même circuit, même valeur attendue, même appareil, recopiés de la 1re ligne du bloc)
-  const ligne = () => ({ c: '', p1: '', p2: '', att: '', mes: '', app: '', ok: '', s: false });
+  const ligne = () => ({ id: Math.random().toString(36).slice(2, 9), c: '', p1: '', p2: '', att: '', mes: '', app: '', ok: '', s: false });
   // repris de la 1re ligne du bloc : circuit, valeur attendue, appareil et « Conforme ? » (une seule fois par circuit)
   const HERITE = ['c', 'att', 'app', 'ok'];
   function synchro(liste) { let tete = null; for (const l of liste) { if (l.s && tete) HERITE.forEach(k => { l[k] = tete[k]; }); else { l.s = false; tete = l; } } }
@@ -406,8 +406,15 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
   function normaliser(d) {
     const b = vide(); d = (d && typeof d === 'object') ? d : {};
     const liste = (x, n, f) => { const a = Array.isArray(x) ? x.map(o => Object.assign(f(), o)) : []; while (a.length < n) a.push(f()); return a; };
-    return { v: 1, sansPE: !!d.sansPE, checks: liste(d.checks, b.checks.length, () => ({ r: '', o: '' })).slice(0, b.checks.length), cont: liste(d.cont, 4, ligne), cc: Array.isArray(d.cc) && d.cc.length ? liste(d.cc, 1, ligne) : b.cc,
+    const ids = (a, k) => { a.forEach((l, i) => { if (!d[k] || !d[k][i] || !d[k][i].id) l.id = k + i; }); return a; };   // anciennes fiches : identifiant d'après la position
+    return { v: 1, sansPE: !!d.sansPE, checks: liste(d.checks, b.checks.length, () => ({ r: '', o: '' })).slice(0, b.checks.length), cont: ids(liste(d.cont, 4, ligne), 'cont'), cc: Array.isArray(d.cc) && d.cc.length ? ids(liste(d.cc, 1, ligne), 'cc') : b.cc,
       essais: liste(d.essais, b.essais.length, () => ({ res: '', ok: '' })).slice(0, b.essais.length), reserves: liste(d.reserves, 3, reserve) };
+  }
+  // corrections du formateur : { 'checks:2': true, 'cont:<id>': true, 'cc:<id>': true, 'essais:1': true } ; seules comptent celles qui existent encore
+  function corrActives(d, corr) {
+    d = normaliser(d); corr = corr || {};
+    const cles = d.checks.map((x, i) => 'checks:' + i).concat(d.cont.map(l => 'cont:' + l.id), d.cc.map(l => 'cc:' + l.id), d.essais.map((x, i) => 'essais:' + i));
+    return cles.filter(k => corr[k]);
   }
   const rempli = l => Object.keys(l).some(k => k !== 'ok' && k !== 's' && String(l[k]).trim());
   function resume(d) {
@@ -438,6 +445,10 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
 .fms .fms-add{margin:4px 8px 4px 0;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}.fms .fms-add:disabled{opacity:.4}
 .fms .fms-sanspe{display:flex;align-items:center;gap:8px;margin:4px 0 6px;font-weight:bold;color:#0D47A1;cursor:pointer}.fms .fms-sanspe input{width:20px;height:20px}
 .fms .fms-gris{opacity:.4;pointer-events:none}
+.fms tr.fms-ko td{background:#FDECEA!important}.fms tr.fms-ko{outline:3px solid #B3261E;outline-offset:-3px}
+.fms tr.fms-ko input,.fms tr.fms-ko select,.fms tr.fms-ko td.tit,.fms tr.fms-ko .fms-idem-txt{text-decoration:line-through;text-decoration-color:#B3261E;text-decoration-thickness:2px}
+.fms .fms-ko-badge{display:inline-block;background:#B3261E;color:#fff;font-weight:bold;font-size:12px;border-radius:4px;padding:1px 7px;margin:0 6px 3px 0;text-decoration:none}
+.fms tr.fms-corrigeable{cursor:pointer}.fms tr.fms-corrigeable:hover td{background:#FFF4F3}
 .fms .val{display:flex;flex-direction:column;gap:4px}.fms .fms-fin{display:flex;flex-direction:column;gap:4px}
 .fms .fms-pt{border:1px solid #1565C0;background:#E3F2FD;color:#0D47A1;border-radius:5px;font:inherit;font-size:13px;font-weight:bold;padding:4px 8px;cursor:pointer;white-space:nowrap}
 .fms .fms-x{border:0;background:none;color:#B3261E;font:inherit;font-size:12px;cursor:pointer;padding:0;text-align:left}
@@ -471,6 +482,12 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
     const bloque2 = lecture || !envoye;               // essais sous tension : seulement après l'envoi de la partie hors tension
     zone.innerHTML = ''; zone.classList.add('fms');
     const change = () => { synchro(d.cont); synchro(d.cc); if (opts.onChange) opts.onChange(d); };
+    // lignes « à refaire » : barrées en rouge ; en mode correction (formateur), un clic sur la ligne la marque ou l'enlève
+    const corr = opts.corrections || {}, corrige = !!opts.correction && typeof opts.onCorrige === 'function';
+    const marque = (tr, cle) => {
+      if (corr[cle]) { tr.classList.add('fms-ko'); const p = tr.firstChild; if (p) p.insertBefore(el('span', 'fms-ko-badge', '✗ À refaire'), p.firstChild); }
+      if (corrige) { tr.classList.add('fms-corrigeable'); tr.title = corr[cle] ? 'Cliquer pour retirer « À refaire »' : 'Cliquer pour marquer « À refaire »'; tr.onclick = () => opts.onCorrige(cle, !corr[cle]); }
+    };
 
     const champ = (obj, cle, bloque, ph, type) => {
       const i = document.createElement('input'); i.type = type || 'text'; i.value = obj[cle] || ''; i.disabled = bloque; if (ph) i.placeholder = ph;
@@ -538,7 +555,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
           b.onclick = () => { o.r = o.r === val ? '' : val; g.querySelectorAll('button').forEach(x => x.classList.remove('on')); if (o.r) b.classList.add('on'); change(); };
           g.appendChild(b);
         });
-        g.className = 'duo'; cellule(tr, 'Résultat', g, true); cellule(tr, 'Observations', champ(o, 'o', bloque1), true); tb.appendChild(tr);
+        g.className = 'duo'; cellule(tr, 'Résultat', g, true); cellule(tr, 'Observations', champ(o, 'o', bloque1), true); marque(tr, 'checks:' + i); tb.appendChild(tr);
       });
     }));
 
@@ -583,7 +600,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
                 fin.appendChild(p);
               }
             }
-            cellule(tr, 'Conforme ?', fin); tb.appendChild(tr);
+            cellule(tr, 'Conforme ?', fin); marque(tr, cle + ':' + l.id); tb.appendChild(tr);
           });
         }));
         if (!B) {
@@ -615,7 +632,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
       MODELE.essais.forEach(([nom, att], i) => {
         const o = d.essais[i], tr = el('tr'); cellule(tr, 'Essai', document.createTextNode(nom), true).classList.add('tit');
         const a = cellule(tr, 'Résultat attendu', document.createTextNode(att), true); a.classList.add('fms-att');
-        cellule(tr, 'Résultat mesuré / constaté', champ(o, 'res', bloque2), true); cellule(tr, 'Conforme ?', choixOui(o, 'ok', bloque2), true); tb.appendChild(tr);
+        cellule(tr, 'Résultat mesuré / constaté', champ(o, 'res', bloque2), true); cellule(tr, 'Conforme ?', choixOui(o, 'ok', bloque2), true); marque(tr, 'essais:' + i); tb.appendChild(tr);
       });
     }));
 
@@ -637,7 +654,7 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
     return { donnees: () => d };
   }
 
-  global.FicheMS = { rendre, resume, vide, normaliser, APPAREILS, VALEURS, POINTS };   // listes reprises par la fiche de dépannage
+  global.FicheMS = { rendre, resume, vide, normaliser, corrActives, APPAREILS, VALEURS, POINTS };   // listes reprises par la fiche de dépannage
 })(window);
 
 </script>
@@ -1824,7 +1841,8 @@ async function chargerFiche() {
     const d = await api('/rest/v1/fiches_demandes?select=id,groupe_id,titre&grille_id=eq.' + G.id);
     if (G !== g0) return;
     demandeFiche = (d || []).find(x => x.groupe_id === classeDe(G)) || null;
-    if (demandeFiche) { const f = await api('/rest/v1/fiches_mise_en_service?select=apprenant_id,envoye_le,termine_le&demande_id=eq.' + demandeFiche.id); if (G !== g0) return; (f || []).forEach(x => { fichesEleves[x.apprenant_id] = x; });
+    if (demandeFiche) { const q = '/rest/v1/fiches_mise_en_service?demande_id=eq.' + demandeFiche.id + '&select=apprenant_id,envoye_le,termine_le,data';
+      const f = await api(q + ',corrections,corrige_le').catch(() => api(q)); if (G !== g0) return;   // colonnes de correction absentes tant que supabase/fiche-corrections.sql n'est pas lancé (f || []).forEach(x => { fichesEleves[x.apprenant_id] = x; });
       // fiches de dépannage que les élèves ont jointes à ce TP (table absente tant que supabase/fiche-depannage.sql n'est pas lancé)
       const dp = await api('/rest/v1/fiches_depannage?select=id,apprenant_id&demande_id=eq.' + demandeFiche.id).catch(() => []); if (G !== g0) return;
       (dp || []).forEach(x => { (depEleves[x.apprenant_id] ||= []).push(x.id); }); }
@@ -1849,8 +1867,8 @@ function majBarreFiche() {
   dv.hidden = !eleve; dv.disabled = !nd; dv.textContent = 'Fiches de dépannage (' + nd + ')';
 }
 // suivi de la classe (aucun élève choisi) : qui n'a pas commencé, qui a envoyé la partie 1, qui a terminé
-const ETAPES = [['non', 'Pas commencée'], ['cours', 'Commencée, pas envoyée'], ['p1', 'Partie 1 envoyée'], ['fin', 'Terminée']];
-const etapeDe = f => !f ? 'non' : f.termine_le ? 'fin' : f.envoye_le ? 'p1' : 'cours';
+const ETAPES = [['non', 'Pas commencée'], ['corr', 'Renvoyée pour correction'], ['cours', 'Commencée, pas envoyée'], ['p1', 'Partie 1 envoyée'], ['fin', 'Terminée']];
+const etapeDe = f => !f ? 'non' : f.termine_le ? 'fin' : f.envoye_le ? 'p1' : (f.corrige_le && FicheMS.corrActives(f.data, f.corrections).length) ? 'corr' : 'cours';
 function majSuiviFiche() {
   const z = $('ficheSuivi'); z.innerHTML = '';
   const cl = G ? classeDe(G) : '';
@@ -1895,14 +1913,33 @@ async function voirFiche() {
     res.sansPE ? 'continuité : pas de PE sur le schéma' : 'continuité : ' + res.continuite + ' ligne' + (res.continuite > 1 ? 's' : ''), 'court-circuit / fuite : ' + res.courtCircuit + ' ligne' + (res.courtCircuit > 1 ? 's' : ''),
     res.testsNC ? res.testsNC + ' mesure' + (res.testsNC > 1 ? 's' : '') + ' non conforme' + (res.testsNC > 1 ? 's' : '') : 'mesures : aucune non conforme',
     'essais sous tension ' + res.essais + '/' + res.essaisTotal + (res.essaisNC ? ' (dont ' + res.essaisNC + ' non conforme' + (res.essaisNC > 1 ? 's' : '') + ')' : '')].join(' · ');
-  $('ficheResume').textContent = sit;
-  $('bFicheRendre').hidden = !(f.envoye_le || f.termine_le);
+  // corrections : un clic sur une ligne la marque « À refaire » (barrée en rouge) ; enregistré tout de suite, à part des réponses de l'élève
+  const corr = Object.assign({}, f.corrections || {});
+  const nbCorr = () => FicheMS.corrActives(f.data, corr).length;
+  const majCorr = () => {
+    const n = nbCorr();
+    $('ficheResume').textContent = sit + ' · ' + (n ? n + ' point' + (n > 1 ? 's' : '') + ' à refaire (en rouge)' : 'cliquez sur une ligne pour la marquer « À refaire »');
+    const b = $('bFicheRendre'); b.hidden = !(f.envoye_le || f.termine_le || n);
+    b.textContent = n ? 'Renvoyer à l\'élève pour correction (' + n + ')' : 'Redonner la main à l\'élève';
+  };
+  const dessiner = () => FicheMS.rendre(C, f.data, {
+    lecture: true, envoye: !!f.envoye_le, apprenti: a ? a.nom_affiche : '', tp: G.titre, date: f.envoye_le ? new Date(f.envoye_le).toLocaleDateString('fr-FR') : '',
+    corrections: corr, correction: true,
+    onCorrige: async (cle, on) => {
+      if (on) corr[cle] = true; else delete corr[cle];
+      dessiner(); majCorr();
+      try { await api('/rest/v1/fiches_mise_en_service?id=eq.' + f.id, { methode: 'PATCH', corps: { corrections: corr } }); f.corrections = Object.assign({}, corr); }
+      catch (e) { etat('Correction non enregistrée : ' + (/corrections/.test(confirmerErreur(e)) ? 'base à mettre à jour (supabase/fiche-corrections.sql)' : confirmerErreur(e)), true); }
+    }
+  });
   $('bFicheRendre').onclick = async () => {
-    if (!confirm('Redonner la main à l\'élève ? Sa section 1 redeviendra modifiable (et il devra la renvoyer).')) return;
-    try { await api('/rest/v1/fiches_mise_en_service?id=eq.' + f.id, { methode: 'PATCH', corps: { envoye_le: null, termine_le: null } }); } catch (e) { etat('Impossible : ' + confirmerErreur(e), true); return; }
+    const n = nbCorr();
+    if (!confirm(n ? 'Renvoyer la fiche à l\'élève ? Il verra les ' + n + ' point(s) à refaire en rouge, sa fiche redeviendra modifiable et il devra la renvoyer.' : 'Redonner la main à l\'élève ? Sa section 1 redeviendra modifiable (et il devra la renvoyer).')) return;
+    const corps = { envoye_le: null, termine_le: null }; if (n) corps.corrige_le = new Date().toISOString();
+    try { await api('/rest/v1/fiches_mise_en_service?id=eq.' + f.id, { methode: 'PATCH', corps }); } catch (e) { etat('Impossible : ' + confirmerErreur(e), true); return; }
     fermerFiche(); await chargerFiche();
   };
-  FicheMS.rendre(C, f.data, { lecture: true, envoye: !!f.envoye_le, apprenti: a ? a.nom_affiche : '', tp: G.titre, date: f.envoye_le ? new Date(f.envoye_le).toLocaleDateString('fr-FR') : '' });
+  dessiner(); majCorr();
   M.classList.add('on'); document.body.classList.add('ficheOuverte'); M.scrollTop = 0;
 }
 // fiches de dépannage jointes par l'élève à ce TP (lecture seule)

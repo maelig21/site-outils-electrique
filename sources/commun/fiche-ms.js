@@ -11,7 +11,7 @@
       ['Test du disjoncteur différentiel (bouton test)', 'Déclenchement immédiat'], ['Absence d\'échauffement anormal des appareillages', 'Aucun échauffement constaté']]
   };
   // s : point de test supplémentaire du bloc au-dessus (même circuit, même valeur attendue, même appareil, recopiés de la 1re ligne du bloc)
-  const ligne = () => ({ c: '', p1: '', p2: '', att: '', mes: '', app: '', ok: '', s: false });
+  const ligne = () => ({ id: Math.random().toString(36).slice(2, 9), c: '', p1: '', p2: '', att: '', mes: '', app: '', ok: '', s: false });
   // repris de la 1re ligne du bloc : circuit, valeur attendue, appareil et « Conforme ? » (une seule fois par circuit)
   const HERITE = ['c', 'att', 'app', 'ok'];
   function synchro(liste) { let tete = null; for (const l of liste) { if (l.s && tete) HERITE.forEach(k => { l[k] = tete[k]; }); else { l.s = false; tete = l; } } }
@@ -34,8 +34,15 @@
   function normaliser(d) {
     const b = vide(); d = (d && typeof d === 'object') ? d : {};
     const liste = (x, n, f) => { const a = Array.isArray(x) ? x.map(o => Object.assign(f(), o)) : []; while (a.length < n) a.push(f()); return a; };
-    return { v: 1, sansPE: !!d.sansPE, checks: liste(d.checks, b.checks.length, () => ({ r: '', o: '' })).slice(0, b.checks.length), cont: liste(d.cont, 4, ligne), cc: Array.isArray(d.cc) && d.cc.length ? liste(d.cc, 1, ligne) : b.cc,
+    const ids = (a, k) => { a.forEach((l, i) => { if (!d[k] || !d[k][i] || !d[k][i].id) l.id = k + i; }); return a; };   // anciennes fiches : identifiant d'après la position
+    return { v: 1, sansPE: !!d.sansPE, checks: liste(d.checks, b.checks.length, () => ({ r: '', o: '' })).slice(0, b.checks.length), cont: ids(liste(d.cont, 4, ligne), 'cont'), cc: Array.isArray(d.cc) && d.cc.length ? ids(liste(d.cc, 1, ligne), 'cc') : b.cc,
       essais: liste(d.essais, b.essais.length, () => ({ res: '', ok: '' })).slice(0, b.essais.length), reserves: liste(d.reserves, 3, reserve) };
+  }
+  // corrections du formateur : { 'checks:2': true, 'cont:<id>': true, 'cc:<id>': true, 'essais:1': true } ; seules comptent celles qui existent encore
+  function corrActives(d, corr) {
+    d = normaliser(d); corr = corr || {};
+    const cles = d.checks.map((x, i) => 'checks:' + i).concat(d.cont.map(l => 'cont:' + l.id), d.cc.map(l => 'cc:' + l.id), d.essais.map((x, i) => 'essais:' + i));
+    return cles.filter(k => corr[k]);
   }
   const rempli = l => Object.keys(l).some(k => k !== 'ok' && k !== 's' && String(l[k]).trim());
   function resume(d) {
@@ -66,6 +73,10 @@
 .fms .fms-add{margin:4px 8px 4px 0;border:1px solid #455A64;background:#fff;color:#455A64;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}.fms .fms-add:disabled{opacity:.4}
 .fms .fms-sanspe{display:flex;align-items:center;gap:8px;margin:4px 0 6px;font-weight:bold;color:#0D47A1;cursor:pointer}.fms .fms-sanspe input{width:20px;height:20px}
 .fms .fms-gris{opacity:.4;pointer-events:none}
+.fms tr.fms-ko td{background:#FDECEA!important}.fms tr.fms-ko{outline:3px solid #B3261E;outline-offset:-3px}
+.fms tr.fms-ko input,.fms tr.fms-ko select,.fms tr.fms-ko td.tit,.fms tr.fms-ko .fms-idem-txt{text-decoration:line-through;text-decoration-color:#B3261E;text-decoration-thickness:2px}
+.fms .fms-ko-badge{display:inline-block;background:#B3261E;color:#fff;font-weight:bold;font-size:12px;border-radius:4px;padding:1px 7px;margin:0 6px 3px 0;text-decoration:none}
+.fms tr.fms-corrigeable{cursor:pointer}.fms tr.fms-corrigeable:hover td{background:#FFF4F3}
 .fms .val{display:flex;flex-direction:column;gap:4px}.fms .fms-fin{display:flex;flex-direction:column;gap:4px}
 .fms .fms-pt{border:1px solid #1565C0;background:#E3F2FD;color:#0D47A1;border-radius:5px;font:inherit;font-size:13px;font-weight:bold;padding:4px 8px;cursor:pointer;white-space:nowrap}
 .fms .fms-x{border:0;background:none;color:#B3261E;font:inherit;font-size:12px;cursor:pointer;padding:0;text-align:left}
@@ -99,6 +110,12 @@
     const bloque2 = lecture || !envoye;               // essais sous tension : seulement après l'envoi de la partie hors tension
     zone.innerHTML = ''; zone.classList.add('fms');
     const change = () => { synchro(d.cont); synchro(d.cc); if (opts.onChange) opts.onChange(d); };
+    // lignes « à refaire » : barrées en rouge ; en mode correction (formateur), un clic sur la ligne la marque ou l'enlève
+    const corr = opts.corrections || {}, corrige = !!opts.correction && typeof opts.onCorrige === 'function';
+    const marque = (tr, cle) => {
+      if (corr[cle]) { tr.classList.add('fms-ko'); const p = tr.firstChild; if (p) p.insertBefore(el('span', 'fms-ko-badge', '✗ À refaire'), p.firstChild); }
+      if (corrige) { tr.classList.add('fms-corrigeable'); tr.title = corr[cle] ? 'Cliquer pour retirer « À refaire »' : 'Cliquer pour marquer « À refaire »'; tr.onclick = () => opts.onCorrige(cle, !corr[cle]); }
+    };
 
     const champ = (obj, cle, bloque, ph, type) => {
       const i = document.createElement('input'); i.type = type || 'text'; i.value = obj[cle] || ''; i.disabled = bloque; if (ph) i.placeholder = ph;
@@ -166,7 +183,7 @@
           b.onclick = () => { o.r = o.r === val ? '' : val; g.querySelectorAll('button').forEach(x => x.classList.remove('on')); if (o.r) b.classList.add('on'); change(); };
           g.appendChild(b);
         });
-        g.className = 'duo'; cellule(tr, 'Résultat', g, true); cellule(tr, 'Observations', champ(o, 'o', bloque1), true); tb.appendChild(tr);
+        g.className = 'duo'; cellule(tr, 'Résultat', g, true); cellule(tr, 'Observations', champ(o, 'o', bloque1), true); marque(tr, 'checks:' + i); tb.appendChild(tr);
       });
     }));
 
@@ -211,7 +228,7 @@
                 fin.appendChild(p);
               }
             }
-            cellule(tr, 'Conforme ?', fin); tb.appendChild(tr);
+            cellule(tr, 'Conforme ?', fin); marque(tr, cle + ':' + l.id); tb.appendChild(tr);
           });
         }));
         if (!B) {
@@ -243,7 +260,7 @@
       MODELE.essais.forEach(([nom, att], i) => {
         const o = d.essais[i], tr = el('tr'); cellule(tr, 'Essai', document.createTextNode(nom), true).classList.add('tit');
         const a = cellule(tr, 'Résultat attendu', document.createTextNode(att), true); a.classList.add('fms-att');
-        cellule(tr, 'Résultat mesuré / constaté', champ(o, 'res', bloque2), true); cellule(tr, 'Conforme ?', choixOui(o, 'ok', bloque2), true); tb.appendChild(tr);
+        cellule(tr, 'Résultat mesuré / constaté', champ(o, 'res', bloque2), true); cellule(tr, 'Conforme ?', choixOui(o, 'ok', bloque2), true); marque(tr, 'essais:' + i); tb.appendChild(tr);
       });
     }));
 
@@ -265,5 +282,5 @@
     return { donnees: () => d };
   }
 
-  global.FicheMS = { rendre, resume, vide, normaliser, APPAREILS, VALEURS, POINTS };   // listes reprises par la fiche de dépannage
+  global.FicheMS = { rendre, resume, vide, normaliser, corrActives, APPAREILS, VALEURS, POINTS };   // listes reprises par la fiche de dépannage
 })(window);

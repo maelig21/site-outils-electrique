@@ -115,6 +115,8 @@
   .espace-onglets { display: flex; gap: 6px; margin-bottom: 14px; }
   .espace-onglets button { border: 0; background: var(--surface-2); border-radius: 9px; padding: 9px 16px; font: 600 15.5px "Barlow Semi Condensed", Barlow, sans-serif; cursor: pointer; color: var(--texte-2); }
   .espace-onglets button[aria-current="true"] { background: var(--vert); color: #fff; }
+  .espace-onglets .pastille { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; border-radius: 10px; background: #B3261E; color: #fff; font-size: 13px; font-weight: 700; vertical-align: middle; }
+  .espace-onglets .pastille[hidden] { display: none; }
   .espace-carte { background: var(--surface); border: 1px solid var(--ligne); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; }
   .espace-carte h2 { margin: 0 0 10px; font: 600 21px "Barlow Semi Condensed", Barlow, sans-serif; }
   .espace-carte h3 { margin: 18px 0 6px; font-size: 16.5px; }
@@ -474,7 +476,7 @@
         <div class="espace-actions"><button class="e-btn" id="e-mdp">Changer mon mot de passe</button><button class="e-btn" id="e-quitter">Se déconnecter</button></div></div>
       <div id="espace-msg" class="espace-msg"></div>
       ${formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet === 'fichiers'}">Mes fichiers</button><button data-o="gestion" aria-current="${onglet === 'gestion'}">Groupes et apprenants</button><button data-o="grilles" aria-current="${onglet === 'grilles'}">Grilles d'évaluation</button></div>` : ''}
-      ${!formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet !== 'fiches' && onglet !== 'depannage'}">Mes fichiers</button><button data-o="fiches" aria-current="${onglet === 'fiches'}">Fiche de mise en service</button><button data-o="depannage" aria-current="${onglet === 'depannage'}">Fiche de dépannage</button></div>` : ''}
+      ${!formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet !== 'fiches' && onglet !== 'depannage'}">Mes fichiers</button><button data-o="fiches" aria-current="${onglet === 'fiches'}">Fiche de mise en service<span class="pastille" id="pastille-fiche" hidden></span></button><button data-o="depannage" aria-current="${onglet === 'depannage'}">Fiche de dépannage</button></div>` : ''}
       <div id="espace-corps"></div>`;
     $('#e-quitter').onclick = deconnecter;
     $('#e-mdp').onclick = changerMdp;
@@ -484,6 +486,11 @@
     else if (!formateur && onglet === 'fiches') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-mise-en-service.html" title="Fiche de mise en service" scrolling="no" style="width:100%;height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff;display:block"></iframe>'; hauteurAuto($('#espace-corps iframe')); }
     else if (!formateur && onglet === 'depannage') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-depannage.html" title="Fiche de dépannage" allow="fullscreen" scrolling="no" style="width:100%;height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff;display:block"></iframe>'; hauteurAuto($('#espace-corps iframe')); }
     else dessinerFichiers(profil.id, null, true);
+    // pastille rouge : le formateur a renvoyé une fiche de mise en service avec des points à refaire
+    if (!formateur) brut('/rest/v1/fiches_mise_en_service?select=corrections,corrige_le,envoye_le,termine_le&apprenant_id=eq.' + profil.id).then(r => {
+      const n = (r || []).filter(x => x.corrige_le && !x.envoye_le && !x.termine_le && Object.values(x.corrections || {}).some(Boolean)).length;
+      const p = $('#pastille-fiche'); if (p && n) { p.hidden = false; p.textContent = '!'; p.title = n + ' fiche' + (n > 1 ? 's' : '') + ' à corriger'; }
+    }).catch(() => { /* colonnes pas encore créées */ });
     if (message) signaler(message.texte, message.erreur);
   }
 

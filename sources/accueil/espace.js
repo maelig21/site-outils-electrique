@@ -189,7 +189,7 @@
         <div class="espace-actions"><button class="e-btn" id="e-mdp">Changer mon mot de passe</button><button class="e-btn" id="e-quitter">Se déconnecter</button></div></div>
       <div id="espace-msg" class="espace-msg"></div>
       ${formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet === 'fichiers'}">Mes fichiers</button><button data-o="gestion" aria-current="${onglet === 'gestion'}">Groupes et apprenants</button><button data-o="grilles" aria-current="${onglet === 'grilles'}">Grilles d'évaluation</button></div>` : ''}
-      ${!formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet !== 'fiches' && onglet !== 'depannage'}">Mes fichiers</button><button data-o="fiches" aria-current="${onglet === 'fiches'}">Fiche de mise en service</button><button data-o="depannage" aria-current="${onglet === 'depannage'}">Fiche de dépannage</button></div>` : ''}
+      ${!formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet !== 'fiches' && onglet !== 'depannage'}">Mes fichiers</button><button data-o="fiches" aria-current="${onglet === 'fiches'}">Fiche de mise en service<span class="pastille" id="pastille-fiche" hidden></span></button><button data-o="depannage" aria-current="${onglet === 'depannage'}">Fiche de dépannage</button></div>` : ''}
       <div id="espace-corps"></div>`;
     $('#e-quitter').onclick = deconnecter;
     $('#e-mdp').onclick = changerMdp;
@@ -199,6 +199,11 @@
     else if (!formateur && onglet === 'fiches') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-mise-en-service.html" title="Fiche de mise en service" scrolling="no" style="width:100%;height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff;display:block"></iframe>'; hauteurAuto($('#espace-corps iframe')); }
     else if (!formateur && onglet === 'depannage') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-depannage.html" title="Fiche de dépannage" allow="fullscreen" scrolling="no" style="width:100%;height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff;display:block"></iframe>'; hauteurAuto($('#espace-corps iframe')); }
     else dessinerFichiers(profil.id, null, true);
+    // pastille rouge : le formateur a renvoyé une fiche de mise en service avec des points à refaire
+    if (!formateur) brut('/rest/v1/fiches_mise_en_service?select=corrections,corrige_le,envoye_le,termine_le&apprenant_id=eq.' + profil.id).then(r => {
+      const n = (r || []).filter(x => x.corrige_le && !x.envoye_le && !x.termine_le && Object.values(x.corrections || {}).some(Boolean)).length;
+      const p = $('#pastille-fiche'); if (p && n) { p.hidden = false; p.textContent = '!'; p.title = n + ' fiche' + (n > 1 ? 's' : '') + ' à corriger'; }
+    }).catch(() => { /* colonnes pas encore créées */ });
     if (message) signaler(message.texte, message.erreur);
   }
 
