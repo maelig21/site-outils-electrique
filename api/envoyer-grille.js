@@ -34,7 +34,7 @@ module.exports = async (req, res) => {
     if (!ev || !ev[0]) throw new Refus('évaluation introuvable', 404);
     const m = await sb('/rest/v1/apprenants_mails?select=email&apprenant_id=eq.' + b.apprenant_id, jeton);
     if (!m || !m[0] || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m[0].email)) throw new Refus('aucune adresse mail enregistrée pour cet apprenant');
-    const pieces = (Array.isArray(b.pieces) ? b.pieces : []).slice(0, 6).map((x, i) => ({
+    const pieces = (Array.isArray(b.pieces) ? b.pieces : []).slice(0, 12).map((x, i) => ({
       name: String(x.nom || 'piece-' + (i + 1) + '.jpg').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60),
       content: String(x.contenu || '').replace(/^data:[^,]*,/, '')
     })).filter(x => /^[A-Za-z0-9+/=\r\n]+$/.test(x.content) && x.content.length < 2500000);

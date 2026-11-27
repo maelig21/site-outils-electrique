@@ -591,12 +591,67 @@ function corpsMail(rec, appId) {
     + '<p>Cordialement' + (f.evaluateur ? ',<br>' + esc(f.evaluateur) : '') + '</p></div>';
 }
 const versBase64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => ko(new Error('lecture de la photo impossible')); r.readAsDataURL(blob); });
+// ---- fiches de dépannage jointes par l'élève au TP : ajoutées au mail (texte + tableau des tests), schéma en image jointe
+async function depannagesPour(appId) {
+  if (typeof demandeFiche === 'undefined' || !demandeFiche) return [];
+  try { return await api('/rest/v1/fiches_depannage?select=titre,data,joint_le&demande_id=eq.' + demandeFiche.id + '&apprenant_id=eq.' + appId + '&order=joint_le.asc') || []; } catch (e) { return []; }
+}
+function htmlDepannage(f, n, avecImage) {
+  const d = FicheDep.normaliser(f.data), S = css => 'style="' + css + '"';
+  const bloc = (titre, txt) => '<p ' + S('margin:8px 0 2px;font-weight:bold;color:#003566') + '>' + titre + '</p><p ' + S('margin:0 0 6px;white-space:pre-wrap') + '>' + (esc(txt) || '<i>non rempli</i>') + '</p>';
+  const td = t => '<td ' + S('border:1px solid #999;padding:4px 6px;font-size:13px') + '>' + (esc(t) || '&nbsp;') + '</td>';
+  const tests = d.tests.filter(l => Object.values(l).some(v => String(v || '').trim()));
+  const tab = tests.length ? '<table cellspacing="0" cellpadding="0" ' + S('border-collapse:collapse;width:100%;margin:4px 0') + '><tr>' + ['Élément testé', 'Point 1', 'Point 2', 'Appareil', 'Valeur attendue', 'Valeur mesurée'].map(h => '<th ' + S('background:#455A64;color:#fff;font-size:12px;padding:5px;border:1px solid #fff;text-align:left') + '>' + h + '</th>').join('') + '</tr>'
+    + tests.map(l => '<tr>' + [l.e, l.p1, l.p2, l.app, l.att, l.mes].map(td).join('') + '</tr>').join('') + '</table>' : '<p><i>Aucun test noté.</i></p>';
+  return '<div ' + S('font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1b1b1b;max-width:820px;margin-top:22px;padding-top:12px;border-top:4px solid #003566') + '>'
+    + '<h2 ' + S('font-size:18px;margin:0 0 6px;color:#003566') + '>Fiche de dépannage ' + n + ' : ' + esc(f.titre) + '</h2>'
+    + bloc('Remarque visuelle', d.remarque)
+    + '<p ' + S('margin:8px 0 2px;font-weight:bold;color:#003566') + '>Schéma du circuit remis en cause</p><p ' + S('margin:0 0 6px') + '>' + (d.schema ? (avecImage ? 'Voir l\'image jointe « schema-depannage-' + n + '.png ».' : 'Schéma visible dans la fiche (Mon espace).') : '<i>aucun schéma</i>') + '</p>'
+    + bloc('Pourquoi ce circuit et pas un autre ?', d.pourquoi)
+    + '<p ' + S('margin:8px 0 2px;font-weight:bold;color:#003566') + '>Tests sous tension</p>' + tab
+    + bloc('Conclusion', d.conclusion) + '</div>';
+}
+// image PNG du schéma : le bac à sable l'affiche dans un cadre caché, ses couleurs sont recopiées dans le dessin avant conversion
+function imageSchema(spec) {
+  return new Promise(ok => {
+    const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;left:-3000px;top:0;width:1100px;height:900px;border:0'; fr.src = 'schemas-electriques.html?bac=1';
+    const fin = v => { fr.remove(); ok(v); };
+    const delai = setTimeout(() => fin(null), 15000);
+    fr.onload = () => setTimeout(() => {
+      try {
+        const w = fr.contentWindow; w.sandboxBoard.voir(spec);
+        setTimeout(() => {
+          try {
+            const svg = w.document.getElementById('sandbox-svg'), copie = svg.cloneNode(true);
+            const src = svg.querySelectorAll('*'), dst = copie.querySelectorAll('*');
+            src.forEach((e, i) => { const cs = w.getComputedStyle(e); ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'opacity', 'font-family', 'font-size', 'font-weight', 'display', 'visibility'].forEach(p => dst[i].style.setProperty(p, cs.getPropertyValue(p))); });
+            const vb = (svg.getAttribute('viewBox') || '0 0 640 460').split(/\s+/).map(Number);
+            copie.setAttribute('width', vb[2]); copie.setAttribute('height', vb[3]); copie.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            const img = new Image();
+            img.onload = () => { const c = document.createElement('canvas'), k = 2; c.width = vb[2] * k; c.height = vb[3] * k; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); clearTimeout(delai); fin(c.toDataURL('image/png').replace(/^data:[^,]*,/, '')); };
+            img.onerror = () => { clearTimeout(delai); fin(null); };
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copie));
+          } catch (e) { clearTimeout(delai); fin(null); }
+        }, 400);
+      } catch (e) { clearTimeout(delai); fin(null); }
+    }, 300);
+    document.body.appendChild(fr);
+  });
+}
 // Envoie le mail d'un apprenant (pièces jointes : photos de l'installation et plan). Lève une erreur claire en cas d'échec.
 async function envoyerPour(appId, rec) {
   const pieces = []; let k = 1;
   for (const chemin of arr(rec.photos)) pieces.push({ nom: 'photo-installation-' + (k++) + '.jpg', contenu: await versBase64(await api('/storage/v1/object/authenticated/fichiers/' + chemin, { blob: true })) });
   if (D.plan) pieces.push({ nom: 'plan-maquette.jpg', contenu: String(D.plan).replace(/^data:[^,]*,/, '') });
-  const corps = JSON.stringify({ apprenant_id: appId, grille_id: G.id, sujet: 'Évaluation pratique : ' + G.titre, html: corpsMail(rec, appId), pieces });
+  // fiches de dépannage jointes au TP par l'élève
+  let html = corpsMail(rec, appId);
+  const deps = await depannagesPour(appId);
+  for (let n = 1; n <= deps.length; n++) {
+    const f = deps[n - 1], d = FicheDep.normaliser(f.data), img = d.schema ? await imageSchema(d.schema) : null;
+    if (img) pieces.push({ nom: 'schema-depannage-' + n + '.png', contenu: img });
+    html += htmlDepannage(f, n, !!img);
+  }
+  const corps = JSON.stringify({ apprenant_id: appId, grille_id: G.id, sujet: 'Évaluation pratique : ' + G.titre, html, pieces });
   for (let essai = 0; essai < 3; essai++) {
     const jeton = await EspaceFichiers.jeton(); if (!jeton) throw new Error('session expirée : reconnectez-vous');
     const r = await fetch('/api/envoyer-grille', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: corps });
