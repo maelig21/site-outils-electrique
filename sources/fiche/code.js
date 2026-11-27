@@ -7,7 +7,7 @@ const message = t => { const r = $('refus'); r.textContent = t || ''; r.hidden =
 const jour = iso => iso ? new Date(iso).toLocaleDateString('fr-FR') : '';
 const heure = iso => iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 let demandes = [], fiches = {}, moi = null, nom = '';
-let courant = null, donnees = null, timer = null, enCours = Promise.resolve();
+let courant = null, donnees = null, timer = null, enCours = Promise.resolve(), derniereErreur = '';
 
 function etat(msg, erreur) { const s = $('enreg'); s.textContent = msg || ''; s.className = 'enreg' + (erreur ? ' err' : ''); }
 // points que le formateur demande de refaire (tant que la fiche n'est pas renvoyée)
@@ -74,7 +74,7 @@ function dessinerFiche() {
         const aide = document.createElement('p'); aide.style.cssText = 'margin:8px 0 0;font-size:13.5px;color:#555';
         aide.textContent = r.pret ? '' : 'Il manque : ' + [r.controles < r.controlesTotal ? 'des vérifications (' + r.controles + '/' + r.controlesTotal + ')' : '', r.continuite || r.sansPE ? '' : 'le test de continuité', r.courtCircuit ? '' : 'le test court-circuit / fuite'].filter(Boolean).join(', ') + '.';
         b.appendChild(aide);
-        bt.onclick = () => envoyer();
+        bt.onclick = () => envoyer(aide, bt);
         // le bouton se met à jour quand on remplit (sans redessiner le formulaire)
         window.__majEnvoi = () => { const r2 = FicheMS.resume(donnees); bt.disabled = !r2.pret; aide.textContent = r2.pret ? '' : 'Il manque : ' + [r2.controles < r2.controlesTotal ? 'des vérifications (' + r2.controles + '/' + r2.controlesTotal + ')' : '', r2.continuite || r2.sansPE ? '' : 'le test de continuité', r2.courtCircuit ? '' : 'le test court-circuit / fuite'].filter(Boolean).join(', ') + '.'; };
       }
@@ -101,17 +101,26 @@ function sauver(extra) {
   if (!courant) return enCours;
   const corps = Object.assign({ demande_id: courant.id, apprenant_id: moi, data: donnees, maj: new Date().toISOString() }, extra || {});
   enCours = enCours.then(() => api('/rest/v1/fiches_mise_en_service?on_conflict=demande_id,apprenant_id', { methode: 'POST', corps, entetes: { Prefer: 'resolution=merge-duplicates,return=representation' } }))
-    .then(r => { const x = r && r[0]; if (x) fiches[courant.id] = Object.assign(fiches[courant.id] || {}, x); etat('Enregistré ✓'); })
-    .catch(e => etat('Enregistrement impossible : ' + (e.message || e), true));
+    .then(r => { derniereErreur = ''; const x = r && r[0]; if (x) fiches[courant.id] = Object.assign(fiches[courant.id] || {}, x); etat('Enregistré ✓'); })
+    .catch(e => { derniereErreur = String(e.message || e); etat('Enregistrement impossible : ' + derniereErreur, true); });
   return enCours;
 }
-async function envoyer() {
+// le résultat de l'envoi s'affiche sous le bouton (le haut de la fiche peut être hors de l'écran)
+async function envoyer(aide, bt) {
+  const dire = (t, err) => { if (aide) { aide.textContent = t; aide.style.color = err ? '#B3261E' : '#555'; aide.style.fontWeight = err ? 'bold' : ''; } };
   const r = FicheMS.resume(donnees);
-  if (!r.pret) return;
-  if (r.controlesNC || r.testsNC) { if (!confirm('Attention : ' + (r.controlesNC + r.testsNC) + ' point(s) « non conforme(s) ». Ton formateur ne mettra pas l\'installation sous tension tant que tout n\'est pas conforme.\n\nEnvoyer quand même ?')) return; }
-  else if (!confirm('Envoyer la section 1 au formateur ? Tu ne pourras plus la modifier.')) return;
+  if (!r.pret) { dire('Il manque encore des réponses dans la section 1.', true); return; }
+  let ok = true;
+  try {
+    if (r.controlesNC || r.testsNC) ok = confirm('Attention : ' + (r.controlesNC + r.testsNC) + ' point(s) « non conforme(s) ». Ton formateur ne mettra pas l\'installation sous tension tant que tout n\'est pas conforme.\n\nEnvoyer quand même ?');
+    else ok = confirm('Envoyer la section 1 au formateur ? Tu ne pourras plus la modifier.');
+  } catch (e) { ok = true; }   // fenêtre de confirmation bloquée par le navigateur : on envoie quand même
+  if (!ok) return;
+  if (bt) bt.disabled = true; dire('Envoi en cours…');
   await sauver({ envoye_le: new Date().toISOString() });
-  if (fiches[courant.id] && fiches[courant.id].envoye_le) dessinerFiche();
+  if (fiches[courant.id] && fiches[courant.id].envoye_le) { dessinerFiche(); return; }
+  if (bt) bt.disabled = false;
+  dire('Envoi impossible' + (derniereErreur ? ' : ' + derniereErreur : '') + '. Vérifie ta connexion internet et réessaie ; si ça recommence, montre ce message à ton formateur.', true);
 }
 async function terminer() {
   if (!confirm('Terminer la fiche ? Elle ne sera plus modifiable.')) return;
