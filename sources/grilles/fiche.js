@@ -20,7 +20,9 @@ async function chargerFiche() {
     if (G !== g0) return;
     demandeFiche = (d || []).find(x => x.groupe_id === classeDe(G)) || null;
     if (demandeFiche) { const q = '/rest/v1/fiches_mise_en_service?demande_id=eq.' + demandeFiche.id + '&select=apprenant_id,envoye_le,termine_le,data';
-      const f = await api(q + ',corrections,corrige_le').catch(() => api(q)); if (G !== g0) return;   // colonnes de correction absentes tant que supabase/fiche-corrections.sql n'est pas lancé (f || []).forEach(x => { fichesEleves[x.apprenant_id] = x; });
+      // colonnes de correction absentes tant que supabase/fiche-corrections.sql n'est pas lancé : on relit sans elles
+      const f = await api(q + ',corrections,corrige_le').catch(() => api(q)); if (G !== g0) return;
+      (f || []).forEach(x => { fichesEleves[x.apprenant_id] = x; });
       // fiches de dépannage que les élèves ont jointes à ce TP (table absente tant que supabase/fiche-depannage.sql n'est pas lancé)
       const dp = await api('/rest/v1/fiches_depannage?select=id,apprenant_id&demande_id=eq.' + demandeFiche.id).catch(() => []); if (G !== g0) return;
       (dp || []).forEach(x => { (depEleves[x.apprenant_id] ||= []).push(x.id); }); }
