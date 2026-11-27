@@ -3309,16 +3309,20 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
     if (autres.length) cmds.push({ txt: lblPrises, nom: lblPrises, prises: true });
     if (!cmds.length) cmds.push({ txt: 'Circuits de la maquette', nom: 'Circuits' });
     const enc = !hasApparent();                                       // maquette entièrement encastrée : plaque, boîtes, tableau et gaines restent en place toute l'année (rien à poser ni à coter, pas de conduits)
-    // 2 critères par circuit : le fonctionnement (8 points) et la réalisation / propreté (4 points), pour gagner du temps et valoriser le fonctionnement
+    // 3 critères par circuit : fonctionnement (8 points), appareillage à sa place (2 points), fils propres (2 points)
     const n = cmds.length, ptsC = 12 * n;
     const conduits = [...new Set(doc.links.map(dimLabel))];
     const chapeaux = enc ? 0 : doc.links.reduce((a, l) => a + ((geom(l) || {}).hats || 0), 0);
     const crit = [];
     cmds.forEach(c => {
       crit.push({ texte: c.txt + (c.prises ? ' : fonctionnement (prises alimentées, bien raccordées, terre en place)' : ' : fonctionnement (le circuit marche comme prévu)'), max: 8 });
-      crit.push({ texte: c.txt.replace(/\s*\([^)]*\)/g, '') + (enc
-        ? " : réalisation et propreté (appareillage à sa place, bien fixé, d'aplomb, affleurant ; fils propres dans les boîtes : couleurs, sections, longueurs, repérage, pas de cuivre apparent)"
-        : " : réalisation et propreté (appareillage à la bonne cote et d'aplomb ; tubes bien faits : colliers, rayons, alignement ; fils propres : couleurs, sections, longueurs, pas de cuivre apparent)"), max: 4 });
+      const nom = c.txt.replace(/\s*\([^)]*\)/g, '');
+      crit.push({ texte: nom + (enc
+        ? " : appareillage à sa place, bien fixé, d'aplomb"
+        : " : appareillage à sa place (bonne cote), bien fixé, d'aplomb"), max: 2 });
+      crit.push({ texte: nom + (enc
+        ? ' : fils propres dans les boîtes (couleurs, sections, longueurs, pas de cuivre apparent)'
+        : ' : fils et conduits propres (couleurs, sections, longueurs, pas de cuivre apparent ; tubes : colliers, rayons, alignement)'), max: 2 });
     });
     const ptsB = enc ? 0 : 7 + (chapeaux ? 2 : 0), noteMax = 3 + ptsB + ptsC + 7 + 3 + 4;
     const critB = enc ? [] : [
