@@ -1215,7 +1215,9 @@ async function choisirEleve(id) {
 }
 
 // ------------------------------------------------------------------ récap de la classe
+let recapTour = 0;   // le récap peut être relancé pendant qu'un précédent attend la base : seul le dernier remplit le tableau (sinon lignes en double)
 async function recap() {
+  const tour = ++recapTour;
   const tb = document.querySelector('#rtab tbody'), tf = document.querySelector('#rtab tfoot'); tb.innerHTML = ''; tf.innerHTML = '';
   const cls = $('selClasse').value; if (!G) return;
   const liste = apprenants.filter(a => a.groupe_id === cls);
@@ -1223,6 +1225,8 @@ async function recap() {
   if (!liste.length) { const e = document.createElement('tr'), d = el('td', null, 'Choisissez une classe.'); d.colSpan = 3; e.appendChild(d); tb.appendChild(e); return; }
   let ev = [];
   try { ev = await api('/rest/v1/grilles_evaluations?select=apprenant_id,total,note,absent:data->>absent&grille_id=eq.' + G.id); } catch (e) { /* tableau vide */ }
+  if (tour !== recapTour) return;          // un récap plus récent a été lancé entre-temps
+  tb.innerHTML = ''; tf.innerHTML = '';
   const par = {}; ev.forEach(x => { par[x.apprenant_id] = x; });
   let n = 0, st = 0, sn = 0, abs = 0;
   liste.forEach(a => {
