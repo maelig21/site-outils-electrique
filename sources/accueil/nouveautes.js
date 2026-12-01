@@ -1,0 +1,22 @@
+// =====================================================================================================
+// VERSIONS DU SITE MEV ET NOUVEAUTÉS — à mettre à jour à CHAQUE mise en ligne, par chacun des formateurs.
+// Ajoutez une entrée EN HAUT de la liste : numéro suivant (1.1, 1.2… ; 2.0 pour un gros changement),
+// date, auteur, et les changements en phrases courtes. Puis reconstruisez l'accueil :
+//     pwsh -File sources/accueil/construire-accueil.ps1
+// À la connexion, chaque formateur voit une fenêtre avec les versions qu'il n'a pas encore validées
+// (bouton « OK, j'ai vu ») : on sait ainsi ce que l'autre a modifié.
+// =====================================================================================================
+window.MEV_VERSIONS = [
+  {
+    v: '1.0', date: '01/12/2026', auteur: 'Maëlig',
+    changements: [
+      'Numéro de version du site et fenêtre « Nouveautés » à la connexion des formateurs.',
+      'Fiche de mise en service : le formateur marque les lignes « À refaire » (en rouge) et renvoie la fiche ; pastille rouge chez l\'apprenti.',
+      'Grille d\'évaluation : tableau de suivi de la fiche de mise en service pour toute la classe.',
+      'Fiche de dépannage des apprentis (schéma en plein écran, tests, jointe à un TP) ; envoyée avec la grille par mail.',
+      'Schémas de maquettes : contacteur, thermostat et radiateur ; maquette de base de Vannes en pose encastrée ; grilles à 3 critères par circuit (8 + 2 + 2).',
+      'Connexion des apprentis avec leur adresse e-mail, mot de passe oublié pour tous, œil pour voir le mot de passe.',
+      'Maquette KNX : exercices de la bibliothèque avec le matériel imposé (références ETS) ; touche Prog des modules dans le tableau.'
+    ]
+  }
+];

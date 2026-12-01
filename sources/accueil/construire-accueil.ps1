@@ -6,6 +6,7 @@ $enc = New-Object System.Text.UTF8Encoding($false)
 $html = [IO.File]::ReadAllText("$d\site-index-modele.html", $enc)
 $morceaux = [ordered]@{
   '/*POLICES*/' = "$d\polices-barlow.css"
+  '/*NOUVEAUTES*/' = "$d\nouveautes.js"
   '/*ESPACE*/'  = "$d\espace.js"
 }
 foreach ($repere in $morceaux.Keys) {

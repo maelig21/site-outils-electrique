@@ -178,6 +178,36 @@
     if (actif && !autorise(actif.id)) location.hash = profil ? '#accueil' : '#espace';
   }
 
+  // ------------------------------------------------------------------ versions du site (liste dans sources/accueil/nouveautes.js)
+  // Les formateurs voient à la connexion les versions qu'ils n'ont pas encore validées (« OK, j'ai vu ») ; la dernière version
+  // validée est gardée dans leur compte (user_metadata.version_vue) : elle les suit d'un ordinateur à l'autre.
+  const VERSIONS = window.MEV_VERSIONS || [];
+  const derniere = VERSIONS[0] ? VERSIONS[0].v : '';
+  document.querySelectorAll('.num-version').forEach(e => { e.textContent = derniere; });
+  const cmpV = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+  function fenetreVersions(liste, valider) {
+    const v = document.createElement('div'); v.className = 'nv-voile';
+    v.innerHTML = '<div class="nv-boite" role="dialog" aria-modal="true"><h2>' + (valider ? 'Nouveautés depuis votre dernière visite' : 'Versions du site MEV') + '</h2>'
+      + liste.map(x => '<h3>Version ' + echap(x.v) + ' <small>· ' + echap(x.date) + (x.auteur ? ' · ' + echap(x.auteur) : '') + '</small></h3><ul>' + (x.changements || []).map(c => '<li>' + echap(c) + '</li>').join('') + '</ul>').join('')
+      + '<div class="nv-actions"><button class="e-btn principal" id="nv-ok">' + (valider ? 'OK, j\'ai vu' : 'Fermer') + '</button></div></div>';
+    document.body.appendChild(v);
+    v.querySelector('#nv-ok').onclick = async () => { v.remove(); if (valider) await valider(); };
+    if (!valider) v.onclick = e => { if (e.target === v) v.remove(); };
+  }
+  let nouveautesVues = false;
+  function verifierNouveautes() {
+    if (nouveautesVues || !derniere || !profil || profil.role !== 'formateur' || !session) return;
+    nouveautesVues = true;
+    const vue = (session.user && session.user.user_metadata && session.user.user_metadata.version_vue) || '';
+    const liste = vue ? VERSIONS.filter(x => cmpV(x.v, vue) > 0) : VERSIONS.slice(0, 1);   // 1re fois : seulement la dernière version
+    if (!liste.length) return;
+    fenetreVersions(liste, async () => {
+      try { const u = await brut('/auth/v1/user', { methode: 'PUT', corps: { data: { version_vue: derniere } } }); if (u && u.id && session) garder(Object.assign({}, session, { user: u })); }
+      catch (e) { nouveautesVues = false; /* pas enregistré : la fenêtre reviendra à la prochaine connexion */ }
+    });
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-versions]')) fenetreVersions(VERSIONS); });
+
   function dessiner() {
     if (etiquette) etiquette.textContent = profil ? profil.nom_affiche : 'Mon espace';
     appliquerAcces();
@@ -185,7 +215,7 @@
     const formateur = profil.role === 'formateur';
     racine.innerHTML = `
       <div class="espace-haut"><div><h1>${formateur ? 'Espace formateur' : 'Mon espace'}</h1>
-        <p class="intro">${echap(profil.nom_affiche)}${profil.groupes ? ' · groupe ' + echap(profil.groupes.nom) : ''}</p></div>
+        <p class="intro">${echap(profil.nom_affiche)}${profil.groupes ? ' · groupe ' + echap(profil.groupes.nom) : ''}${formateur && derniere ? ` · <button type="button" class="espace-version" data-versions title="Voir les nouveautés de chaque version">site version ${echap(derniere)}</button>` : ''}</p></div>
         <div class="espace-actions"><button class="e-btn" id="e-mdp">Changer mon mot de passe</button><button class="e-btn" id="e-quitter">Se déconnecter</button></div></div>
       <div id="espace-msg" class="espace-msg"></div>
       ${formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet === 'fichiers'}">Mes fichiers</button><button data-o="gestion" aria-current="${onglet === 'gestion'}">Groupes et apprenants</button><button data-o="grilles" aria-current="${onglet === 'grilles'}">Grilles d'évaluation</button></div>` : ''}
@@ -205,6 +235,7 @@
       const p = $('#pastille-fiche'); if (p && n) { p.hidden = false; p.textContent = '!'; p.title = n + ' fiche' + (n > 1 ? 's' : '') + ' à corriger'; }
     }).catch(() => { /* colonnes pas encore créées */ });
     if (message) signaler(message.texte, message.erreur);
+    verifierNouveautes();
   }
 
   // « Envoyer vers une grille d'évaluation » (Schémas de maquettes) : on ouvre l'onglet des grilles de l'espace formateur

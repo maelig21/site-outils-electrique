@@ -1,5 +1,14 @@
 # MEV – Maquette Électrique Virtuelle
 
+> **À chaque mise en ligne (deux formateurs modifient ce site) :**
+> 1. Ajoutez une entrée **en haut** de `sources/accueil/nouveautes.js` : numéro de version suivant (1.1, 1.2… ; 2.0 pour un gros changement), date, votre prénom, la liste des changements en phrases courtes.
+> 2. Reconstruisez l'accueil : `pwsh -File sources/accueil/construire-accueil.ps1`, puis commit et push.
+> 3. Avant de commencer, faites toujours `git pull` pour partir de la dernière version.
+>
+> Le numéro de version s'affiche sur l'accueil et dans l'espace formateur. À leur connexion, les formateurs voient une fenêtre « Nouveautés » avec les versions qu'ils n'ont pas encore validées.
+>
+> **Vercel** : seules les mises en ligne faites avec un compte GitHub reconnu par le projet Vercel sont publiées (sinon le déploiement est « Blocked »). Vérifiez dans Vercel › Deployments que votre version est « Ready ».
+
 Site regroupant six applications pédagogiques pour l'électricité du bâtiment (nom et logo à définir) :
 
 | Application | Fichier | Rôle |
