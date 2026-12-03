@@ -8,6 +8,12 @@
 // =====================================================================================================
 window.MEV_VERSIONS = [
   {
+    v: '1.2', date: '03/12/2026', auteur: 'Maëlig',
+    changements: [
+      'Grille d\'évaluation : bouton « Envoyer à l\'entreprise » sous le récapitulatif de la classe (affiché seulement, l\'envoi n\'est pas encore branché).'
+    ]
+  },
+  {
     v: '1.1', date: '01/12/2026', auteur: 'Maëlig',
     changements: [
       'Grille d\'évaluation : le récapitulatif de la classe n\'affiche plus les élèves en double.'
