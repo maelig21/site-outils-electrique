@@ -273,8 +273,8 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
   <span id="etatClasse" class="hint"></span>
  </div>
  <details id="mails" class="pliant noprint cache"><summary>E-mails des élèves de la classe</summary>
-  <p class="hint">Saisissez ou collez l'adresse de chaque élève : elle est enregistrée toute seule et servira pour l'envoi des grilles.</p>
-  <div class="wrap"><table id="mtab" style="min-width:0"><thead><tr><th class="crith">Élève</th><th class="crith">Adresse e-mail</th></tr></thead><tbody></tbody></table></div>
+  <p class="hint">Saisissez ou collez l'adresse de chaque élève et celle de son entreprise (tuteur) : elles sont enregistrées toutes seules et servent pour l'envoi des grilles.</p>
+  <div class="wrap"><table id="mtab" style="min-width:0"><thead><tr><th class="crith">Élève</th><th class="crith">Adresse e-mail</th><th class="crith">E-mail de l'entreprise (tuteur)</th></tr></thead><tbody></tbody></table></div>
  </details>
  <div class="toolbar noprint cache" id="barreMail">
   <label for="emailEleve">E-mail de l'élève&nbsp;:</label>
@@ -311,8 +311,9 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
  <textarea id="rem" placeholder="Remarques sur le travail de l'élève…" aria-label="Remarques"></textarea>
  <details id="recap"><summary>Récap de la classe</summary>
   <div class="wrap"><table id="rtab"><thead><tr><th class="crith">Élève</th><th>Total /<span class="nm"></span></th><th>Note /20</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
-  <div class="row-actions"><button type="button" class="btn sec" id="bCopy">Copier</button> <button type="button" class="btn" id="bEntreprise" style="background:#003566;border-color:#003566;color:#fff" onclick="alert('Envoi des résultats à l\'entreprise : bientôt disponible.')">📤 Envoyer à l'entreprise</button><span id="copied" aria-live="polite"></span></div>
-  <p class="hint">« Copier » place un tableau (colonnes séparées par des tabulations) dans le presse-papiers : à coller dans Excel. Cliquer sur une ligne ouvre l'élève.</p>
+  <div class="row-actions"><button type="button" class="btn sec" id="bCopy">Copier</button> <button type="button" class="btn" id="bEntreprise" style="background:#003566;border-color:#003566;color:#fff">📤 Envoyer à l'entreprise</button><span id="copied" aria-live="polite"></span></div>
+  <div id="etatEntreprise" class="hint" aria-live="polite"></div>
+  <p class="hint">« Copier » place un tableau (colonnes séparées par des tabulations) dans le presse-papiers : à coller dans Excel. Cliquer sur une ligne ouvre l'élève. « Envoyer à l'entreprise » envoie à chaque entreprise la grille de son apprenti uniquement (adresses dans « E-mails des élèves de la classe »).</p>
  </details>
  </div>
  <div id="edition" hidden></div>
@@ -1414,7 +1415,7 @@ async function sauverEmail() {
 // Corps du mail : la grille complète, présentée comme sur le site (en-tête, niveaux cochés en couleur, points par section, total, remarques).
 // Mise en page par tableaux et styles « en ligne » : seule façon d'être affichée de façon fiable par Outlook et les messageries.
 const NIV_COUL = ['#f4b6b6', '#fcd5b4', '#fff2a8', '#d5ebc3', '#8fd19e'];
-function corpsMail(rec, appId) {
+function corpsMail(rec, appId, pourEntreprise) {
   const c = calcul(rec), a = apprenants.find(x => x.id === appId), cl = groupes.find(x => x.id === (a && a.groupe_id)), f = rec.fields || {};
   const date = f.date ? new Date(f.date).toLocaleDateString('fr-FR') : '';
   const S = (css) => 'style="' + css + '"';
@@ -1443,8 +1444,9 @@ function corpsMail(rec, appId) {
   });
   const legende = NIV.filter(n => n.def).map(n => '<b>' + esc(n.nom) + '</b> : ' + esc(n.def)).join(' ');
   return '<div ' + S('font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1b1b1b;max-width:820px') + '>'
-    + '<p>Bonjour ' + esc(a ? a.nom_affiche : '') + ',</p>'
-    + '<p>Voici votre évaluation pratique, présentée comme la grille remplie pendant l\'épreuve. Les cases cochées indiquent le niveau atteint pour chaque critère.</p>'
+    + (pourEntreprise
+      ? '<p>Bonjour,</p><p>Voici l\'évaluation pratique de votre apprenti(e) <b>' + esc(a ? a.nom_affiche : '') + '</b>' + (cl ? ' (' + esc(cl.nom) + ')' : '') + ', réalisée au CFA et présentée comme la grille remplie pendant l\'épreuve. Les cases cochées indiquent le niveau atteint pour chaque critère.</p>'
+      : '<p>Bonjour ' + esc(a ? a.nom_affiche : '') + ',</p><p>Voici votre évaluation pratique, présentée comme la grille remplie pendant l\'épreuve. Les cases cochées indiquent le niveau atteint pour chaque critère.</p>')
     + '<h2 ' + S('color:#1F2529;font-size:20px;margin:14px 0 6px;padding-bottom:6px;border-bottom:4px solid #23704A') + '>' + esc(G.titre) + '</h2>'
     + entete
     + (D.consigne ? '<p ' + S('margin:8px 0;padding:8px 12px;border-left:6px solid #23704A;background:#f3f6f8') + '><b>Consigne :</b> ' + esc(D.consigne) + '</p>' : '')
@@ -1454,7 +1456,7 @@ function corpsMail(rec, appId) {
     + (c.penal ? '<p ' + S('margin:10px 0;padding:8px 12px;border:2px solid #b00020;border-radius:6px;background:#b00020;color:#fff;font-size:16px;font-weight:bold') + '>Pénalités : &minus;' + fmt(c.penal) + ' point' + (c.penal > 1 ? 's' : '') + ' sur 20 (' + esc(c.penalNoms.join(', ')) + ')</p>' : '')
     + '<p ' + S('margin:12px 0;padding:10px 12px;border:2px solid #1F2529;border-radius:6px;font-size:20px;font-weight:bold;color:#1F2529') + '>TOTAL : ' + fmt(c.total) + ' / ' + fmt(NOTEMAX) + ' &mdash; Note : ' + fmt(c.note) + ' / 20' + (c.plafonne ? ' <span ' + S('font-size:13px;color:#b00020') + '>(plafonnée)</span>' : '') + '</p>'
     + (rec.rem ? '<p><b>Remarques</b><br>' + esc(rec.rem).replace(/\n/g, '<br>') + '</p>' : '')
-    + '<p>' + ((arr(rec.photos).length || D.plan) ? 'La photo de votre installation et le plan de la maquette sont en pièces jointes. ' : '') + 'Pour toute question, répondez à ce message.</p>'
+    + '<p>' + ((arr(rec.photos).length || D.plan) ? (pourEntreprise ? 'La photo de son installation et le plan de la maquette sont en pièces jointes. ' : 'La photo de votre installation et le plan de la maquette sont en pièces jointes. ') : '') + 'Pour toute question, répondez à ce message.</p>'
     + '<p>Cordialement' + (f.evaluateur ? ',<br>' + esc(f.evaluateur) : '') + '</p></div>';
 }
 const versBase64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => ko(new Error('lecture de la photo impossible')); r.readAsDataURL(blob); });
@@ -1506,19 +1508,20 @@ function imageSchema(spec) {
   });
 }
 // Envoie le mail d'un apprenant (pièces jointes : photos de l'installation et plan). Lève une erreur claire en cas d'échec.
-async function envoyerPour(appId, rec) {
+async function envoyerPour(appId, rec, pourEntreprise) {
   const pieces = []; let k = 1;
   for (const chemin of arr(rec.photos)) pieces.push({ nom: 'photo-installation-' + (k++) + '.jpg', contenu: await versBase64(await api('/storage/v1/object/authenticated/fichiers/' + chemin, { blob: true })) });
   if (D.plan) pieces.push({ nom: 'plan-maquette.jpg', contenu: String(D.plan).replace(/^data:[^,]*,/, '') });
   // fiches de dépannage jointes au TP par l'élève
-  let html = corpsMail(rec, appId);
+  let html = corpsMail(rec, appId, pourEntreprise);
   const deps = await depannagesPour(appId);
   for (let n = 1; n <= deps.length; n++) {
     const f = deps[n - 1], d = FicheDep.normaliser(f.data), img = d.schema ? await imageSchema(d.schema) : null;
     if (img) pieces.push({ nom: 'schema-depannage-' + n + '.png', contenu: img });
     html += htmlDepannage(f, n, !!img);
   }
-  const corps = JSON.stringify({ apprenant_id: appId, grille_id: G.id, sujet: 'Évaluation pratique : ' + G.titre, html, pieces });
+  const nomA = (apprenants.find(x => x.id === appId) || {}).nom_affiche || '';
+  const corps = JSON.stringify({ apprenant_id: appId, grille_id: G.id, destinataire: pourEntreprise ? 'entreprise' : 'apprenant', sujet: pourEntreprise ? 'Évaluation pratique de ' + nomA + ' : ' + G.titre : 'Évaluation pratique : ' + G.titre, html, pieces });
   for (let essai = 0; essai < 3; essai++) {
     const jeton = await EspaceFichiers.jeton(); if (!jeton) throw new Error('session expirée : reconnectez-vous');
     const r = await fetch('/api/envoyer-grille', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: corps });
@@ -1583,28 +1586,80 @@ async function envoyerClasse() {
   } catch (e) { st.style.color = '#b00020'; st.textContent = 'Envoi impossible : ' + confirmerErreur(e); }
   finally { btn.disabled = false; setTimeout(() => { st.style.color = ''; }, 20000); }
 }
+// Envoi aux entreprises : chaque entreprise (tuteur) reçoit la grille de SON apprenti uniquement, jamais le récapitulatif de la classe.
+async function envoyerEntreprises() {
+  const cls = $('selClasse').value, liste = apprenants.filter(a => a.groupe_id === cls), st = $('etatEntreprise'), btn = $('bEntreprise');
+  if (!liste.length || !G) { st.textContent = 'Choisissez d\'abord une classe.'; return; }
+  await enregistrer(); await enCours;
+  btn.disabled = true; st.style.color = ''; st.textContent = 'Préparation…';
+  try {
+    let ms = [];
+    try { ms = await api('/rest/v1/apprenants_mails?select=apprenant_id,email_entreprise'); }
+    catch (e) { throw new Error(/email_entreprise/.test(confirmerErreur(e)) ? 'la base n\'est pas à jour (lancer supabase/mail-entreprise.sql dans Supabase)' : confirmerErreur(e)); }
+    const evs = await api('/rest/v1/grilles_evaluations?select=apprenant_id,data&grille_id=eq.' + G.id);
+    const ev = {}; evs.forEach(e => { ev[e.apprenant_id] = e.data || {}; }); const adr = {}; ms.forEach(m => { adr[m.apprenant_id] = m.email_entreprise; });
+    const aEnvoyer = [], ignores = [];
+    liste.forEach(a => {
+      const d = ev[a.id];
+      if (!d) ignores.push(a.nom_affiche + ' (pas évalué)');
+      else if (d.absent) ignores.push(a.nom_affiche + ' (absent)');
+      else if (!adr[a.id] || !mailOk(adr[a.id])) ignores.push(a.nom_affiche + ' (pas d\'adresse d\'entreprise)');
+      else aEnvoyer.push(a);
+    });
+    if (!aEnvoyer.length) { st.textContent = 'Aucune entreprise à qui envoyer.' + (ignores.length ? ' Ignorés : ' + ignores.join(', ') + '.' : '') + ' Les adresses se saisissent dans « E-mails des élèves de la classe ».'; return; }
+    const deja = aEnvoyer.filter(a => ev[a.id].envoye_entreprise), nouveaux = aEnvoyer.filter(a => !ev[a.id].envoye_entreprise);
+    let cibles = aEnvoyer;
+    if (deja.length && !confirm(deja.length + ' entreprise' + (deja.length > 1 ? 's ont' : ' a') + ' déjà reçu la grille (' + deja.map(a => a.nom_affiche).join(', ') + ').\n\nOK : la leur renvoyer aussi.\nAnnuler : l\'envoyer seulement aux ' + nouveaux.length + ' autre' + (nouveaux.length > 1 ? 's' : '') + '.')) cibles = nouveaux;
+    if (!cibles.length) { st.textContent = 'Toutes les entreprises ont déjà reçu la grille.'; return; }
+    if (!confirm('Envoyer à chaque entreprise la grille de son apprenti (' + cibles.length + ' mail' + (cibles.length > 1 ? 's' : '') + ') ?\n\n' + cibles.map(a => '• ' + a.nom_affiche + ' → ' + adr[a.id]).join('\n') + (ignores.length ? '\n\nRien ne sera envoyé pour :\n' + ignores.map(x => '• ' + x).join('\n') : ''))) { st.textContent = ''; return; }
+    let ok = 0; const echecs = [];
+    for (const a of cibles) {
+      st.textContent = 'Envoi ' + (ok + echecs.length + 1) + ' / ' + cibles.length + ' : entreprise de ' + a.nom_affiche + '…';
+      try {
+        const d = ev[a.id], rec = Object.assign(blanc(), d); rec.lv = Object.assign({}, d.lv); rec.photos = arr(d.photos);
+        await envoyerPour(a.id, rec, true); ok++;
+        const quand = new Date().toISOString();
+        await api('/rest/v1/grilles_evaluations?grille_id=eq.' + G.id + '&apprenant_id=eq.' + a.id, { methode: 'PATCH', corps: { data: Object.assign({}, d, { envoye_entreprise: quand }) } }).catch(() => {});
+        if (a.id === eleve) cur.envoye_entreprise = quand;
+      } catch (e) { echecs.push(a.nom_affiche + ' (' + confirmerErreur(e) + ')'); }
+      await new Promise(r => setTimeout(r, 700));      // le service d'envoi limite le rythme
+    }
+    st.style.color = echecs.length ? '#b00020' : '#1d6b2f';
+    st.textContent = ok + ' mail' + (ok > 1 ? 's' : '') + ' envoyé' + (ok > 1 ? 's' : '') + ' aux entreprises' + (echecs.length ? ' · échec : ' + echecs.join(' ; ') : ' ✓') + (ignores.length ? ' · ignorés : ' + ignores.join(', ') : '');
+  } catch (e) { st.style.color = '#b00020'; st.textContent = 'Envoi impossible : ' + confirmerErreur(e); }
+  finally { btn.disabled = false; }
+}
 // ------------------------------------------------------------------ adresses mail de toute la classe (saisie en une fois)
 async function chargerMails() {
   const d = $('mails'), tb = document.querySelector('#mtab tbody'), cls = $('selClasse').value;
   const liste = apprenants.filter(a => a.groupe_id === cls);
   d.classList.toggle('cache', !liste.length); $('barreClasse').classList.toggle('cache', !liste.length); tb.innerHTML = ''; if (!liste.length) return;
-  let rows = []; try { rows = await api('/rest/v1/apprenants_mails?select=apprenant_id,email'); } catch (e) { /* table absente ou vide */ }
-  const par = {}; rows.forEach(r => { par[r.apprenant_id] = r.email; });
-  liste.forEach(a => {
-    const tr = document.createElement('tr'), td1 = el('td', null, a.nom_affiche), td2 = el('td'), i = document.createElement('input');
-    i.type = 'email'; i.value = par[a.id] || ''; i.placeholder = 'prenom.nom@…'; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Adresse de ' + a.nom_affiche); i.style.cssText = 'width:100%;padding:6px 8px;border:1px solid #8a8a8a;border-radius:4px;font-size:14px';
+  let rows = [], avecEnt = true;
+  try { rows = await api('/rest/v1/apprenants_mails?select=apprenant_id,email,email_entreprise'); }
+  catch (e) { avecEnt = false; try { rows = await api('/rest/v1/apprenants_mails?select=apprenant_id,email'); } catch (x) { /* table absente ou vide */ } }      // base pas encore à jour : sans la colonne entreprise
+  const par = {}; rows.forEach(r => { par[r.apprenant_id] = r; });
+  // une case d'adresse ; champ = 'email' (apprenti) ou 'email_entreprise' (tuteur). Vider la case efface seulement cette adresse.
+  const caseMail = (a, champ, exemple, nomCase) => {
+    const td = el('td'), i = document.createElement('input');
+    i.type = 'email'; i.value = (par[a.id] && par[a.id][champ]) || ''; i.placeholder = exemple; i.autocomplete = 'off'; i.setAttribute('aria-label', nomCase + ' de ' + a.nom_affiche); i.style.cssText = 'width:100%;min-width:200px;padding:6px 8px;border:1px solid #8a8a8a;border-radius:4px;font-size:14px';
+    if (!avecEnt && champ === 'email_entreprise') { i.disabled = true; i.placeholder = 'base à mettre à jour (supabase/mail-entreprise.sql)'; }
     i.onchange = async () => {
       const v = i.value.trim();
       if (v && !mailOk(v)) { i.style.borderColor = '#b00020'; return; }
       i.style.borderColor = '#8a8a8a';
       try {
-        if (v) await api('/rest/v1/apprenants_mails?on_conflict=apprenant_id', { methode: 'POST', corps: { apprenant_id: a.id, formateur_id: EspaceFichiers.uid(), email: v, maj: new Date().toISOString() }, entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
-        else await api('/rest/v1/apprenants_mails?apprenant_id=eq.' + a.id, { methode: 'DELETE' });
+        const corps = { apprenant_id: a.id, formateur_id: EspaceFichiers.uid(), maj: new Date().toISOString() }; corps[champ] = v || null;
+        await api('/rest/v1/apprenants_mails?on_conflict=apprenant_id', { methode: 'POST', corps, entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
         i.style.borderColor = '#1d6b2f'; setTimeout(() => { i.style.borderColor = '#8a8a8a'; }, 1200);
-        if (eleve === a.id) chargerEmail();
+        if (eleve === a.id && champ === 'email') chargerEmail();
       } catch (e) { i.style.borderColor = '#b00020'; i.title = confirmerErreur(e); }
     };
-    td2.appendChild(i); tr.append(td1, td2); tb.appendChild(tr);
+    td.appendChild(i); return td;
+  };
+  liste.forEach(a => {
+    const tr = document.createElement('tr');
+    tr.append(el('td', null, a.nom_affiche), caseMail(a, 'email', 'prenom.nom@…', 'Adresse'), caseMail(a, 'email_entreprise', 'tuteur@entreprise.fr', 'Adresse de l\'entreprise'));
+    tb.appendChild(tr);
   });
 }
 // ------------------------------------------------------------------ branchements
@@ -1615,7 +1670,7 @@ $('bRetour').onclick = async () => { await enregistrer(); await enCours; $('vueG
 $('selClasse').onchange = async () => { if ($('selClasse').value && !classeDe(G)) { await attribuer(G, $('selClasse').value); $('selClasse').hidden = $('lblClasse').hidden = true; teinterTitre(); } try { localStorage.setItem('mev:grille-classe', $('selClasse').value); } catch (e) { /* rien */ } await enregistrer(); await enCours; remplirEleves(); eleve = null; cur = blanc(); remplirFormulaire(); majAffichage(); etat(''); };
 $('selEleve').onchange = () => choisirEleve($('selEleve').value);
 $('bEdit').onclick = editer;
-$('bClasse').onclick = envoyerClasse; $('emailEleve').oninput = majMail; $('emailEleve').onchange = sauverEmail; $('bMail').onclick = envoyerMail;
+$('bClasse').onclick = envoyerClasse; $('bEntreprise').onclick = envoyerEntreprises;$('emailEleve').oninput = majMail; $('emailEleve').onchange = sauverEmail; $('bMail').onclick = envoyerMail;
 $('bPlan').onclick = () => $('fPlan').click();
 $('fPlan').onchange = e => { if (e.target.files[0]) changerPlan(e.target.files[0]); e.target.value = ''; };
 $('bPhoto').onclick = () => $('fPhoto').click();

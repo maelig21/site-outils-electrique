@@ -489,7 +489,7 @@
       if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { i.style.borderColor = '#b00020'; signaler('Adresse e-mail invalide.', true); return; }
       try {
         if (v) await brut('/rest/v1/apprenants_mails?on_conflict=apprenant_id', { methode: 'POST', corps: { apprenant_id: id, formateur_id: profil.id, email: v }, entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
-        else await brut('/rest/v1/apprenants_mails?apprenant_id=eq.' + id, { methode: 'DELETE' });
+        else await brut('/rest/v1/apprenants_mails?apprenant_id=eq.' + id, { methode: 'PATCH', corps: { email: null } });      // garde l'adresse de l'entreprise
         if (v) mails[id] = v; else delete mails[id];
         i.style.borderColor = '#23704A'; setTimeout(() => { i.style.borderColor = '#D6DEE4'; }, 1200);
       } catch (e) { i.style.borderColor = '#b00020'; signaler(/apprenants_mails/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase la dernière partie de supabase/schema.sql.' : e.message, true); }

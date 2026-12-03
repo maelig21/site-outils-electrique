@@ -32,8 +32,10 @@ module.exports = async (req, res) => {
     // l'évaluation doit exister et appartenir au formateur (règles d'accès Supabase), l'adresse vient de la base
     const ev = await sb('/rest/v1/grilles_evaluations?select=id&grille_id=eq.' + b.grille_id + '&apprenant_id=eq.' + b.apprenant_id, jeton);
     if (!ev || !ev[0]) throw new Refus('évaluation introuvable', 404);
-    const m = await sb('/rest/v1/apprenants_mails?select=email&apprenant_id=eq.' + b.apprenant_id, jeton);
-    if (!m || !m[0] || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m[0].email)) throw new Refus('aucune adresse mail enregistrée pour cet apprenant');
+    // destinataire « entreprise » : l'adresse du tuteur enregistrée par le formateur (colonne email_entreprise)
+    const ent = b.destinataire === 'entreprise';
+    const m = await sb('/rest/v1/apprenants_mails?select=' + (ent ? 'email:email_entreprise' : 'email') + '&apprenant_id=eq.' + b.apprenant_id, jeton);
+    if (!m || !m[0] || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m[0].email || '')) throw new Refus(ent ? 'aucune adresse d\'entreprise enregistrée pour cet apprenant' : 'aucune adresse mail enregistrée pour cet apprenant');
     const pieces = (Array.isArray(b.pieces) ? b.pieces : []).slice(0, 12).map((x, i) => ({
       name: String(x.nom || 'piece-' + (i + 1) + '.jpg').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60),
       content: String(x.contenu || '').replace(/^data:[^,]*,/, '')

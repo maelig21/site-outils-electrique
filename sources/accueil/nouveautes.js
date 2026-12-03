@@ -8,6 +8,13 @@
 // =====================================================================================================
 window.MEV_VERSIONS = [
   {
+    v: '1.3', date: '03/12/2026', auteur: 'Maëlig',
+    changements: [
+      'Grille d\'évaluation : adresse e-mail de l\'entreprise (tuteur) de chaque apprenti, dans « E-mails des élèves de la classe ».',
+      'Bouton « Envoyer à l\'entreprise » branché : chaque entreprise reçoit la grille complète de son apprenti uniquement (photos et fiches de dépannage jointes).'
+    ]
+  },
+  {
     v: '1.2', date: '03/12/2026', auteur: 'Maëlig',
     changements: [
       'Grille d\'évaluation : bouton « Envoyer à l\'entreprise » sous le récapitulatif de la classe (affiché seulement, l\'envoi n\'est pas encore branché).'

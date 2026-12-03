@@ -194,6 +194,9 @@ create table if not exists public.apprenants_mails (
   maj timestamptz not null default now()
 );
 alter table public.apprenants_mails enable row level security;
+-- adresse de l'entreprise (tuteur) : bouton « Envoyer à l'entreprise » (voir mail-entreprise.sql)
+alter table public.apprenants_mails add column if not exists email_entreprise text;
+alter table public.apprenants_mails alter column email drop not null;
 drop policy if exists "apprenants_mails : formateur" on public.apprenants_mails;
 create policy "apprenants_mails : formateur" on public.apprenants_mails for all to authenticated
   using (formateur_id = auth.uid() and public.est_formateur())

@@ -306,6 +306,13 @@
 // =====================================================================================================
 window.MEV_VERSIONS = [
   {
+    v: '1.3', date: '03/12/2026', auteur: 'Maëlig',
+    changements: [
+      'Grille d\'évaluation : adresse e-mail de l\'entreprise (tuteur) de chaque apprenti, dans « E-mails des élèves de la classe ».',
+      'Bouton « Envoyer à l\'entreprise » branché : chaque entreprise reçoit la grille complète de son apprenti uniquement (photos et fiches de dépannage jointes).'
+    ]
+  },
+  {
     v: '1.2', date: '03/12/2026', auteur: 'Maëlig',
     changements: [
       'Grille d\'évaluation : bouton « Envoyer à l\'entreprise » sous le récapitulatif de la classe (affiché seulement, l\'envoi n\'est pas encore branché).'
@@ -824,7 +831,7 @@ window.MEV_VERSIONS = [
       if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { i.style.borderColor = '#b00020'; signaler('Adresse e-mail invalide.', true); return; }
       try {
         if (v) await brut('/rest/v1/apprenants_mails?on_conflict=apprenant_id', { methode: 'POST', corps: { apprenant_id: id, formateur_id: profil.id, email: v }, entetes: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
-        else await brut('/rest/v1/apprenants_mails?apprenant_id=eq.' + id, { methode: 'DELETE' });
+        else await brut('/rest/v1/apprenants_mails?apprenant_id=eq.' + id, { methode: 'PATCH', corps: { email: null } });      // garde l'adresse de l'entreprise
         if (v) mails[id] = v; else delete mails[id];
         i.style.borderColor = '#23704A'; setTimeout(() => { i.style.borderColor = '#D6DEE4'; }, 1200);
       } catch (e) { i.style.borderColor = '#b00020'; signaler(/apprenants_mails/.test(e.message) ? 'La base n\'est pas à jour : lancez dans Supabase la dernière partie de supabase/schema.sql.' : e.message, true); }

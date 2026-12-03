@@ -268,8 +268,8 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
   <span id="etatClasse" class="hint"></span>
  </div>
  <details id="mails" class="pliant noprint cache"><summary>E-mails des élèves de la classe</summary>
-  <p class="hint">Saisissez ou collez l'adresse de chaque élève : elle est enregistrée toute seule et servira pour l'envoi des grilles.</p>
-  <div class="wrap"><table id="mtab" style="min-width:0"><thead><tr><th class="crith">Élève</th><th class="crith">Adresse e-mail</th></tr></thead><tbody></tbody></table></div>
+  <p class="hint">Saisissez ou collez l'adresse de chaque élève et celle de son entreprise (tuteur) : elles sont enregistrées toutes seules et servent pour l'envoi des grilles.</p>
+  <div class="wrap"><table id="mtab" style="min-width:0"><thead><tr><th class="crith">Élève</th><th class="crith">Adresse e-mail</th><th class="crith">E-mail de l'entreprise (tuteur)</th></tr></thead><tbody></tbody></table></div>
  </details>
  <div class="toolbar noprint cache" id="barreMail">
   <label for="emailEleve">E-mail de l'élève&nbsp;:</label>
@@ -306,8 +306,9 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
  <textarea id="rem" placeholder="Remarques sur le travail de l'élève…" aria-label="Remarques"></textarea>
  <details id="recap"><summary>Récap de la classe</summary>
   <div class="wrap"><table id="rtab"><thead><tr><th class="crith">Élève</th><th>Total /<span class="nm"></span></th><th>Note /20</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
-  <div class="row-actions"><button type="button" class="btn sec" id="bCopy">Copier</button> <button type="button" class="btn" id="bEntreprise" style="background:#003566;border-color:#003566;color:#fff" onclick="alert('Envoi des résultats à l\'entreprise : bientôt disponible.')">📤 Envoyer à l'entreprise</button><span id="copied" aria-live="polite"></span></div>
-  <p class="hint">« Copier » place un tableau (colonnes séparées par des tabulations) dans le presse-papiers : à coller dans Excel. Cliquer sur une ligne ouvre l'élève.</p>
+  <div class="row-actions"><button type="button" class="btn sec" id="bCopy">Copier</button> <button type="button" class="btn" id="bEntreprise" style="background:#003566;border-color:#003566;color:#fff">📤 Envoyer à l'entreprise</button><span id="copied" aria-live="polite"></span></div>
+  <div id="etatEntreprise" class="hint" aria-live="polite"></div>
+  <p class="hint">« Copier » place un tableau (colonnes séparées par des tabulations) dans le presse-papiers : à coller dans Excel. Cliquer sur une ligne ouvre l'élève. « Envoyer à l'entreprise » envoie à chaque entreprise la grille de son apprenti uniquement (adresses dans « E-mails des élèves de la classe »).</p>
  </details>
  </div>
  <div id="edition" hidden></div>
