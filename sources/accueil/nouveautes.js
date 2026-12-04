@@ -8,6 +8,12 @@
 // =====================================================================================================
 window.MEV_VERSIONS = [
   {
+    v: '1.4', date: '04/12/2026', auteur: 'Maëlig',
+    changements: [
+      '« Envoyer à l\'entreprise » : avant l\'envoi, une fenêtre montre l\'objet et le message proposés, modifiables ({apprenti}, {classe}, {tp} remplacés automatiquement) ; le dernier texte est retenu.'
+    ]
+  },
+  {
     v: '1.3', date: '03/12/2026', auteur: 'Maëlig',
     changements: [
       'Grille d\'évaluation : adresse e-mail de l\'entreprise (tuteur) de chaque apprenti, dans « E-mails des élèves de la classe ».',
