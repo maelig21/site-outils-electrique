@@ -728,7 +728,7 @@ async function envoyerClasse() {
 // {apprenti}, {classe} et {tp} sont remplacés pour chaque mail. Renvoie { sujet, texte } ou null si on annule.
 const TEXTE_ENT = 'Bonjour,\n\nVoici l\'évaluation pratique de votre apprenti(e) {apprenti} ({classe}), réalisée au CFA sur le TP « {tp} ». Les cases cochées indiquent le niveau atteint pour chaque critère.\n\nPour toute question, n\'hésitez pas à répondre à ce message.\n\nCordialement,';
 const SUJET_ENT = 'Évaluation pratique de {apprenti} : {tp}';
-function texteEntreprise(cibles, adr, ignores) {
+function texteEntreprise(cibles, adr, ignores, ev) {
   return new Promise(fin => {
     let memo = {}; try { memo = JSON.parse(localStorage.getItem('mev:texte-entreprise') || '{}') || {}; } catch (e) { memo = {}; }
     const voile = document.createElement('div');
@@ -739,14 +739,26 @@ function texteEntreprise(cibles, adr, ignores) {
       + '<label style="font-weight:bold;display:block;margin-top:6px">Objet</label><input id="entSujet" style="width:100%;box-sizing:border-box;padding:8px;border:2px solid #003566;border-radius:6px;font-size:15px">'
       + '<label style="font-weight:bold;display:block;margin-top:10px">Message (au-dessus de la grille)</label><textarea id="entTexte" rows="10" style="width:100%;box-sizing:border-box;padding:8px;border:2px solid #003566;border-radius:6px;font:15px Arial,sans-serif;resize:vertical"></textarea>'
       + '<p class="hint" style="margin:4px 0 8px">{apprenti}, {classe} et {tp} sont remplacés par le nom de l\'apprenti, la classe et le TP dans chaque mail. <button type="button" id="entDefaut" class="btn sec" style="padding:2px 8px;min-height:0">Remettre le texte proposé</button></p>'
-      + '<details><summary style="cursor:pointer;font-weight:bold">' + cibles.length + ' mail' + (cibles.length > 1 ? 's' : '') + ' à envoyer (voir la liste)</summary><ul id="entListe" style="margin:6px 0;padding-left:20px;font-size:14px"></ul></details>'
+      + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px"><b>À qui envoyer ?</b><button type="button" class="btn sec" id="entTous" style="padding:2px 8px;min-height:0">Tout cocher</button><button type="button" class="btn sec" id="entAucun" style="padding:2px 8px;min-height:0">Tout décocher</button></div>'
+      + '<ul id="entListe" style="margin:6px 0;padding:0;list-style:none;font-size:15px;max-height:40vh;overflow:auto;border:1px solid #dddedf;border-radius:6px"></ul>'
       + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn sec" id="entAnnuler">Annuler</button><button type="button" class="btn" id="entOk" style="background:#003566;border-color:#003566;color:#fff">Envoyer</button></div>';
     voile.appendChild(b); document.body.appendChild(voile);
     const q = s => b.querySelector(s);
     q('#entSujet').value = memo.sujet || SUJET_ENT; q('#entTexte').value = memo.texte || TEXTE_ENT;
     const ul = q('#entListe');
-    cibles.forEach(a => { const li = document.createElement('li'); li.textContent = a.nom_affiche + ' → ' + adr[a.id]; ul.appendChild(li); });
-    ignores.forEach(x => { const li = document.createElement('li'); li.style.color = '#777'; li.textContent = 'Rien pour ' + x; ul.appendChild(li); });
+    cibles.forEach(a => {
+      const li = document.createElement('li'), lab = document.createElement('label'), c = document.createElement('input'), deja = ev && ev[a.id] && ev[a.id].envoye_entreprise;
+      li.style.cssText = 'border-bottom:1px solid #eee'; lab.style.cssText = 'display:flex;gap:10px;align-items:center;padding:8px 10px;cursor:pointer';
+      c.type = 'checkbox'; c.value = a.id; c.checked = !deja; c.style.cssText = 'width:22px;height:22px;flex:none';
+      const t = document.createElement('span'); t.innerHTML = '<b>' + esc(a.nom_affiche) + '</b> → ' + esc(adr[a.id]) + (deja ? ' <span style="color:#b26a00">(déjà envoyé le ' + new Date(deja).toLocaleDateString('fr-FR') + ')</span>' : '');
+      lab.append(c, t); li.appendChild(lab); ul.appendChild(li);
+    });
+    ignores.forEach(x => { const li = document.createElement('li'); li.style.cssText = 'color:#777;padding:6px 10px 6px 42px;border-bottom:1px solid #eee'; li.textContent = 'Impossible : ' + x; ul.appendChild(li); });
+    const coches = () => Array.from(ul.querySelectorAll('input:checked')).map(c => c.value);
+    const majBouton = () => { const n = coches().length; q('#entOk').textContent = n ? 'Envoyer (' + n + ' mail' + (n > 1 ? 's' : '') + ')' : 'Cochez au moins un élève'; q('#entOk').disabled = !n; };
+    ul.onchange = majBouton;
+    q('#entTous').onclick = () => { ul.querySelectorAll('input').forEach(c => { c.checked = true; }); majBouton(); };
+    q('#entAucun').onclick = () => { ul.querySelectorAll('input').forEach(c => { c.checked = false; }); majBouton(); };
     const fermer = v => { voile.remove(); fin(v); };
     q('#entDefaut').onclick = () => { q('#entSujet').value = SUJET_ENT; q('#entTexte').value = TEXTE_ENT; };
     q('#entAnnuler').onclick = () => fermer(null);
@@ -754,9 +766,10 @@ function texteEntreprise(cibles, adr, ignores) {
       const sujet = q('#entSujet').value.trim(), texte = q('#entTexte').value.trim();
       if (!sujet || !texte) { (sujet ? q('#entTexte') : q('#entSujet')).style.borderColor = '#b00020'; return; }
       try { localStorage.setItem('mev:texte-entreprise', JSON.stringify({ sujet, texte })); } catch (e) { /* rien */ }
-      fermer({ sujet, texte });
+      const choisis = coches(); if (!choisis.length) return;
+      fermer({ sujet, texte, choisis });
     };
-    q('#entTexte').focus();
+    majBouton(); q('#entTexte').focus();
   });
 }
 // Envoi aux entreprises : chaque entreprise (tuteur) reçoit la grille de SON apprenti uniquement, jamais le récapitulatif de la classe.
@@ -780,12 +793,10 @@ async function envoyerEntreprises() {
       else aEnvoyer.push(a);
     });
     if (!aEnvoyer.length) { st.textContent = 'Aucune entreprise à qui envoyer.' + (ignores.length ? ' Ignorés : ' + ignores.join(', ') + '.' : '') + ' Les adresses se saisissent dans « E-mails des élèves de la classe ».'; return; }
-    const deja = aEnvoyer.filter(a => ev[a.id].envoye_entreprise), nouveaux = aEnvoyer.filter(a => !ev[a.id].envoye_entreprise);
-    let cibles = aEnvoyer;
-    if (deja.length && !confirm(deja.length + ' entreprise' + (deja.length > 1 ? 's ont' : ' a') + ' déjà reçu la grille (' + deja.map(a => a.nom_affiche).join(', ') + ').\n\nOK : la leur renvoyer aussi.\nAnnuler : l\'envoyer seulement aux ' + nouveaux.length + ' autre' + (nouveaux.length > 1 ? 's' : '') + '.')) cibles = nouveaux;
-    if (!cibles.length) { st.textContent = 'Toutes les entreprises ont déjà reçu la grille.'; return; }
-    const message = await texteEntreprise(cibles, adr, ignores);
+    // le formateur coche dans la fenêtre les apprentis dont l'entreprise reçoit la grille (ceux déjà envoyés sont décochés)
+    const message = await texteEntreprise(aEnvoyer, adr, ignores, ev);
     if (!message) { st.textContent = ''; return; }
+    const cibles = aEnvoyer.filter(a => message.choisis.includes(a.id));
     let ok = 0; const echecs = [];
     for (const a of cibles) {
       st.textContent = 'Envoi ' + (ok + echecs.length + 1) + ' / ' + cibles.length + ' : entreprise de ' + a.nom_affiche + '…';
