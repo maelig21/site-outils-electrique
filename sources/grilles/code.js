@@ -359,9 +359,11 @@ async function recap() {
   const cls = $('selClasse').value; if (!G) return;
   const liste = apprenants.filter(a => a.groupe_id === cls);
   $('moy').textContent = '';
-  if (!liste.length) { const e = document.createElement('tr'), d = el('td', null, 'Choisissez une classe.'); d.colSpan = 3; e.appendChild(d); tb.appendChild(e); return; }
+  if (!liste.length) { const e = document.createElement('tr'), d = el('td', null, 'Choisissez une classe.'); d.colSpan = 4; e.appendChild(d); tb.appendChild(e); return; }
   let ev = [];
-  try { ev = await api('/rest/v1/grilles_evaluations?select=apprenant_id,total,note,absent:data->>absent&grille_id=eq.' + G.id); } catch (e) { /* tableau vide */ }
+  try { ev = await api('/rest/v1/grilles_evaluations?select=apprenant_id,total,note,absent:data->>absent,envoye_ent:data->>envoye_entreprise&grille_id=eq.' + G.id); } catch (e) { /* tableau vide */ }
+  let ments = {}; try { (await api('/rest/v1/apprenants_mails?select=apprenant_id,email_entreprise')).forEach(m => { ments[m.apprenant_id] = m.email_entreprise; }); } catch (e) { /* colonne absente */ }
+  if (choixEnt.grille !== G.id) { choixEnt.grille = G.id; choixEnt.v = {}; }
   if (tour !== recapTour) return;          // un récap plus récent a été lancé entre-temps
   tb.innerHTML = ''; tf.innerHTML = '';
   const par = {}; ev.forEach(x => { par[x.apprenant_id] = x; });
@@ -371,16 +373,37 @@ async function recap() {
     tr.appendChild(el('td', null, a.nom_affiche + (absent ? ' (absent)' : '')));
     tr.appendChild(el('td', 'n', ok ? fmt(Number(e.total)) : (absent ? 'Abs.' : '—'))); tr.appendChild(el('td', 'n', ok ? fmt(Number(e.note)) : (absent ? 'Abs.' : '—')));
     if (ok) { n++; st += Number(e.total); sn += Number(e.note); } else if (absent) abs++;
+    tr.appendChild(caseEnt(a, ok, ments[a.id], e && e.envoye_ent));
     tr.onclick = () => { $('selEleve').value = a.id; choisirEleve(a.id); };
     tb.appendChild(tr);
   });
   const detail = n + ' évalué' + (n > 1 ? 's' : '') + (abs ? ', ' + abs + ' absent' + (abs > 1 ? 's' : '') : '') + ' sur ' + liste.length;
   if (n) {
-    const m = document.createElement('tr'); m.className = 'moy'; m.appendChild(el('td', null, 'Moyenne de la classe (' + detail + ')')); m.appendChild(el('td', 'n', fmt(st / n))); m.appendChild(el('td', 'n', fmt(sn / n))); tf.appendChild(m);
+    const m = document.createElement('tr'); m.className = 'moy'; m.appendChild(el('td', null, 'Moyenne de la classe (' + detail + ')')); m.appendChild(el('td', 'n', fmt(st / n))); m.appendChild(el('td', 'n', fmt(sn / n))); m.appendChild(el('td')); tf.appendChild(m);
     $('moy').textContent = 'Moyenne de la classe : ' + fmt(st / n) + ' / ' + fmt(NOTEMAX) + ' — ' + fmt(sn / n) + ' / 20 (' + detail + ')';
   }
   recap.donnees = liste.map(a => { const e = par[a.id], absent = !!(e && String(e.absent) === 'true'); return [a.nom_affiche, absent ? 'Absent' : (e ? fmt(Number(e.total)) : ''), absent ? 'Absent' : (e ? fmt(Number(e.note)) : '')]; });
   if (n) recap.donnees.push(['Moyenne', fmt(st / n), fmt(sn / n)]);
+  majToutEnt();
+}
+// ---- colonne « Entreprise » du récap : cases à cocher des élèves dont l'entreprise recevra la grille (bouton « Envoyer à l'entreprise »)
+// cochée par défaut si l'envoi est possible et pas encore fait ; le choix du formateur est gardé tant qu'on reste sur la grille
+const choixEnt = { grille: null, v: {} };
+function caseEnt(a, evalue, adresse, deja) {
+  const td = el('td', 'n'), possible = evalue && !!adresse && mailOk(adresse);
+  td.onclick = ev => ev.stopPropagation();
+  if (!possible) { td.appendChild(el('span', null, '—')); td.title = !evalue ? 'Pas évalué ou absent' : 'Pas d\'adresse d\'entreprise (voir « E-mails des élèves de la classe »)'; td.style.color = '#999'; return td; }
+  const c = document.createElement('input'); c.type = 'checkbox'; c.className = 'chkEnt'; c.value = a.id; c.style.cssText = 'width:20px;height:20px;cursor:pointer';
+  c.checked = a.id in choixEnt.v ? choixEnt.v[a.id] : !deja; c.setAttribute('aria-label', 'Envoyer la grille de ' + a.nom_affiche + ' à son entreprise');
+  c.onchange = () => { choixEnt.v[a.id] = c.checked; majToutEnt(); };
+  td.title = adresse + (deja ? ' — déjà envoyé le ' + new Date(deja).toLocaleDateString('fr-FR') : '');
+  td.appendChild(c); if (deja) { const d = el('span', null, ' ✓'); d.style.color = '#1d6b2f'; td.appendChild(d); }
+  return td;
+}
+function majToutEnt() {
+  const cs = Array.from(document.querySelectorAll('#rtab .chkEnt')), t = $('entToutR'), n = cs.filter(c => c.checked).length;
+  if (t) { t.disabled = !cs.length; t.checked = !!cs.length && n === cs.length; t.indeterminate = n > 0 && n < cs.length; }
+  $('bEntreprise').textContent = '📤 Envoyer à l\'entreprise' + (n ? ' (' + n + ')' : '');
 }
 function copier() {
   const lignes = ['Élève\tTotal /' + fmt(NOTEMAX) + '\tNote /20'].concat((recap.donnees || []).map(l => l.join('\t')));
@@ -749,7 +772,7 @@ function texteEntreprise(cibles, adr, ignores, ev) {
     cibles.forEach(a => {
       const li = document.createElement('li'), lab = document.createElement('label'), c = document.createElement('input'), deja = ev && ev[a.id] && ev[a.id].envoye_entreprise;
       li.style.cssText = 'border-bottom:1px solid #eee'; lab.style.cssText = 'display:flex;gap:10px;align-items:center;padding:8px 10px;cursor:pointer';
-      c.type = 'checkbox'; c.value = a.id; c.checked = !deja; c.style.cssText = 'width:22px;height:22px;flex:none';
+      c.type = 'checkbox'; c.value = a.id; c.checked = true; c.style.cssText = 'width:22px;height:22px;flex:none';
       const t = document.createElement('span'); t.innerHTML = '<b>' + esc(a.nom_affiche) + '</b> → ' + esc(adr[a.id]) + (deja ? ' <span style="color:#b26a00">(déjà envoyé le ' + new Date(deja).toLocaleDateString('fr-FR') + ')</span>' : '');
       lab.append(c, t); li.appendChild(lab); ul.appendChild(li);
     });
@@ -793,10 +816,13 @@ async function envoyerEntreprises() {
       else aEnvoyer.push(a);
     });
     if (!aEnvoyer.length) { st.textContent = 'Aucune entreprise à qui envoyer.' + (ignores.length ? ' Ignorés : ' + ignores.join(', ') + '.' : '') + ' Les adresses se saisissent dans « E-mails des élèves de la classe ».'; return; }
-    // le formateur coche dans la fenêtre les apprentis dont l'entreprise reçoit la grille (ceux déjà envoyés sont décochés)
-    const message = await texteEntreprise(aEnvoyer, adr, ignores, ev);
+    // les élèves cochés dans la colonne « Entreprise » du récap
+    const coches = Array.from(document.querySelectorAll('#rtab .chkEnt:checked')).map(c => c.value);
+    const choisis = aEnvoyer.filter(a => coches.includes(a.id));
+    if (!choisis.length) { st.textContent = 'Cochez dans le récap (colonne « Entreprise ») les élèves dont l\'entreprise doit recevoir la grille.'; return; }
+    const message = await texteEntreprise(choisis, adr, [], ev);
     if (!message) { st.textContent = ''; return; }
-    const cibles = aEnvoyer.filter(a => message.choisis.includes(a.id));
+    const cibles = choisis.filter(a => message.choisis.includes(a.id));
     let ok = 0; const echecs = [];
     for (const a of cibles) {
       st.textContent = 'Envoi ' + (ok + echecs.length + 1) + ' / ' + cibles.length + ' : entreprise de ' + a.nom_affiche + '…';
@@ -810,6 +836,7 @@ async function envoyerEntreprises() {
       await new Promise(r => setTimeout(r, 700));      // le service d'envoi limite le rythme
     }
     st.style.color = echecs.length ? '#b00020' : '#1d6b2f';
+    cibles.forEach(a => { delete choixEnt.v[a.id]; }); recap();
     st.textContent = ok + ' mail' + (ok > 1 ? 's' : '') + ' envoyé' + (ok > 1 ? 's' : '') + ' aux entreprises' + (echecs.length ? ' · échec : ' + echecs.join(' ; ') : ' ✓') + (ignores.length ? ' · ignorés : ' + ignores.join(', ') : '');
   } catch (e) { st.style.color = '#b00020'; st.textContent = 'Envoi impossible : ' + confirmerErreur(e); }
   finally { btn.disabled = false; }
@@ -855,7 +882,7 @@ $('bRetour').onclick = async () => { await enregistrer(); await enCours; $('vueG
 $('selClasse').onchange = async () => { if ($('selClasse').value && !classeDe(G)) { await attribuer(G, $('selClasse').value); $('selClasse').hidden = $('lblClasse').hidden = true; teinterTitre(); } try { localStorage.setItem('mev:grille-classe', $('selClasse').value); } catch (e) { /* rien */ } await enregistrer(); await enCours; remplirEleves(); eleve = null; cur = blanc(); remplirFormulaire(); majAffichage(); etat(''); };
 $('selEleve').onchange = () => choisirEleve($('selEleve').value);
 $('bEdit').onclick = editer;
-$('bClasse').onclick = envoyerClasse; $('bEntreprise').onclick = envoyerEntreprises;$('emailEleve').oninput = majMail; $('emailEleve').onchange = sauverEmail; $('bMail').onclick = envoyerMail;
+$('bClasse').onclick = envoyerClasse; $('bEntreprise').onclick = envoyerEntreprises; $('entToutR').onchange = () => { document.querySelectorAll('#rtab .chkEnt').forEach(c => { c.checked = $('entToutR').checked; choixEnt.v[c.value] = c.checked; }); majToutEnt(); }; $('emailEleve').oninput = majMail; $('emailEleve').onchange = sauverEmail; $('bMail').onclick = envoyerMail;
 $('bPlan').onclick = () => $('fPlan').click();
 $('fPlan').onchange = e => { if (e.target.files[0]) changerPlan(e.target.files[0]); e.target.value = ''; };
 $('bPhoto').onclick = () => $('fPhoto').click();

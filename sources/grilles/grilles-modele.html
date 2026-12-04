@@ -305,10 +305,10 @@ button,select,input,summary,label,td.lv{touch-action:manipulation}
  <h2>Remarques</h2>
  <textarea id="rem" placeholder="Remarques sur le travail de l'élève…" aria-label="Remarques"></textarea>
  <details id="recap"><summary>Récap de la classe</summary>
-  <div class="wrap"><table id="rtab"><thead><tr><th class="crith">Élève</th><th>Total /<span class="nm"></span></th><th>Note /20</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+  <div class="wrap"><table id="rtab"><thead><tr><th class="crith">Élève</th><th>Total /<span class="nm"></span></th><th>Note /20</th><th><label style="display:inline-flex;gap:4px;align-items:center;cursor:pointer">Entreprise <input type="checkbox" id="entToutR" aria-label="Tout cocher pour l'envoi aux entreprises" style="width:18px;height:18px"></label></th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
   <div class="row-actions"><button type="button" class="btn sec" id="bCopy">Copier</button> <button type="button" class="btn" id="bEntreprise" style="background:#003566;border-color:#003566;color:#fff">📤 Envoyer à l'entreprise</button><span id="copied" aria-live="polite"></span></div>
   <div id="etatEntreprise" class="hint" aria-live="polite"></div>
-  <p class="hint">« Copier » place un tableau (colonnes séparées par des tabulations) dans le presse-papiers : à coller dans Excel. Cliquer sur une ligne ouvre l'élève. « Envoyer à l'entreprise » envoie à chaque entreprise la grille de son apprenti uniquement (adresses dans « E-mails des élèves de la classe »).</p>
+  <p class="hint">« Copier » place un tableau (colonnes séparées par des tabulations) dans le presse-papiers : à coller dans Excel. Cliquer sur une ligne ouvre l'élève. Cochez dans la colonne « Entreprise » les élèves concernés (✓ = déjà envoyé) : « Envoyer à l'entreprise » envoie à chaque entreprise la grille de son apprenti uniquement (adresses dans « E-mails des élèves de la classe »).</p>
  </details>
  </div>
  <div id="edition" hidden></div>
