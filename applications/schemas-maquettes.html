@@ -225,7 +225,7 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-b
 <script>
 /* ---------- Données de référence ---------- */
 const TYPES = {
-  tableau:{nom:'Tableau / TGBT', pre:'TGBT', w:24, h:30},
+  tableau:{nom:'Tableau / TGBT (Drivia 2×13)', pre:'TGBT', w:25, h:30},     // coffret Drivia 2 × 13 modules : 250 mm de large, hauteur réduite à 300 mm
   pc:{nom:'Prise de courant 16 A', pre:'PC', w:8, h:8},
   ps:{nom:'Prise spécialisée 20/32 A', pre:'PS', w:8, h:8},
   pcc:{nom:'Prise commandée', pre:'PCC', w:8, h:8},
@@ -985,6 +985,12 @@ function itemSvg(it, ghost){
     const big = it.type === 'tableau';
     const fs = Math.max(7, Math.min(big ? 20 : 12, (w - 6) / (Math.max(1, String(it.label).length) * 0.62)));
     s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="${big ? 2.4 : 2}"/>`;
+    if (big && w > 40){
+      // coffret Drivia : 2 rangées de 13 modules, dessinées comme 2 rectangles ouverts (vides), le nom (TGBT) au-dessus
+      const mx = w * 0.04, rh = h * 0.27;
+      for (let r = 0; r < 2; r++)
+        s += `<rect x="${r2(x + mx)}" y="${r2(y + h * (r ? 0.58 : 0.2))}" width="${r2(w - 2 * mx)}" height="${r2(rh)}" fill="none" stroke="#111" stroke-width="1.4"/>`;
+    }
     if (it.type === 'bd') s += `<circle cx="${cx}" cy="${y + 7}" r="2" fill="#111"/>`;
     // voyant lumineux : petit cercle barré dans le coin (double allumage : touche 1 à gauche, touche 2 à droite)
     for (const side of voyantSides(it)) s += voyantMark(side < 0 ? x + 8 : x + w - 8, y + 8, 4.6, 3.2);
@@ -994,7 +1000,7 @@ function itemSvg(it, ghost){
       if (it.pose === 'etanche') s += `<rect x="${x - 3}" y="${y - 3}" width="${w + 6}" height="${h + 6}" rx="5" fill="none" stroke="#111" stroke-width="1.2"/>`;
       s += poseTag(x + w - 1, y + h - 1, po.code);
     }
-    s += `<text x="${cx}" y="${cy + fs * 0.36}" text-anchor="middle" font-size="${r2(fs)}" font-weight="${big ? 'bold' : 'normal'}" fill="#111">${esc(it.label)}</text>`;
+    s += `<text x="${cx}" y="${big && w > 40 ? r2(y + h * 0.11 + fs * 0.3) : cy + fs * 0.36}" text-anchor="middle" font-size="${r2(fs)}" font-weight="${big ? 'bold' : 'normal'}" fill="#111">${esc(it.label)}</text>`;
     if (on) s += `<rect x="${x - 5}" y="${y - 5}" width="${w + 10}" height="${h + 10}" fill="none" stroke="#1f4fd1" stroke-width="1.5" stroke-dasharray="4 3"/>`;
   }
   return s + '</g>';
@@ -3106,6 +3112,7 @@ function normalize(d){
   d.meta = {...b.meta, ...d.meta}; d.view = {...b.view, ...d.view};
   d.grid ||= 1; d.dims ||= []; d.texts ||= []; d.links ||= []; d.mode ||= 'apparent';
   if (d.board && d.board.type && d.board.type !== 'mur'){ applyBox(d.board); d.mode = d.board.pans[Math.min(d.board.actif || 0, d.board.pans.length - 1)].mode; }   // box à plusieurs pans : recalcule la taille d'ensemble
+  for (const i of d.items || []) if (i.type === 'tableau' && i.w === 24 && i.h === 30) i.w = 25;     // ancien tableau 24 × 30 → largeur du coffret Drivia 2 × 13 modules (250 mm)
   for (const l of d.links) if (!l.wires){ l.wires = l.kind === 'cable' ? [] : parseCond(l.cond); delete l.cond; }
   d.next ||= 1 + Math.max(0, ...[...d.items, ...d.links, ...d.dims, ...d.texts].map(o => parseInt(String(o.id).slice(1)) || 0));
   return d;

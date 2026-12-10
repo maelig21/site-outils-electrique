@@ -322,6 +322,8 @@
   .pole-line { stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .switch-x { stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
   .device-box { fill: var(--card); stroke: var(--ink-dim); stroke-width: 1.5; }
+  /* repères des bornes d'un appareil (L, 1, 2…) */
+  .borne-lib { font-family: "IBM Plex Mono", monospace; font-size: 9px; font-weight: 600; fill: var(--ink-dim); pointer-events: none; }
   .lever-mark { fill: var(--ink-dim); transition: fill 0.2s ease; }
   .breaker.closed .lever-mark { fill: var(--accent); }
 
@@ -1010,7 +1012,7 @@
 
         <g class="inspectable breaker" id="s2-interrupteur" data-role="interrupteur" tabindex="0" role="button" aria-label="Interrupteur de commande, phase seule" data-title="Interrupteur de commande" data-desc="Inséré en série sur la phase, entre le disjoncteur et la prise — mais uniquement sur la phase. Contrairement au disjoncteur, il ne coupe pas le neutre : ce n'est pas un appareil de protection, seulement de commande manuelle." transform="translate(140,230)">
           <rect class="select-ring" x="-22" y="-2" width="44" height="44" rx="22"></rect>
-          <circle class="device-box" cx="0" cy="20" r="15"></circle>
+          <rect class="device-box" x="-18" y="-8" width="36" height="56" rx="5"></rect>
           <circle class="stub" cx="0" cy="0" r="3"></circle>
           <circle class="stub" cx="0" cy="40" r="3"></circle>
           <line class="switch-arm" x1="0" y1="0" x2="0" y2="40" data-open-end="14,10" data-closed-end="0,40"></line>
@@ -1115,7 +1117,7 @@
 
         <g class="inspectable breaker" id="s3-interrupteur" data-role="interrupteur" tabindex="0" role="button" aria-label="Interrupteur simple allumage, phase seule" data-title="Interrupteur simple allumage" data-desc="Commande le point lumineux depuis un seul endroit, en coupant uniquement la phase. C'est le montage le plus simple : un point de commande pour un point lumineux." transform="translate(140,230)">
           <rect class="select-ring" x="-22" y="-2" width="44" height="44" rx="22"></rect>
-          <circle class="device-box" cx="0" cy="20" r="15"></circle>
+          <rect class="device-box" x="-18" y="-8" width="36" height="56" rx="5"></rect>
           <circle class="stub" cx="0" cy="0" r="3"></circle>
           <circle class="stub" cx="0" cy="40" r="3"></circle>
           <line class="switch-arm" x1="0" y1="0" x2="0" y2="40" data-open-end="14,10" data-closed-end="0,40"></line>
@@ -1223,7 +1225,7 @@
 
         <g class="inspectable breaker" id="s7-interrupteur-1" data-role="interrupteur-1" tabindex="0" role="button" aria-label="Interrupteur 1 du boîtier double, phase seule" data-title="Interrupteur 1 (boîtier double)" data-desc="Commande uniquement le point lumineux 1, indépendamment de l'interrupteur 2. Un double allumage loge deux bascules dans un seul boîtier mural, mais leurs contacts électriques restent totalement séparés — chacune coupe sa propre phase, vers sa propre lampe." transform="translate(185,230)">
           <rect class="select-ring" x="-22" y="-2" width="44" height="44" rx="22"></rect>
-          <circle class="device-box" cx="0" cy="20" r="15"></circle>
+          <rect class="device-box" x="-18" y="-8" width="36" height="56" rx="5"></rect>
           <circle class="stub" cx="0" cy="0" r="3"></circle>
           <circle class="stub" cx="0" cy="40" r="3"></circle>
           <line class="switch-arm" x1="0" y1="0" x2="0" y2="40" data-open-end="14,10" data-closed-end="0,40"></line>
@@ -1233,7 +1235,7 @@
 
         <g class="inspectable breaker" id="s7-interrupteur-2" data-role="interrupteur-2" tabindex="0" role="button" aria-label="Interrupteur 2 du boîtier double, phase seule" data-title="Interrupteur 2 (boîtier double)" data-desc="Commande uniquement le point lumineux 2, indépendamment de l'interrupteur 1. Un double allumage loge deux bascules dans un seul boîtier mural, mais leurs contacts électriques restent totalement séparés — chacune coupe sa propre phase, vers sa propre lampe." transform="translate(235,230)">
           <rect class="select-ring" x="-22" y="-2" width="44" height="44" rx="22"></rect>
-          <circle class="device-box" cx="0" cy="20" r="15"></circle>
+          <rect class="device-box" x="-18" y="-8" width="36" height="56" rx="5"></rect>
           <circle class="stub" cx="0" cy="0" r="3"></circle>
           <circle class="stub" cx="0" cy="40" r="3"></circle>
           <line class="switch-arm" x1="0" y1="0" x2="0" y2="40" data-open-end="14,10" data-closed-end="0,40"></line>
@@ -1346,7 +1348,7 @@
 
         <g class="inspectable breaker" id="s4-interrupteur" data-role="interrupteur" tabindex="0" role="button" aria-label="Interrupteur simple allumage, phase seule" data-title="Interrupteur simple allumage" data-desc="Commande le point lumineux en coupant uniquement la phase. Le voyant n'est pas dans l'interrupteur : il est câblé à part, voyez la boucle sur la droite du schéma." transform="translate(140,230)">
           <rect class="select-ring" x="-22" y="-2" width="44" height="44" rx="22"></rect>
-          <circle class="device-box" cx="0" cy="20" r="15"></circle>
+          <rect class="device-box" x="-18" y="-8" width="36" height="56" rx="5"></rect>
           <circle class="stub" cx="0" cy="0" r="3"></circle>
           <circle class="stub" cx="0" cy="40" r="3"></circle>
           <line class="switch-arm" x1="0" y1="0" x2="0" y2="40" data-open-end="14,10" data-closed-end="0,40"></line>
@@ -1451,7 +1453,7 @@
 
         <g class="inspectable breaker" id="s5-interrupteur" data-role="interrupteur" tabindex="0" role="button" aria-label="Interrupteur simple allumage, phase seule" data-title="Interrupteur simple allumage" data-desc="Commande le point lumineux en coupant uniquement la phase. Le voyant se raccorde avant cet interrupteur, voyez la boucle sur la droite du schéma." transform="translate(140,230)">
           <rect class="select-ring" x="-22" y="-2" width="44" height="44" rx="22"></rect>
-          <circle class="device-box" cx="0" cy="20" r="15"></circle>
+          <rect class="device-box" x="-18" y="-8" width="36" height="56" rx="5"></rect>
           <circle class="stub" cx="0" cy="0" r="3"></circle>
           <circle class="stub" cx="0" cy="40" r="3"></circle>
           <line class="switch-arm" x1="0" y1="0" x2="0" y2="40" data-open-end="14,10" data-closed-end="0,40"></line>
@@ -1556,7 +1558,7 @@
 
         <g class="inspectable breaker" id="s6-interrupteur" data-role="interrupteur" tabindex="0" role="button" aria-label="Interrupteur simple allumage, phase seule" data-title="Interrupteur simple allumage" data-desc="Commande le point lumineux en coupant uniquement la phase. Le voyant est câblé en pont au-dessus de cet interrupteur, entre ses deux bornes — voyez la boucle sur la droite du schéma." transform="translate(140,230)">
           <rect class="select-ring" x="-22" y="-2" width="44" height="44" rx="22"></rect>
-          <circle class="device-box" cx="0" cy="20" r="15"></circle>
+          <rect class="device-box" x="-18" y="-8" width="36" height="56" rx="5"></rect>
           <circle class="stub" cx="0" cy="0" r="3"></circle>
           <circle class="stub" cx="0" cy="40" r="3"></circle>
           <line class="switch-arm" x1="0" y1="0" x2="0" y2="40" data-open-end="14,10" data-closed-end="0,40"></line>
@@ -1632,7 +1634,7 @@
         <text x="200" y="54" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--terre-a)">PE</text>
 
         <line x1="160" y1="58" x2="160" y2="110" stroke="var(--phase)" stroke-width="3"></line>
-        <line class="wire phase" data-powered-when="disjoncteur" x1="160" y1="166" x2="160" y2="210" stroke-width="3"></line>
+        <line class="wire phase" data-powered-when="disjoncteur" x1="160" y1="166" x2="160" y2="232" stroke-width="3"></line>
 
         <line x1="120" y1="58" x2="120" y2="110" stroke="var(--neutre)" stroke-width="3"></line>
         <line class="wire neutre" data-powered-when="disjoncteur" x1="120" y1="166" x2="120" y2="498" stroke-width="3"></line>
@@ -1665,27 +1667,33 @@
           <text class="state-label" x="42" y="48">OUVERT</text>
         </g>
 
-        <g class="inspectable breaker" id="s8-vv1" data-role="va-et-vient-1" data-state-labels="Navette A,Navette B" tabindex="0" role="button" aria-label="Va-et-vient 1, trois bornes" data-title="Va-et-vient 1" data-desc="Interrupteur à trois bornes : un commun (relié à la phase) et deux navettes. Il redirige la phase vers l'une des deux navettes ; l'autre reste isolée à cet endroit. Avec le second va-et-vient, cela permet de commander le même point lumineux depuis deux endroits différents." transform="translate(160,210)">
+        <g class="inspectable breaker" id="s8-vv1" data-role="va-et-vient-1" data-state-labels="Navette A,Navette B" tabindex="0" role="button" aria-label="Va-et-vient 1, trois bornes" data-title="Va-et-vient 1" data-desc="Interrupteur à trois bornes : un commun (relié à la phase) et deux navettes. Il redirige la phase vers l'une des deux navettes ; l'autre reste isolée à cet endroit. Avec le second va-et-vient, cela permet de commander le même point lumineux depuis deux endroits différents." transform="translate(160,232)">
           <rect class="select-ring" x="-27" y="-7" width="54" height="54" rx="27"></rect>
-          <circle class="device-box" cx="0" cy="16" r="23"></circle>
+          <rect class="device-box" x="-24" y="-8" width="48" height="48" rx="5"></rect>
           <circle class="stub" cx="0" cy="0" r="3"></circle>
           <circle class="stub" cx="-14" cy="32" r="3"></circle>
           <circle class="stub" cx="14" cy="32" r="3"></circle>
           <line class="switch-arm" x1="0" y1="0" x2="-14" y2="32" data-open-end="-14,32" data-closed-end="14,32"></line>
+          <text class="borne-lib" x="7" y="-12" text-anchor="start">L</text>
+          <text class="borne-lib" x="-19" y="52" text-anchor="end">1</text>
+          <text class="borne-lib" x="19" y="52" text-anchor="start">2</text>
           <text x="30" y="12" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="var(--accent-strong)">VA-ET-VIENT 1</text>
           <text class="state-label" x="30" y="24">Navette A</text>
         </g>
 
-        <line class="wire phase" data-powered-when="vv1-a" x1="146" y1="242" x2="146" y2="340" stroke-width="3"></line>
-        <line class="wire phase" data-powered-when="vv1-b" x1="174" y1="242" x2="174" y2="340" stroke-width="3"></line>
+        <line class="wire phase" data-powered-when="vv1-a" x1="146" y1="264" x2="146" y2="340" stroke-width="3"></line>
+        <line class="wire phase" data-powered-when="vv1-b" x1="174" y1="264" x2="174" y2="340" stroke-width="3"></line>
 
         <g class="inspectable breaker" id="s8-vv2" data-role="va-et-vient-2" data-state-labels="Navette A,Navette B" tabindex="0" role="button" aria-label="Va-et-vient 2, trois bornes" data-title="Va-et-vient 2" data-desc="Reçoit les deux navettes et redirige celle qui est sélectionnée vers le point lumineux. La lampe s'allume seulement quand ce va-et-vient est réglé sur la même navette que le premier — basculer l'un ou l'autre suffit alors à changer l'état de la lampe." transform="translate(160,340)">
           <rect class="select-ring" x="-27" y="-7" width="54" height="54" rx="27"></rect>
-          <circle class="device-box" cx="0" cy="16" r="23"></circle>
+          <rect class="device-box" x="-24" y="-8" width="48" height="48" rx="5"></rect>
           <circle class="stub" cx="-14" cy="0" r="3"></circle>
           <circle class="stub" cx="14" cy="0" r="3"></circle>
           <circle class="stub" cx="0" cy="32" r="3"></circle>
           <line class="switch-arm" x1="0" y1="32" x2="-14" y2="0" data-open-end="-14,0" data-closed-end="14,0"></line>
+          <text class="borne-lib" x="-19" y="-12" text-anchor="end">1</text>
+          <text class="borne-lib" x="19" y="-12" text-anchor="start">2</text>
+          <text class="borne-lib" x="7" y="52" text-anchor="start">L</text>
           <text x="30" y="12" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="var(--accent-strong)">VA-ET-VIENT 2</text>
           <text class="state-label" x="30" y="24">Navette A</text>
         </g>
@@ -2880,15 +2888,18 @@
       });
     }
     function drawInterrupteur(g, comp) {
-      g.appendChild(el('circle', { cx: 25, cy: 30, r: 22, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      g.appendChild(el('rect', { x: 5, y: 2, width: 40, height: 56, rx: 6, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
       var end = comp.state.closed ? [25, 52] : [38, 20];
       g.appendChild(el('line', { x1: 25, y1: 8, x2: end[0], y2: end[1], stroke: 'var(--ink)', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
+      bornePt(g, 25, 8); bornePt(g, 25, 52);
     }
 
     function drawVaetvient(g, comp) {
-      g.appendChild(el('circle', { cx: 35, cy: 30, r: 25, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      g.appendChild(el('rect', { x: 6, y: 0, width: 58, height: 68, rx: 6, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
       var end = comp.state.pos === 'b' ? [56, 50] : [14, 50];
       g.appendChild(el('line', { x1: 35, y1: 8, x2: end[0], y2: end[1], stroke: 'var(--ink)', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
+      bornePt(g, 35, 8); bornePt(g, 14, 50); bornePt(g, 56, 50);
+      borneLib(g, 43, 13, 'L', 'start', comp.rot); borneLib(g, 14, 63, '1', 'middle', comp.rot); borneLib(g, 56, 63, '2', 'middle', comp.rot);
     }
 
     function drawLampe(g) {
@@ -2936,6 +2947,9 @@
       g.appendChild(lbl);
     }
 
+    function borneLib(g, x, y, t, anchor, rot) { var e = el('text', { class: 'borne-lib', x: x, y: y, 'text-anchor': anchor || 'middle' }); if (rot === 180) e.setAttribute('transform', 'rotate(180 ' + x + ' ' + (y - 3) + ')'); e.textContent = t; g.appendChild(e); }   // appareil retourné : le repère reste lisible
+    function bornePt(g, x, y) { g.appendChild(el('circle', { cx: x, cy: y, r: 2.6, fill: 'var(--ink)' })); }
+
     function line(g, x1, y1, x2, y2, w, dash) {
       var a = { x1: x1, y1: y1, x2: x2, y2: y2, stroke: 'var(--ink)', 'stroke-width': w || 2.2, 'stroke-linecap': 'round' };
       if (dash) a['stroke-dasharray'] = dash;
@@ -2950,17 +2964,20 @@
 
     function swCircle(g, cx, cy, r, closed, sub) {
       var grp = el('g', sub ? { 'data-sub': sub } : {});
-      grp.appendChild(el('circle', { cx: cx, cy: cy, r: r, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      grp.appendChild(el('rect', { x: cx - r, y: cy - 28, width: 2 * r, height: 56, rx: 6, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
       var end = closed ? [cx, cy + r] : [cx + 13, cy - 10];
       grp.appendChild(el('line', { x1: cx, y1: cy - r, x2: end[0], y2: end[1], stroke: 'var(--ink)', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
+      bornePt(grp, cx, cy - r); bornePt(grp, cx, cy + r);
       g.appendChild(grp);
     }
 
-    function vvCircle(g, cx, cy, r, pos, sub) {
+    function vvCircle(g, cx, cy, r, pos, sub, rot) {
       var grp = el('g', sub ? { 'data-sub': sub } : {});
-      grp.appendChild(el('circle', { cx: cx, cy: cy, r: r, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      grp.appendChild(el('rect', { x: cx - r, y: cy - 28, width: 2 * r, height: 66, rx: 6, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
       var ex = pos === 'b' ? cx + 21 : cx - 21;
       grp.appendChild(el('line', { x1: cx, y1: cy - 22, x2: ex, y2: cy + 20, stroke: 'var(--ink)', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
+      bornePt(grp, cx, cy - 22); bornePt(grp, cx - 21, cy + 20); bornePt(grp, cx + 21, cy + 20);
+      borneLib(grp, cx + 6, cy - 17, 'L', 'start', rot); borneLib(grp, cx - 21, cy + 33, '1', 'middle', rot); borneLib(grp, cx + 21, cy + 33, '2', 'middle', rot);
       g.appendChild(grp);
     }
 
@@ -2971,8 +2988,8 @@
     }
 
     function drawDvv(g, comp) {
-      vvCircle(g, 35, 30, 25, comp.state.pos1, '1');
-      vvCircle(g, 105, 30, 25, comp.state.pos2, '2');
+      vvCircle(g, 35, 30, 25, comp.state.pos1, '1', comp.rot);
+      vvCircle(g, 105, 30, 25, comp.state.pos2, '2', comp.rot);
       if (comp.type === 'pm6') { line(g, 60, 30, 80, 30, 1.4, '3 3'); lab(g, 70, 72, 'permutateur 6 bornes', 8); }
       else lab(g, 70, 72, 'double va-et-vient', 8);
     }
@@ -2985,9 +3002,10 @@
     }
 
     function drawBp(g, comp) {
-      g.appendChild(el('circle', { cx: 25, cy: 30, r: 22, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      g.appendChild(el('rect', { x: 5, y: 2, width: 40, height: 56, rx: 6, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
       var end = comp.state.closed ? [25, 52] : [38, 20];
       line(g, 25, 8, end[0], end[1], 2.2);
+      bornePt(g, 25, 8); bornePt(g, 25, 52);
       line(g, 33, 40, 33, 49, 1.4, '2 2');
       line(g, 28, 49, 38, 49, 1.8);
       lab(g, 25, 72, 'poussoir', 8);
@@ -3017,9 +3035,10 @@
     }
 
     function drawIvr(g, comp) {
-      g.appendChild(el('circle', { cx: 30, cy: 35, r: 26, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      g.appendChild(el('rect', { x: 4, y: 1, width: 52, height: 60, rx: 6, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
       var p = comp.state.pos, ex = p === 'm' ? 12 : (p === 'd' ? 48 : 52), ey = p === 'o' ? 24 : 58;
       line(g, 30, 9, ex, ey, 2.2);
+      bornePt(g, 30, 9); bornePt(g, 12, 58); bornePt(g, 48, 58);
       lab(g, 10, 66, '▲', 8);
       lab(g, 50, 66, '▼', 8);
     }
@@ -3105,9 +3124,10 @@
     }
     // poussoir à voyant (lumineux) : contact entrée / sortie, plus un voyant de repérage alimenté entre la phase d'entrée et la borne N (neutre)
     function drawBpv(g, comp) {
-      g.appendChild(el('circle', { cx: 45, cy: 30, r: 22, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
+      g.appendChild(el('rect', { x: 25, y: 2, width: 40, height: 56, rx: 6, fill: 'var(--card)', stroke: 'var(--ink-dim)', 'stroke-width': 1.5 }));
       var end = comp.state.closed ? [45, 52] : [58, 20];
       line(g, 45, 8, end[0], end[1], 2.2);
+      bornePt(g, 45, 8); bornePt(g, 45, 52);
       line(g, 53, 40, 53, 49, 1.4, '2 2');
       line(g, 48, 49, 58, 49, 1.8);
       line(g, 0, 30, 8, 30, 1.6);                                  // borne N -> voyant
