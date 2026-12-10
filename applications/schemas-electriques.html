@@ -2899,7 +2899,7 @@
       var end = comp.state.pos === 'b' ? [56, 50] : [14, 50];
       g.appendChild(el('line', { x1: 35, y1: 8, x2: end[0], y2: end[1], stroke: 'var(--ink)', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
       bornePt(g, 35, 8); bornePt(g, 14, 50); bornePt(g, 56, 50);
-      borneLib(g, 43, 13, 'L', 'start', comp.rot); borneLib(g, 14, 63, '1', 'middle', comp.rot); borneLib(g, 56, 63, '2', 'middle', comp.rot);
+      borneLib(g, 43, 13, 'L', 'start', comp.rot); borneLib(g, 23, 58, '1', 'middle', comp.rot); borneLib(g, 47, 58, '2', 'middle', comp.rot);
     }
 
     function drawLampe(g) {
@@ -2977,7 +2977,7 @@
       var ex = pos === 'b' ? cx + 21 : cx - 21;
       grp.appendChild(el('line', { x1: cx, y1: cy - 22, x2: ex, y2: cy + 20, stroke: 'var(--ink)', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
       bornePt(grp, cx, cy - 22); bornePt(grp, cx - 21, cy + 20); bornePt(grp, cx + 21, cy + 20);
-      borneLib(grp, cx + 6, cy - 17, 'L', 'start', rot); borneLib(grp, cx - 21, cy + 33, '1', 'middle', rot); borneLib(grp, cx + 21, cy + 33, '2', 'middle', rot);
+      borneLib(grp, cx + 6, cy - 17, 'L', 'start', rot); borneLib(grp, cx - 12, cy + 28, '1', 'middle', rot); borneLib(grp, cx + 12, cy + 28, '2', 'middle', rot);
       g.appendChild(grp);
     }
 
