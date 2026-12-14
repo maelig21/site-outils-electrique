@@ -356,6 +356,8 @@ function panIdx(x, y){                                  // pan qui contient le p
   return best;
 }
 const panOf = (x, y) => doc.board.pans[panIdx(x, y)];
+const offX = (x, y) => doc.board.pans ? panOf(x, y).x : 0;               // X relatif : 0 = gauche du mur où l'on se trouve
+const relX = (x, y) => x - offX(x, y);
 const hasApparent = () => doc.board.pans ? doc.board.pans.some(p => p.mode !== 'encastre') : doc.mode !== 'encastre';
 function syncMode(){                                    // le mode de pose « actif » (palette, outils) est celui du mur actif
   const B = doc.board; if (!B.pans) return;
@@ -2302,11 +2304,11 @@ function renderProps(){
       ${isSwitch(o) ? switchProps(o) : ''}
       ${isTarget(o) ? commandedBy(o) : ''}
       <h2>Position</h2>
-      <div class="row2">${field('Axe X (cm)','x',o.x,'inputmode="decimal"')}${field('Hauteur Y (cm)','y',o.y,'inputmode="decimal"')}</div>
+      <div class="row2">${field(doc.board.pans ? 'Axe X (cm, depuis le mur)' : 'Axe X (cm)','x',fmt(relX(o.x, o.y)),'inputmode="decimal"')}${field('Hauteur Y (cm)','y',o.y,'inputmode="decimal"')}</div>
       <div class="row2">${field('Largeur (cm)','w',o.w,'inputmode="decimal"')}${field('Haut. boîtier (cm)','h',o.h,'inputmode="decimal"')}</div>
       <label class="check"><input type="checkbox" data-f="cote" ${o.cote !== false ? 'checked' : ''}> Inclure dans les cotes</label>
       <div class="btns"><button class="btn" data-a="dup">Dupliquer</button><button class="btn danger" data-a="del">Supprimer</button></div>
-      <ul class="help"><li>X et Y sont mesurés au centre de l'appareil, depuis le coin bas gauche.</li></ul>`;
+      <ul class="help"><li>X et Y sont mesurés au centre de l'appareil, depuis le coin bas gauche (de son mur si la maquette en a plusieurs).</li></ul>`;
   } else if (k === 'link'){
     const a = byId(o.from), b = byId(o.to);
     P.innerHTML = `<h2>Liaison ${esc(nomBout(a))} → ${esc(nomBout(b))}</h2>
@@ -2406,7 +2408,8 @@ function applyField(el, isChange){
     else if (a === 'poseDef') doc.poseDef = v;
     else if (a === 'showPose') doc.showPose = v;
   } else if (['x','y','w','h','a.x','a.y','b.x','b.y'].includes(f)){
-    const n = num(v); if (isNaN(n)) return;
+    let n = num(v); if (isNaN(n)) return;
+    if (f === 'x') n += offX(o.x, o.y);
     if (f.includes('.')){ const [p, q] = f.split('.'); o[p][q] = n; } else o[f] = n;
   } else if (f === 'size') o.size = +v;
   else if (f === 'voyantSel'){ o.voyant = v !== 'none'; if (o.voyant) o.voyantMode = v; }
@@ -2557,7 +2560,7 @@ function renderStatus(){
   if (tool === 'text') msg = 'Cliquez où placer le texte.';
   document.getElementById('stTool').textContent = msg;
   const hi = hoverIt && byId(hoverIt);
-  document.getElementById('stPos').innerHTML = hi ? `<b>${esc(hi.label || TYPES[hi.type].nom)}</b> · centre : X <b>${fmt(hi.x)}</b> cm · hauteur <b>${fmt(hi.y)}</b> cm` : hover ? `X <b>${fmt(hover.x)}</b> cm · hauteur <b>${fmt(hover.y)}</b> cm` : '';
+  document.getElementById('stPos').innerHTML = hi ? `<b>${esc(hi.label || TYPES[hi.type].nom)}</b> · centre : X <b>${fmt(relX(hi.x, hi.y))}</b> cm · hauteur <b>${fmt(hi.y)}</b> cm` : hover ? `${doc.board.pans ? esc(panOf(hover.x, hover.y).nom) + ' · ' : ''}X <b>${fmt(relX(hover.x, hover.y))}</b> cm · hauteur <b>${fmt(hover.y)}</b> cm` : '';
 }
 
 /* ---------- Souris ---------- */
