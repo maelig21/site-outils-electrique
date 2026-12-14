@@ -8,6 +8,12 @@
 // =====================================================================================================
 window.MEV_VERSIONS = [
   {
+    v: '2.2', date: '14/12/2026', auteur: 'Maëlig',
+    changements: [
+      'Schémas de maquettes : un appareil posé sur le tableau (minuterie, télérupteur, contacteur, prise, interrupteur, bouton poussoir) devient un module qui se range tout seul dans une des 2 rangées, sans coordonnées ni cote. Sorti du tableau, il redevient un appareil normal.'
+    ]
+  },
+  {
     v: '2.1', date: '14/12/2026', auteur: 'Maëlig',
     changements: [
       'Schémas de maquettes : avec plusieurs murs, la coordonnée X repart de 0 à la gauche du mur où l\'on se trouve (barre d\'état et propriétés de l\'appareil).'

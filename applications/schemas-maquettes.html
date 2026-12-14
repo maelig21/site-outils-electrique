@@ -944,6 +944,38 @@ function poseTag(rx, by, code){
   const tw = 4 + code.length * 5.4;
   return `<rect x="${r2(rx - tw)}" y="${r2(by - 10)}" width="${r2(tw)}" height="10" fill="#111"/><text x="${r2(rx - tw / 2)}" y="${r2(by - 2.2)}" text-anchor="middle" font-size="8" font-weight="bold" fill="#fff">${code}</text>`;
 }
+/* ---------- Appareils modulaires rangés dans le tableau ----------
+   Un appareil posé sur le tableau devient modulaire : il se range tout seul dans une des 2 rangées (13 modules),
+   sans coordonnées ni cote. Sorti du tableau, il redevient un appareil normal. */
+const MOD_TYPES = ['tl', 'mn', 'ct', 'pcm', 'pc', 'ps', 'pcc', 'sa', 'va', 'da', 'dvv', 'pm', 'pm6', 'bp'];
+const modN = it => it.type === 'pcm' || it.type === 'ct' ? 2 : 1;                 // largeur en modules
+function tabGeom(t){ const mx = t.w * 0.04, rh = t.h * 0.27, mw = (t.w - 2 * mx) / 13; return {mx, rh, mw}; }
+function ancrer(it){                                    // dans quel tableau l'appareil est-il posé ? (selon sa position libre)
+  if (it.type === 'tableau' || !MOD_TYPES.includes(it.type)) return;
+  const t = doc.items.find(k => k.type === 'tableau' && Math.abs(it.x - k.x) <= k.w / 2 && Math.abs(it.y - k.y) <= k.h / 2);
+  if (t){
+    const yMid = t.y - 0.025 * t.h;
+    it.tab = t.id; it.mod = true; it.cote = false; it.ordre = (it.y > yMid ? 0 : 1) * 1000 + it.x;
+  } else if (it.mod){
+    delete it.tab; delete it.mod; delete it.ordre; it.cote = true; Object.assign(it, sizeFor(it.type, it));
+  }
+}
+function ranger(){                                      // place chaque appareil modulaire dans sa rangée
+  for (const it of doc.items) if (it.mod && !byId(it.tab)){ delete it.tab; delete it.mod; delete it.ordre; it.cote = true; Object.assign(it, sizeFor(it.type, it)); }
+  for (const t of doc.items) {
+    if (t.type !== 'tableau') continue;
+    const mods = doc.items.filter(i => i.mod && i.tab === t.id).sort((a, b) => a.ordre - b.ordre);
+    if (!mods.length) continue;
+    const {mx, rh, mw} = tabGeom(t); let col = 0, row = 0;
+    for (const it of mods){
+      const n = modN(it); if (col + n > 13){ row = Math.min(row + 1, 1); col = 0; }
+      it.w = r2(n * mw); it.h = r2(rh * 0.92);
+      it.x = r2(t.x - t.w / 2 + mx + (col + n / 2) * mw);
+      it.y = r2(t.y + t.h / 2 - t.h * (row ? 0.58 : 0.2) - rh / 2);
+      col += n;
+    }
+  }
+}
 function itemSvg(it, ghost){
   const x = X(it.x - it.w / 2), y = Y(it.y + it.h / 2), w = it.w * S, h = it.h * S;
   const cx = X(it.x), cy = Y(it.y), on = (sel === it.id || multi.has(it.id)) && !ghost;
@@ -974,6 +1006,13 @@ function itemSvg(it, ghost){
       for (const side of voyantSides(it)) s += voyantMark(cx + side * r * 0.5, cy - r * 0.55, 4, 2.6);
     }
     if (on) s += `<circle cx="${cx}" cy="${cy}" r="${r + 5}" fill="none" stroke="#1f4fd1" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    return s + '</g>';
+  }
+  if (it.mod){                                      // appareil modulaire rangé dans le tableau : un module avec son repère
+    const fs = Math.max(6, Math.min(12, w / Math.max(1, modN(it)) * 0.6));
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="1.8"/>
+      <text transform="translate(${r2(cx + fs * 0.35)} ${r2(cy)}) rotate(-90)" text-anchor="middle" font-size="${r2(fs)}" fill="#111">${esc(it.label)}</text>`;
+    if (on) s += `<rect x="${x - 3}" y="${y - 3}" width="${w + 6}" height="${h + 6}" fill="none" stroke="#1f4fd1" stroke-width="1.5" stroke-dasharray="3 2"/>`;
     return s + '</g>';
   }
   if (it.type === 'dcl'){
@@ -1074,6 +1113,7 @@ function cotesSvg(){
 }
 
 function render(){
+  ranger();
   const B = doc.board, W = M.l + M.r + B.w * S, H = M.t + M.b + B.h * S;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   let s = DEFS + `<rect width="${W}" height="${H}" fill="#fff"/>`;
@@ -2303,12 +2343,12 @@ function renderProps(){
       ${o.type === 'tableau' ? tableauProps() : ''}
       ${isSwitch(o) ? switchProps(o) : ''}
       ${isTarget(o) ? commandedBy(o) : ''}
-      <h2>Position</h2>
+      ${o.mod ? '<h2>Position</h2><ul class="help"><li>Appareil modulaire rangé dans le tableau : pas de coordonnées. Glisse-le dans une rangée pour changer sa place, ou hors du tableau pour le poser au mur.</li></ul>' : `<h2>Position</h2>
       <div class="row2">${field(doc.board.pans ? 'Axe X (cm, depuis le mur)' : 'Axe X (cm)','x',fmt(relX(o.x, o.y)),'inputmode="decimal"')}${field('Hauteur Y (cm)','y',o.y,'inputmode="decimal"')}</div>
       <div class="row2">${field('Largeur (cm)','w',o.w,'inputmode="decimal"')}${field('Haut. boîtier (cm)','h',o.h,'inputmode="decimal"')}</div>
-      <label class="check"><input type="checkbox" data-f="cote" ${o.cote !== false ? 'checked' : ''}> Inclure dans les cotes</label>
+      <label class="check"><input type="checkbox" data-f="cote" ${o.cote !== false ? 'checked' : ''}> Inclure dans les cotes</label>`}
       <div class="btns"><button class="btn" data-a="dup">Dupliquer</button><button class="btn danger" data-a="del">Supprimer</button></div>
-      <ul class="help"><li>X et Y sont mesurés au centre de l'appareil, depuis le coin bas gauche (de son mur si la maquette en a plusieurs).</li></ul>`;
+      ${o.mod ? '' : `<ul class="help"><li>X et Y sont mesurés au centre de l'appareil, depuis le coin bas gauche (de son mur si la maquette en a plusieurs).</li></ul>`}`;
   } else if (k === 'link'){
     const a = byId(o.from), b = byId(o.to);
     P.innerHTML = `<h2>Liaison ${esc(nomBout(a))} → ${esc(nomBout(b))}</h2>
@@ -2560,7 +2600,7 @@ function renderStatus(){
   if (tool === 'text') msg = 'Cliquez où placer le texte.';
   document.getElementById('stTool').textContent = msg;
   const hi = hoverIt && byId(hoverIt);
-  document.getElementById('stPos').innerHTML = hi ? `<b>${esc(hi.label || TYPES[hi.type].nom)}</b> · centre : X <b>${fmt(relX(hi.x, hi.y))}</b> cm · hauteur <b>${fmt(hi.y)}</b> cm` : hover ? `${doc.board.pans ? esc(panOf(hover.x, hover.y).nom) + ' · ' : ''}X <b>${fmt(relX(hover.x, hover.y))}</b> cm · hauteur <b>${fmt(hover.y)}</b> cm` : '';
+  document.getElementById('stPos').innerHTML = hi && hi.mod ? `<b>${esc(hi.label || TYPES[hi.type].nom)}</b> · modulaire, rangé dans le tableau` : hi ? `<b>${esc(hi.label || TYPES[hi.type].nom)}</b> · centre : X <b>${fmt(relX(hi.x, hi.y))}</b> cm · hauteur <b>${fmt(hi.y)}</b> cm` : hover ? `${doc.board.pans ? esc(panOf(hover.x, hover.y).nom) + ' · ' : ''}X <b>${fmt(relX(hover.x, hover.y))}</b> cm · hauteur <b>${fmt(hover.y)}</b> cm` : '';
 }
 
 /* ---------- Souris ---------- */
@@ -2638,7 +2678,7 @@ svg.addEventListener('pointerdown', e => {
     if (doc.poseDef && POSE_TYPES.includes(type)) it.pose = doc.poseDef;
     // rejoint le premier circuit du même genre (éclairage, prises…) s'il en existe un
     const fc = doc.tab?.circuits.find(c => c.fam && c.fam === familyOf(type)); if (fc) it.circ = fc.id;
-    doc.items.push(it);
+    ancrer(it); doc.items.push(it);
     // Posé sur une goulotte : il y est fixé et pourra glisser le long
     const gl = kind === 'link' && MOUNTABLE(it) ? byId(id) : null;
     if (GLT(gl?.kind)) mountOn(it, gl, c);
@@ -2698,7 +2738,7 @@ svg.addEventListener('pointermove', e => {
   if (drag){
     if (drag.t === 'move'){
       if (!drag.h){ pushHist(); drag.h = true; if (MOUNTABLE(drag.o) && !drag.o.mount && !isEnc(drag.o)) detachGoulotteEnd(drag.o); }
-      Object.assign(drag.o, clampB(snap(c.x - drag.dx), snap(c.y - drag.dy)));
+      Object.assign(drag.o, clampB(snap(c.x - drag.dx), snap(c.y - drag.dy))); ancrer(drag.o);
     } else if (drag.t === 'group'){
       if (!drag.h){ pushHist(); drag.h = true; }
       const dx = snap(c.x - drag.sx), dy = snap(c.y - drag.sy);
