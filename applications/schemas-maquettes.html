@@ -573,8 +573,9 @@ function baseGeom(l){
     P = smooth(P, n1 || null, n2 ? {x:-n2.x, y:-n2.y} : null);
   }
   else P = fillet(P, radiusOf(l));
-  if (!l.a1){ P = clipStart(P, byId(l.from)); if (P.length < 2) return null; }
-  if (!l.a2){ P = clipStart(P.slice().reverse(), byId(l.to)).reverse(); if (P.length < 2) return null; }
+  const jn = it => l.kind === 'goulotte' && it && it.type === 'te' && isGlJunction(it);   // raccord de goulottes : on va jusqu'au centre
+  if (!l.a1 && !jn(byId(l.from))){ P = clipStart(P, byId(l.from)); if (P.length < 2) return null; }
+  if (!l.a2 && !jn(byId(l.to))){ P = clipStart(P.slice().reverse(), byId(l.to)).reverse(); if (P.length < 2) return null; }
   return {P, len:polyLen(P)};
 }
 function polyLen(P){ let len = 0; for (let i = 1; i < P.length; i++) len += Math.hypot(P[i].x - P[i-1].x, P[i].y - P[i-1].y); return len; }
@@ -719,53 +720,58 @@ function goulotteLayer(l, pass){
   if (pass === 2) return `<path d="${d}" ${j} stroke="#111" stroke-width="${lid + 1.4}" pointer-events="none"/>`;
   return `<path d="${d}" ${j} stroke="#fff" stroke-width="${lid}" pointer-events="none"/><g data-kind="link" data-id="${l.id}"><path d="${d}" fill="none" stroke="transparent" stroke-width="${Math.max(w + 10, 14)}" pointer-events="stroke"/></g>`;
 }
-/* Raccord de goulottes : traits de coupe (onglet 45°, bout droit 90°) à la jonction */
+/* Raccord de goulottes : une goulotte principale (qui traverse) et des goulottes qui viennent s'y raccorder.
+   Toutes les goulottes vont jusqu'au centre du raccord : les parois fusionnent et les parties blanches se relient ;
+   un trait fin marque l'endroit où chaque goulotte secondaire épouse la paroi de la principale. */
+function isGlJunction(it){
+  let n = 0;
+  for (const l of doc.links){ if (l.from !== it.id && l.to !== it.id) continue; if (l.kind !== 'goulotte') return false; n++; }
+  return n >= 2;
+}
 function teArms(it){
+  if (!isGlJunction(it)) return null;
   const arms = [];
   for (const l of doc.links){
     if (l.from !== it.id && l.to !== it.id) continue;
-    if (l.kind !== 'goulotte') return null;            // un autre conduit arrive ici : raccord ordinaire
     const g = geom(l); if (!g || g.P.length < 2) continue;
     const P = g.P, a = l.from === it.id ? P[0] : P[P.length - 1], b = l.from === it.id ? P[1] : P[P.length - 2];
-    const dx = b.x - a.x, dy = -(b.y - a.y), n = Math.hypot(dx, dy) || 1;
-    arms.push({ang:Math.atan2(dy, dx), hw:widthPx(l) / 2, ux:dx / n, uy:dy / n});
+    const dx = b.x - a.x, dy = -(b.y - a.y), n = Math.hypot(dx, dy) || 1, other = byId(l.from === it.id ? l.to : l.from);
+    arms.push({id:l.id, ang:Math.atan2(dy, dx), hw:widthPx(l) / 2, ux:dx / n, uy:dy / n, nom:other ? (other.label || TYPES[other.type]?.nom || 'raccord') : 'vide'});
   }
   return arms.length >= 2 ? arms : null;
 }
-function teBody(it, arms, pass){                      // pièce centrale : relie les bords des goulottes (coins en onglet), pas de trou blanc
-  const cx = X(it.x), cy = Y(it.y), A = [...arms].sort((a, b) => a.ang - b.ang), e = pass === 0 ? 1.5 : 0, pts = [];
-  for (let i = 0; i < A.length; i++){
-    const a = A[i], b = A[(i + 1) % A.length]; let th = b.ang - a.ang; if (th <= 0) th += 2 * Math.PI;
-    const ha = a.hw + e, hb = b.hw + e;
-    if (th < Math.PI - 0.05){ const m = a.ang + th / 2, d = Math.min(Math.max(ha, hb) / Math.sin(th / 2), 90); pts.push([cx + Math.cos(m) * d, cy + Math.sin(m) * d]); }
-    else { pts.push([cx - a.uy * ha, cy + a.ux * ha]); pts.push([cx + b.uy * hb, cy - b.ux * hb]); }
-  }
-  const P = pts.map(q => r2(q[0]) + ',' + r2(q[1])).join(' ');
-  return pass === 0 ? `<polygon points="${P}" fill="#111" stroke="#111" stroke-width="1" stroke-linejoin="miter" pointer-events="none"/>` : `<polygon points="${P}" fill="#d9d9d9" stroke="none" pointer-events="none"/>`;
+const oppo = (a, b) => Math.abs(Math.abs(Math.atan2(Math.sin(b.ang - a.ang), Math.cos(b.ang - a.ang))) - Math.PI);   // 0 = exactement opposées
+function teMain(it, arms){                           // les 2 goulottes principales (celle choisie + la plus opposée), ou la paire la plus alignée
+  let a = arms.find(x => x.id === it.principale), b;
+  if (a) b = arms.filter(x => x !== a).sort((p, q) => oppo(a, p) - oppo(a, q))[0];
+  else { let best = 9; for (const p of arms) for (const q of arms) if (p !== q && oppo(p, q) < best){ best = oppo(p, q); a = p; b = q; } }
+  return [a, b];
 }
-function teCuts(it, arms){
-  const cx = X(it.x), cy = Y(it.y), mode = it.coupe && it.coupe !== 'auto' ? it.coupe : (arms.length === 2 ? 'onglet' : 'droite');
-  const L = (x1, y1, x2, y2) => `<line x1="${r2(x1)}" y1="${r2(y1)}" x2="${r2(x2)}" y2="${r2(y2)}" stroke="#111" stroke-width="1.4" pointer-events="none"/>`;
-  let out = '';
-  if (mode === 'aucune') return out;
-  const A = [...arms].sort((a, b) => a.ang - b.ang);
-  if (mode === 'onglet'){
-    for (let i = 0; i < A.length; i++){
-      const a = A[i], b = A[(i + 1) % A.length]; let th = b.ang - a.ang; if (th <= 0) th += 2 * Math.PI;
-      if (A.length === 2 && i === 1) continue;                       // deux goulottes : un seul trait
-      if (th > Math.PI - 0.05 || th < 0.05) continue;
-      const m = a.ang + th / 2, d = Math.min(Math.max(a.hw, b.hw) / Math.sin(th / 2), 90);
-      out += L(cx, cy, cx + Math.cos(m) * d, cy + Math.sin(m) * d);
-    }
-  } else {
-    const hw0 = Math.max(...arms.map(a => a.hw));
-    for (const a of arms){
-      if (arms.some(b => b !== a && Math.abs(Math.abs(b.ang - a.ang) - Math.PI) < 0.1)) continue;   // goulotte qui passe tout droit : pas de trait
-      const px = cx + a.ux * hw0, py = cy + a.uy * hw0;
-      out += L(px - a.uy * a.hw, py + a.ux * a.hw, px + a.uy * a.hw, py - a.ux * a.hw);
-    }
+function teBody(it, arms, pass){                      // seulement si la principale fait un coude : remplit l'angle extérieur (onglet)
+  const [m1, m2] = teMain(it, arms); if (oppo(m1, m2) < 0.1) return '';
+  const cx = X(it.x), cy = Y(it.y), h = Math.max(m1.hw, m2.hw) + (pass === 0 ? 1.5 : 0);
+  let a = m1, b = m2, th = b.ang - a.ang; if (th < 0) th += 2 * Math.PI;
+  if (th > Math.PI){ [a, b] = [b, a]; th = 2 * Math.PI - th; }       // a → b : le plus petit angle, du côté intérieur
+  const mid = a.ang + th / 2 + Math.PI, d = Math.min(h / Math.sin(th / 2), 90);
+  const P = [[cx, cy], [cx + a.uy * h, cy - a.ux * h], [cx + Math.cos(mid) * d, cy + Math.sin(mid) * d], [cx - b.uy * h, cy + b.ux * h]].map(q => r2(q[0]) + ',' + r2(q[1])).join(' ');
+  return pass === 0 ? `<polygon points="${P}" fill="#111" stroke="#111" stroke-width="1" pointer-events="none"/>` : `<polygon points="${P}" fill="#d9d9d9" stroke="none" pointer-events="none"/>`;
+}
+function teCuts(it, arms){                           // traits fins le long de la paroi de la principale, dans la paroi grise de chaque secondaire
+  const cx = X(it.x), cy = Y(it.y), [m1, m2] = teMain(it, arms), out = [];
+  if (oppo(m1, m2) > 0.1) return '';                 // principale coudée : l'onglet suffit
+  const mx = m1.ux, my = m1.uy, nx = -my, ny = mx, hwm = Math.max(m1.hw, m2.hw);
+  const L = (x1, y1, x2, y2) => `<line x1="${r2(x1)}" y1="${r2(y1)}" x2="${r2(x2)}" y2="${r2(y2)}" stroke="#111" stroke-width="1.3" pointer-events="none"/>`;
+  let s = '';
+  for (const b of arms){
+    if (b === m1 || b === m2) continue;
+    const side = (b.ux * nx + b.uy * ny) >= 0 ? 1 : -1, cr1 = mx * b.uy - my * b.ux, cr2 = nx * b.uy - ny * b.ux;   // t·cr1 + side·hwm·cr2 = ± demi-largeur
+    if (Math.abs(cr1) < 0.05) continue;
+    const t = h => (h - side * hwm * cr2) / cr1, lid = b.hw * 0.45;
+    const T = [t(-b.hw), t(b.hw)].sort((p, q) => p - q), Tl = [t(-lid), t(lid)].sort((p, q) => p - q);
+    const pt = k => [cx + k * mx + side * hwm * nx, cy + k * my + side * hwm * ny];
+    for (const [k1, k2] of [[T[0], Tl[0]], [Tl[1], T[1]]]){ const a = pt(k1), c = pt(k2); s += L(a[0], a[1], c[0], c[1]); }
   }
-  return out;
+  return s;
 }
 function linkSvg(l){
   const g = geom(l); if (!g) return '';
@@ -2409,7 +2415,7 @@ function renderProps(){
   if (k === 'item'){
     P.innerHTML = `<h2>Appareil</h2>
       ${selectField('Type','type',Object.entries(TYPES).map(([v,t]) => [v,t.nom]),o.type)}
-      ${o.type === 'te' && teArms(o) ? selectField('Coupe des goulottes','coupe',[['auto','Automatique'],['onglet','Coupe à 45° (onglet)'],['droite','Coupe à 90° (bout droit)'],['aucune','Sans trait de coupe']],o.coupe || 'auto') : ''}
+      ${o.type === 'te' && teArms(o) ? selectField('Goulotte principale','principale',(ar => [['', 'Automatique'], ...ar.map(x => [x.id, 'Celle vers ' + x.nom])])(teArms(o)),o.principale || '') : ''}
       ${o.type === 'tableau' ? selectField('Coffret Drivia','rangees',[['2','2 rangées de 13 modules'],['1','1 rangée de 13 modules']],String(tabRows(o))) : ''}
       ${field('Repère (texte affiché)','label',o.label)}
       ${!isEnc(o) && POSE_TYPES.includes(o.type) ? selectField('Pose / gamme','pose',POSE_OPTS,o.pose || '') : ''}

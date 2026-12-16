@@ -8,6 +8,12 @@
 // =====================================================================================================
 window.MEV_VERSIONS = [
   {
+    v: '2.6', date: '16/12/2026', auteur: 'Maëlig',
+    changements: [
+      'Schémas de maquettes : raccord de goulottes refait. On choisit la goulotte principale (clic sur le raccord, « Goulotte principale ») ; les autres viennent s\'y raccorder en épousant sa paroi, et les parties blanches se relient en une seule pièce.'
+    ]
+  },
+  {
     v: '2.5', date: '16/12/2026', auteur: 'Maëlig',
     changements: [
       'Schémas de maquettes : quand plusieurs goulottes se rejoignent, plus de gros carré blanc. Les goulottes forment une seule pièce avec des traits de coupe. On choisit la coupe en cliquant sur le raccord : automatique, onglet 45°, bout droit 90° ou sans trait.'
