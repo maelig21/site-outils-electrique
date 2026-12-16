@@ -873,6 +873,20 @@ function rattacherVide(v){                              // une extrémité libre
   for (const l of liens){ const k = l.from === v.id ? 'from' : 'to'; l[k] = cible.id; l[k === 'from' ? 'a1' : 'a2'] = null; }
   return true;
 }
+/* Remet un appareil au bout de sa goulotte : appareil lâché près d'un embout, ou embout lâché sur un appareil.
+   L'embout disparaît, la goulotte repart de l'appareil. */
+function rattacherFin(o){
+  let fin, app;
+  if (o.type === 'fin'){ fin = o; app = doc.items.find(i => !['fin', 'vide', 'te', 'sortie', 'trou'].includes(i.type) && !i.mod && inside({...i, w:i.w + 4, h:i.h + 4}, o)); }
+  else if (!['vide', 'te', 'sortie', 'trou'].includes(o.type) && !o.mod){ app = o; fin = doc.items.find(i => i.type === 'fin' && inside({...o, w:o.w + 10, h:o.h + 10}, i)); }
+  if (!fin || !app) return false;
+  const l = doc.links.find(k => GLT(k.kind) && (k.from === fin.id || k.to === fin.id)); if (!l) return false;
+  if (l.from === app.id || l.to === app.id) return false;                          // la goulotte arrive déjà à cet appareil
+  const k = l.from === fin.id ? 'from' : 'to'; l[k] = app.id; l[k === 'from' ? 'a1' : 'a2'] = null;
+  doc.items = doc.items.filter(i => i !== fin);
+  if (app.mount && app.mount.link === l.id) delete app.mount;
+  return true;
+}
 function splitLink(l, c){
   const C = controlPts(l);
   let bi = 0, best = null;
@@ -2874,6 +2888,7 @@ svg.addEventListener('pointerup', e => {
   if (drag){
     const d = drag, wasEnd = d.t === 'end' || d.t === 'labang'; drag = null;
     if (d.t === 'move' && d.o.type === 'vide' && rattacherVide(d.o)){ commit(); renderProps(); return; }   // bout libre déposé sur un appareil : la liaison s'y rattache
+    if (d.t === 'move' && d.h && rattacherFin(d.o)){ commit(); renderProps(); return; }      // appareil remis au bout de sa goulotte
     // Appareil lâché contre une goulotte : il s'y accole (il glissera ensuite le long)
     let fixed = null;
     if (d.t === 'move' && d.h && d.o.x !== undefined && !d.o.mount && MOUNTABLE(d.o) && !isEnc(d.o)){
