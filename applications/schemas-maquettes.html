@@ -875,10 +875,11 @@ function rattacherVide(v){                              // une extrémité libre
 }
 /* Remet un appareil au bout de sa goulotte : appareil lâché près d'un embout, ou embout lâché sur un appareil.
    L'embout disparaît, la goulotte repart de l'appareil. */
-function rattacherFin(o){
+function rattacherFin(o, force){
   let fin, app;
-  if (o.type === 'fin'){ fin = o; app = doc.items.find(i => !['fin', 'vide', 'te', 'sortie', 'trou'].includes(i.type) && !i.mod && inside({...i, w:i.w + 4, h:i.h + 4}, o)); }
-  else if (!['vide', 'te', 'sortie', 'trou'].includes(o.type) && !o.mod){ app = o; fin = doc.items.find(i => i.type === 'fin' && inside({...o, w:o.w + 10, h:o.h + 10}, i)); }
+  if (force){ app = o; const ml = o.mount && byId(o.mount.link); fin = ml && [byId(ml.from), byId(ml.to)].find(i => i && i.type === 'fin'); }
+  else if (o.type === 'fin'){ fin = o; app = doc.items.find(i => !['fin', 'vide', 'te', 'sortie', 'trou'].includes(i.type) && !i.mod && inside({...i, w:i.w + 4, h:i.h + 4}, o)); }
+  else if (!['vide', 'te', 'sortie', 'trou'].includes(o.type) && !o.mod){ app = o; fin = doc.items.find(i => i.type === 'fin' && inside({...o, w:o.w + 16, h:o.h + 16}, i)); }
   if (!fin || !app) return false;
   const l = doc.links.find(k => GLT(k.kind) && (k.from === fin.id || k.to === fin.id)); if (!l) return false;
   if (l.from === app.id || l.to === app.id) return false;                          // la goulotte arrive déjà à cet appareil
@@ -2387,7 +2388,7 @@ function mountProps(o){
     <p style="margin:0 0 6px">Goulotte ${esc(nomBout(a))} → ${esc(nomBout(b))}, à <b>${fmt(o.mount.s)} cm</b> de ${esc(nomBout(a))}${top ? ' (clipsé dessus)' : ''}.</p>
     <ul class="help"><li>Glissez l'appareil : il se déplace le long de la goulotte, qui ne bouge pas. Passez-le de l'autre côté pour changer de côté.</li>
       ${top ? '' : '<li>Les fils passent par un trou percé dans le flanc de la goulotte.</li>'}</ul>
-    ${o.type === 'sortie' ? '' : '<div class="btns"><button class="btn" data-a="unmount">Décoller de la goulotte</button></div>'}`;
+    ${o.type === 'sortie' ? '' : '<div class="btns"><button class="btn" data-a="unmount">Décoller de la goulotte</button>' + ((a?.type === 'fin' || b?.type === 'fin') ? '<button class="btn" data-a="auBout">Remettre au bout de la goulotte</button>' : '') + '</div>'}`;
 }
 function commandedBy(o){
   const by = doc.items.filter(isSwitch).flatMap(i => ctlKeys(i).filter(([k]) => i[k]?.includes(o.id)).map(([, suf]) => i.label + suf));
@@ -2593,6 +2594,7 @@ propsEl.addEventListener('click', e => {
   pushHist();
   if (a === 'del') return deleteSel();
   if (a === 'dup') return duplicateSel();
+  if (a === 'auBout'){ if (rattacherFin(o, true)){ sel = o.id; commit(); renderProps(); } return; }
   if (a === 'unmount'){ delete o.mount; if (o.pose === 'goulotte') o.pose = ''; commit(); renderProps(); return; }
   const A = byId(o.from), B = byId(o.to);
   if (a === 'lh') o.pts = [{x:B.x, y:A.y}];
