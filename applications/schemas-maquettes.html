@@ -994,6 +994,13 @@ function itemSvg(it, ghost){
     if (on) s += `<rect x="${x - 4}" y="${y - 4}" width="${w + 8}" height="${h + 8}" fill="none" stroke="#1f4fd1" stroke-width="1.5" stroke-dasharray="3 2"/>`;
     return s + '</g>';
   }
+  if (it.mod){                                      // appareil modulaire rangé dans le tableau : un module avec son repère
+    const fs = Math.max(6, Math.min(12, w / Math.max(1, modN(it)) * 0.6));
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="1.8"/>
+      <text transform="translate(${r2(cx + fs * 0.35)} ${r2(cy)}) rotate(-90)" text-anchor="middle" font-size="${r2(fs)}" fill="#111">${esc(it.label)}</text>`;
+    if (on) s += `<rect x="${x - 3}" y="${y - 3}" width="${w + 6}" height="${h + 6}" fill="none" stroke="#1f4fd1" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+    return s + '</g>';
+  }
   if (it.type !== 'dcl' && isRound(it)){
     // Pose encastrée : boîte d'encastrement ronde, vide (pointillés) ou avec son appareillage
     const r = w / 2, empty = it.type === 'trou';
@@ -1008,13 +1015,6 @@ function itemSvg(it, ghost){
       for (const side of voyantSides(it)) s += voyantMark(cx + side * r * 0.5, cy - r * 0.55, 4, 2.6);
     }
     if (on) s += `<circle cx="${cx}" cy="${cy}" r="${r + 5}" fill="none" stroke="#1f4fd1" stroke-width="1.5" stroke-dasharray="4 3"/>`;
-    return s + '</g>';
-  }
-  if (it.mod){                                      // appareil modulaire rangé dans le tableau : un module avec son repère
-    const fs = Math.max(6, Math.min(12, w / Math.max(1, modN(it)) * 0.6));
-    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="1.8"/>
-      <text transform="translate(${r2(cx + fs * 0.35)} ${r2(cy)}) rotate(-90)" text-anchor="middle" font-size="${r2(fs)}" fill="#111">${esc(it.label)}</text>`;
-    if (on) s += `<rect x="${x - 3}" y="${y - 3}" width="${w + 6}" height="${h + 6}" fill="none" stroke="#1f4fd1" stroke-width="1.5" stroke-dasharray="3 2"/>`;
     return s + '</g>';
   }
   if (it.type === 'dcl'){
@@ -2793,7 +2793,7 @@ svg.addEventListener('pointerup', e => {
     save(); renderInfo();
     if (wasEnd || (sel && kindOf(byId(sel)) !== 'link')) renderProps();
     // Pose encastrée : un simple clic sur une boîte (sans la déplacer) ouvre le choix de l'appareillage
-    if (d.t === 'move' && !d.h && isEnc(d.o) && isRound(d.o) && d.o.type !== 'dcl') openHoleMenu(d.o, e.clientX, e.clientY);
+    if (d.t === 'move' && !d.h && isEnc(d.o) && isRound(d.o) && d.o.type !== 'dcl' && !d.o.mod) openHoleMenu(d.o, e.clientX, e.clientY);
   }
 });
 

@@ -8,6 +8,12 @@
 // =====================================================================================================
 window.MEV_VERSIONS = [
   {
+    v: '2.4', date: '16/12/2026', auteur: 'Maëlig',
+    changements: [
+      'Schémas de maquettes : en pose encastrée aussi, un appareil posé sur le tableau devient un module rangé dans la rangée (plus de rond dans le tableau).'
+    ]
+  },
+  {
     v: '2.3', date: '16/12/2026', auteur: 'Maëlig',
     changements: [
       'Schémas de maquettes : le tableau Drivia peut être à 1 ou 2 rangées (choix dans ses propriétés quand on clique dessus). À 1 rangée, le coffret est moins haut (19 cm, modifiable) et les modules se rangent dans l\'unique rangée.'
