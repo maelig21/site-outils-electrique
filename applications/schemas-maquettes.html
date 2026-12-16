@@ -1141,7 +1141,7 @@ function itemSvg(it, ghost){
       if (it.pose === 'etanche') s += `<rect x="${x - 3}" y="${y - 3}" width="${w + 6}" height="${h + 6}" rx="5" fill="none" stroke="#111" stroke-width="1.2"/>`;
       s += poseTag(x + w - 1, y + h - 1, po.code);
     }
-    s += `<text x="${cx}" y="${big && w > 40 ? r2(y + h * 0.11 + fs * 0.3) : cy + fs * 0.36}" text-anchor="middle" font-size="${r2(fs)}" font-weight="${big ? 'bold' : 'normal'}" fill="#111">${esc(it.label)}</text>`;
+    s += `<text x="${cx}" y="${big && w > 40 ? r2(y + h * 0.11 + fs * 0.3) : cy + fs * 0.36}" text-anchor="middle" font-size="${r2(fs)}" font-weight="${big ? 'bold' : 'normal'}" fill="#111">${esc(it.label || TYPES[it.type]?.pre || '')}</text>`;
     if (on) s += `<rect x="${x - 5}" y="${y - 5}" width="${w + 10}" height="${h + 10}" fill="none" stroke="#1f4fd1" stroke-width="1.5" stroke-dasharray="4 3"/>`;
   }
   return s + '</g>';
@@ -2571,7 +2571,7 @@ function applyField(el, isChange){
     save(); render(); renderInfo(); renderProps(); return;
   }
   else if (f === 'type'){
-    o.type = v; Object.assign(o, sizeFor(v, o)); if (v === 'trou') o.label = '';
+    o.type = v; Object.assign(o, sizeFor(v, o)); if (v === 'trou') o.label = ''; else if (!o.label) o.label = nextLabel(v);   // une boîte vide devenue appareil reçoit son repère (TH1…)
     if (isChange){ save(); render(); renderInfo(); renderProps(); return; }
   } else if (f === 'pose'){
     setPose(o, v); commit(); renderProps(); return;
