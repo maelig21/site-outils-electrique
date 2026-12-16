@@ -1172,6 +1172,7 @@ function textSvg(t){
 let cotesCrop = null;
 function cotesSvg(){
   const B = doc.board, its = doc.items.filter(i => i.cote !== false);
+  const PN = B.pans || null;                                  // plusieurs murs : chaque mur a son propre zéro (à sa gauche)
   const xs = [...new Set(its.map(i => Math.round(i.x * 10) / 10))].sort((a,b) => a - b);
   const ys = [...new Set(its.map(i => Math.round(i.y * 10) / 10))].sort((a,b) => a - b);
   const W = M.l + M.r + B.w * S, VH = M.t + M.b + B.h * S, c = {l:0, r:0, t:0, b:0, ...(cotesCrop || {})};
@@ -1181,20 +1182,27 @@ function cotesSvg(){
   let s = '<g font-size="10" fill="#222" pointer-events="none">';
   if (movedL) s += `<rect x="${c.l}" y="${c.t}" width="${bx + 10 - c.l}" height="${VH - c.t - c.b}" fill="#fff" fill-opacity=".95"/><line x1="${bx + 10}" y1="${c.t}" x2="${bx + 10}" y2="${visB}" stroke="#bbb" stroke-width=".6"/>`;
   if (movedB) s += `<rect x="${c.l}" y="${by - 10}" width="${W - c.l - c.r}" height="${visB - by + 10}" fill="#fff" fill-opacity=".95"/><line x1="${c.l}" y1="${by - 10}" x2="${W - c.r}" y2="${by - 10}" stroke="#bbb" stroke-width=".6"/>`;
-  // Cotation cumulée horizontale (depuis le bord gauche)
-  s += `<line x1="${X(0)}" y1="${by}" x2="${X(B.w)}" y2="${by}" stroke="#444" stroke-width=".8"/>`;
-  s += `<circle cx="${X(0)}" cy="${by}" r="3" fill="#fff" stroke="#222"/>`;
-  s += `<text transform="translate(${X(0) + 3.5},${by + 7}) rotate(-90)" text-anchor="end">0</text>`;
+  // Cotation cumulée horizontale (depuis le bord gauche, ou depuis le bord gauche de chaque mur)
+  const spans = PN ? PN.filter(p => p.y === 0) : [{x:0, w:B.w, nom:''}];          // le plafond partage la largeur du mur du fond
+  const oy = by + 50, ey = movedB ? by : Y(0) + 2;
+  const mxs = [];
+  for (const p of spans){
+    s += `<line x1="${X(p.x)}" y1="${by}" x2="${X(p.x + p.w)}" y2="${by}" stroke="#444" stroke-width=".8"/>`;
+    s += `<circle cx="${X(p.x)}" cy="${by}" r="3" fill="#fff" stroke="#222"/>`;
+    s += `<text transform="translate(${X(p.x) + 3.5},${by + 7}) rotate(-90)" text-anchor="end">0</text>`;
+  }
   for (const x of xs){
+    const p = PN ? panOf(x, its.find(i => Math.round(i.x * 10) / 10 === x).y) : null, rel = p ? x - p.x : x;
     if (!movedB) s += `<line x1="${X(x)}" y1="${Y(0) + 2}" x2="${X(x)}" y2="${by - 4}" stroke="#999" stroke-width=".6" stroke-dasharray="2 2"/>`;
     s += `<line x1="${X(x)}" y1="${by - 4}" x2="${X(x)}" y2="${by + 4}" stroke="#222" stroke-width="1"/>`;
-    s += `<text transform="translate(${r2(X(x) + 3.5)},${by + 7}) rotate(-90)" text-anchor="end">${fmt(x)}</text>`;
+    s += `<text transform="translate(${r2(X(x) + 3.5)},${by + 7}) rotate(-90)" text-anchor="end">${fmt(rel)}</text>`;
   }
-  const oy = by + 50, ey = movedB ? by : Y(0) + 2;
-  s += `<line x1="${X(0)}" y1="${ey}" x2="${X(0)}" y2="${oy + 5}" stroke="#666" stroke-width=".6"/><line x1="${X(B.w)}" y1="${ey}" x2="${X(B.w)}" y2="${oy + 5}" stroke="#666" stroke-width=".6"/>`;
-  s += `<line x1="${X(0)}" y1="${oy}" x2="${X(B.w)}" y2="${oy}" stroke="#222" stroke-width="1" marker-start="url(#arr)" marker-end="url(#arr)"/>`;
-  const mx = (Math.max(X(0), movedL ? bx + 10 : c.l) + Math.min(X(B.w), W - c.r)) / 2;
-  s += `<text x="${r2(mx)}" y="${oy - 4}" text-anchor="middle" font-size="11" font-weight="bold">${fmt(B.w)}</text>`;
+  for (const p of spans){
+    s += `<line x1="${X(p.x)}" y1="${ey}" x2="${X(p.x)}" y2="${oy + 5}" stroke="#666" stroke-width=".6"/><line x1="${X(p.x + p.w)}" y1="${ey}" x2="${X(p.x + p.w)}" y2="${oy + 5}" stroke="#666" stroke-width=".6"/>`;
+    s += `<line x1="${X(p.x)}" y1="${oy}" x2="${X(p.x + p.w)}" y2="${oy}" stroke="#222" stroke-width="1" marker-start="url(#arr)" marker-end="url(#arr)"/>`;
+    const mx = (Math.max(X(p.x), movedL ? bx + 10 : c.l) + Math.min(X(p.x + p.w), W - c.r)) / 2;
+    s += `<text x="${r2(mx)}" y="${oy - 4}" text-anchor="middle" font-size="11" font-weight="bold">${PN ? esc(p.nom) + ' : ' : ''}${fmt(p.w)}</text>`;
+  }
   // Cotation cumulée verticale (hauteurs depuis le bas)
   s += `<line x1="${bx}" y1="${Y(0)}" x2="${bx}" y2="${Y(B.h)}" stroke="#444" stroke-width=".8"/>`;
   s += `<circle cx="${bx}" cy="${Y(0)}" r="3" fill="#fff" stroke="#222"/>`;
@@ -1378,7 +1386,7 @@ function infoData(){
 
   }
   D.kinds = Object.keys(KINDS).filter(k => doc.links.some(l => l.kind === k));
-  D.cotesNote = 'Cotes en cm, origine : coin bas gauche de la maquette. Hauteurs mesurées depuis le bas.';
+  D.cotesNote = doc.board.pans ? 'Cotes en cm, origine : coin bas gauche de chaque mur (le zéro repart au début de chaque mur). Hauteurs mesurées depuis le bas.' : 'Cotes en cm, origine : coin bas gauche de la maquette. Hauteurs mesurées depuis le bas.';
   const m = doc.meta;
   D.titre = m.titre;
   D.cart = [['Élève', m.eleve], ['Classe', m.classe], ['Formateur', m.formateur], ['Date', m.date], ['Maquette', boxDesc()]];
@@ -3525,7 +3533,7 @@ cleanControls(); buildPalette(); syncView(); fillDefDim(); setTool('select'); re
       // positions attendues des appareils (cm : x depuis la gauche du mur, y depuis le sol), pour comparer avec la photo de l'installation
       cotes: {
         pans: (doc.board.pans || [{ nom: 'Panneau', x: 0, y: 0, w: doc.board.w, h: doc.board.h }]).map(p => ({ nom: p.nom, x: p.x, y: p.y, w: p.w, h: p.h })),
-        items: doc.items.filter(i => i.cote !== false && TYPES[i.type] && i.type !== 'vide').map(i => ({ nom: i.label || TYPES[i.type].nom, type: TYPES[i.type].nom, x: i.x, y: i.y }))
+        items: doc.items.filter(i => i.cote !== false && TYPES[i.type] && i.type !== 'vide').map(i => ({ nom: i.label || TYPES[i.type].nom, type: TYPES[i.type].nom, x: relX(i.x, i.y), y: i.y }))
       }
     };
   }
