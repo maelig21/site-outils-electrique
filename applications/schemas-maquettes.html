@@ -921,8 +921,13 @@ function sizeEmbouts(){
     const l = doc.links.find(k => k.from === it.id || k.to === it.id), C = l && controlPts(l);
     if (!C || C.length < 2) continue;
     const q = l.to === it.id ? C[C.length - 2] : C[1], gw = r2(widthPx(l) / S + 0.4), th = 1.2;
-    const horiz = Math.abs(q.x - it.x) >= Math.abs(q.y - it.y);
-    it.w = horiz ? th : gw; it.h = horiz ? gw : th;
+    const vx = it.x - q.x, vy = -(it.y - q.y), ax = Math.abs(vx), ay = Math.abs(vy), small = Math.min(ax, ay) < 0.009 * Math.max(ax, ay);
+    if (small){                                       // goulotte droite : plaque alignée sur la grille
+      const horiz = ax >= ay;
+      it.w = horiz ? th : gw; it.h = horiz ? gw : th; delete it.ang;
+    } else {                                          // goulotte en biais : la plaque tourne avec elle
+      it.w = it.h = th; it.pw = th; it.ph = gw; it.ang = r2(Math.atan2(vy, vx) * 180 / Math.PI);
+    }
   }
 }
 function syncMounts(){
@@ -1062,6 +1067,12 @@ function itemSvg(it, ghost){
   if (['te', 'sortie', 'fin'].includes(it.type)){   // raccord en T / sortie de goulotte / embout : petit bloc sur le conduit
     // sortie de goulotte : rien de dessiné, le tube entre simplement dans la goulotte (zone invisible pour la sélectionner)
     if (it.type === 'sortie') s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent" stroke="none"/>`;
+    else if (it.type === 'fin' && it.ang !== undefined){
+      const pw = it.pw * S, ph = it.ph * S;
+      s += `<g transform="rotate(${it.ang} ${r2(cx)} ${r2(cy)})"><rect x="${r2(cx - pw / 2)}" y="${r2(cy - ph / 2)}" width="${r2(pw)}" height="${r2(ph)}" fill="#d9d9d9" stroke="#111" stroke-width="1.6"/>` +
+        (on ? `<rect x="${r2(cx - pw / 2 - 4)}" y="${r2(cy - ph / 2 - 4)}" width="${r2(pw + 8)}" height="${r2(ph + 8)}" fill="none" stroke="#1f4fd1" stroke-width="1.5" stroke-dasharray="3 2"/>` : '') + '</g>';
+      return s + '</g>';
+    }
     else s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${it.type === 'fin' ? '#d9d9d9' : '#fff'}" stroke="#111" stroke-width="1.6"/>`;
     if (on) s += `<rect x="${x - 4}" y="${y - 4}" width="${w + 8}" height="${h + 8}" fill="none" stroke="#1f4fd1" stroke-width="1.5" stroke-dasharray="3 2"/>`;
     return s + '</g>';
