@@ -225,7 +225,7 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-b
 <script>
 /* ---------- Données de référence ---------- */
 const TYPES = {
-  tableau:{nom:'Tableau / TGBT (Drivia 2×13)', pre:'TGBT', w:25, h:30},     // coffret Drivia 2 × 13 modules : 250 mm de large, hauteur réduite à 300 mm
+  tableau:{nom:'Tableau / TGBT (Drivia)', pre:'TGBT', w:25, h:30},     // coffret Drivia 2 × 13 modules : 250 mm de large, hauteur réduite à 300 mm
   pc:{nom:'Prise de courant 16 A', pre:'PC', w:8, h:8},
   ps:{nom:'Prise spécialisée', pre:'PS', w:8, h:8},
   pcc:{nom:'Prise commandée', pre:'PCC', w:8, h:8},
@@ -949,13 +949,15 @@ function poseTag(rx, by, code){
    sans coordonnées ni cote. Sorti du tableau, il redevient un appareil normal. */
 const MOD_TYPES = ['tl', 'mn', 'ct', 'pcm', 'pc', 'ps', 'pcc', 'sa', 'va', 'da', 'dvv', 'pm', 'pm6', 'bp'];
 const modN = it => it.type === 'pcm' || it.type === 'ct' ? 2 : 1;                 // largeur en modules
-function tabGeom(t){ const mx = t.w * 0.04, rh = t.h * 0.27, mw = (t.w - 2 * mx) / 13; return {mx, rh, mw}; }
+const tabRows = t => t.rangees === 1 ? 1 : 2;                                        // coffret Drivia : 1 ou 2 rangées de 13 modules
+const ROW_TOP = 6, ROW_H = 8.1, ROW_STEP = 11.4;                                   // en cm depuis le haut du coffret : titre, hauteur d'une rangée, pas entre rangées
+function tabGeom(t){ const mx = t.w * 0.04, mw = (t.w - 2 * mx) / 13; return {mx, rh: ROW_H, mw}; }
 function ancrer(it){                                    // dans quel tableau l'appareil est-il posé ? (selon sa position libre)
   if (it.type === 'tableau' || !MOD_TYPES.includes(it.type)) return;
   const t = doc.items.find(k => k.type === 'tableau' && Math.abs(it.x - k.x) <= k.w / 2 && Math.abs(it.y - k.y) <= k.h / 2);
   if (t){
-    const yMid = t.y - 0.025 * t.h;
-    it.tab = t.id; it.mod = true; it.cote = false; it.ordre = (it.y > yMid ? 0 : 1) * 1000 + it.x;
+    const yMid = t.y + t.h / 2 - (ROW_TOP + ROW_H + (ROW_STEP - ROW_H) / 2);
+    it.tab = t.id; it.mod = true; it.cote = false; it.ordre = (tabRows(t) === 1 || it.y > yMid ? 0 : 1) * 1000 + it.x;
   } else if (it.mod){
     delete it.tab; delete it.mod; delete it.ordre; it.cote = true; Object.assign(it, sizeFor(it.type, it));
   }
@@ -968,10 +970,10 @@ function ranger(){                                      // place chaque appareil
     if (!mods.length) continue;
     const {mx, rh, mw} = tabGeom(t); let col = 0, row = 0;
     for (const it of mods){
-      const n = modN(it); if (col + n > 13){ row = Math.min(row + 1, 1); col = 0; }
+      const n = modN(it); if (col + n > 13){ row = Math.min(row + 1, tabRows(t) - 1); col = 0; }
       it.w = r2(n * mw); it.h = r2(rh * 0.92);
       it.x = r2(t.x - t.w / 2 + mx + (col + n / 2) * mw);
-      it.y = r2(t.y + t.h / 2 - t.h * (row ? 0.58 : 0.2) - rh / 2);
+      it.y = r2(t.y + t.h / 2 - (ROW_TOP + row * ROW_STEP) - rh / 2);
       col += n;
     }
   }
@@ -1028,9 +1030,9 @@ function itemSvg(it, ghost){
     s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="${big ? 2.4 : 2}"/>`;
     if (big && w > 40){
       // coffret Drivia : 2 rangées de 13 modules, dessinées comme 2 rectangles ouverts (vides), le nom (TGBT) au-dessus
-      const mx = w * 0.04, rh = h * 0.27;
-      for (let r = 0; r < 2; r++)
-        s += `<rect x="${r2(x + mx)}" y="${r2(y + h * (r ? 0.58 : 0.2))}" width="${r2(w - 2 * mx)}" height="${r2(rh)}" fill="none" stroke="#111" stroke-width="1.4"/>`;
+      const mx = w * 0.04;
+      for (let r = 0; r < tabRows(it); r++)
+        s += `<rect x="${r2(x + mx)}" y="${r2(y + (ROW_TOP + r * ROW_STEP) * S)}" width="${r2(w - 2 * mx)}" height="${r2(ROW_H * S)}" fill="none" stroke="#111" stroke-width="1.4"/>`;
     }
     if (it.type === 'bd') s += `<circle cx="${cx}" cy="${y + 7}" r="2" fill="#111"/>`;
     // voyant lumineux : petit cercle barré dans le coin (double allumage : touche 1 à gauche, touche 2 à droite)
@@ -2335,6 +2337,7 @@ function renderProps(){
   if (k === 'item'){
     P.innerHTML = `<h2>Appareil</h2>
       ${selectField('Type','type',Object.entries(TYPES).map(([v,t]) => [v,t.nom]),o.type)}
+      ${o.type === 'tableau' ? selectField('Coffret Drivia','rangees',[['2','2 rangées de 13 modules'],['1','1 rangée de 13 modules']],String(tabRows(o))) : ''}
       ${field('Repère (texte affiché)','label',o.label)}
       ${!isEnc(o) && POSE_TYPES.includes(o.type) ? selectField('Pose / gamme','pose',POSE_OPTS,o.pose || '') : ''}
       ${o.type !== 'trou' ? field('Référence (facultatif, ex. Legrand 069730)','ref',o.ref || '') : ''}
@@ -2451,7 +2454,8 @@ function applyField(el, isChange){
     let n = num(v); if (isNaN(n)) return;
     if (f === 'x') n += offX(o.x, o.y);
     if (f.includes('.')){ const [p, q] = f.split('.'); o[p][q] = n; } else o[f] = n;
-  } else if (f === 'size') o.size = +v;
+  } else if (f === 'rangees'){ o.rangees = +v; o.h = +v === 1 ? 19 : 30; render(); save(); renderProps(); return; }
+  else if (f === 'size') o.size = +v;
   else if (f === 'voyantSel'){ o.voyant = v !== 'none'; if (o.voyant) o.voyantMode = v; }
   else if (f === 'voyantSel2'){ o.voyant2 = v !== 'none'; if (o.voyant2) o.voyantMode2 = v; }
   else if (f === 'r'){ const n = num(v); if (isNaN(n) || n < 0) return; o.r = n; }

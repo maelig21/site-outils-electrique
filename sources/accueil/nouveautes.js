@@ -8,6 +8,12 @@
 // =====================================================================================================
 window.MEV_VERSIONS = [
   {
+    v: '2.3', date: '16/12/2026', auteur: 'Maëlig',
+    changements: [
+      'Schémas de maquettes : le tableau Drivia peut être à 1 ou 2 rangées (choix dans ses propriétés quand on clique dessus). À 1 rangée, le coffret est moins haut (19 cm, modifiable) et les modules se rangent dans l\'unique rangée.'
+    ]
+  },
+  {
     v: '2.2', date: '14/12/2026', auteur: 'Maëlig',
     changements: [
       'Schémas de maquettes : un appareil posé sur le tableau (minuterie, télérupteur, contacteur, prise, interrupteur, bouton poussoir) devient un module qui se range tout seul dans une des 2 rangées, sans coordonnées ni cote. Sorti du tableau, il redevient un appareil normal.'
