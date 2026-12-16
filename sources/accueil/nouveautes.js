@@ -8,6 +8,12 @@
 // =====================================================================================================
 window.MEV_VERSIONS = [
   {
+    v: '3.1', date: '17/12/2026', auteur: 'Maëlig',
+    changements: [
+      'Schémas de maquettes : un appareil au bout d\'une goulotte y reste quand on le déplace, et la goulotte le suit (plus de goulotte qui raccourcit). Pour le coller sur le côté de la goulotte, il faut le glisser en maintenant la touche Alt.'
+    ]
+  },
+  {
     v: '3.0', date: '17/12/2026', auteur: 'Maëlig',
     changements: [
       'Schémas de maquettes : un appareil sans repère (par exemple un thermostat posé dans une boîte encastrée) affiche maintenant TH1, ou au minimum TH, au lieu d\'un carré blanc vide.'

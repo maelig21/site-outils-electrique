@@ -2382,7 +2382,7 @@ function switchProps(o){
 function mountProps(o){
   const l = o.mount && byId(o.mount.link);
   if (!l) return MOUNTABLE(o) && doc.links.some(k => canMountOn(o, k))
-    ? '<ul class="help"><li>Amenez-le contre une goulotte : il s\'y accole et glisse ensuite le long.</li></ul>' : '';
+    ? '<ul class="help"><li>Amenez-le contre une goulotte : il s\'y accole et glisse ensuite le long.</li><li>Au bout d\'une goulotte, il y reste et la goulotte le suit. Pour le coller sur le côté, glissez-le en maintenant Alt.</li></ul>' : '';
   const a = byId(l.from), b = byId(l.to), top = onTop(o);
   return `<h2>${top ? 'Sur la goulotte' : 'Contre la goulotte'}</h2>
     <p style="margin:0 0 6px">Goulotte ${esc(nomBout(a))} → ${esc(nomBout(b))}, à <b>${fmt(o.mount.s)} cm</b> de ${esc(nomBout(a))}${top ? ' (clipsé dessus)' : ''}.</p>
@@ -2847,7 +2847,7 @@ svg.addEventListener('pointermove', e => {
   if (pendingDim && e.shiftKey) hover = ortho(hover, pendingDim.a);
   if (drag){
     if (drag.t === 'move'){
-      if (!drag.h){ pushHist(); drag.h = true; if (MOUNTABLE(drag.o) && !drag.o.mount && !isEnc(drag.o)) detachGoulotteEnd(drag.o); }
+      if (!drag.h){ pushHist(); drag.h = true; if (e.altKey && MOUNTABLE(drag.o) && !drag.o.mount && !isEnc(drag.o)) detachGoulotteEnd(drag.o); }   // décoller du bout de la goulotte : seulement en maintenant Alt
       Object.assign(drag.o, clampB(snap(c.x - drag.dx), snap(c.y - drag.dy))); ancrer(drag.o);
     } else if (drag.t === 'group'){
       if (!drag.h){ pushHist(); drag.h = true; }
@@ -2890,10 +2890,11 @@ svg.addEventListener('pointerup', e => {
   if (drag){
     const d = drag, wasEnd = d.t === 'end' || d.t === 'labang'; drag = null;
     if (d.t === 'move' && d.o.type === 'vide' && rattacherVide(d.o)){ commit(); renderProps(); return; }   // bout libre déposé sur un appareil : la liaison s'y rattache
-    if (d.t === 'move' && d.h && rattacherFin(d.o)){ commit(); renderProps(); return; }      // appareil remis au bout de sa goulotte
+    if (d.t === 'move' && d.h && !e.altKey && rattacherFin(d.o)){ commit(); renderProps(); return; }      // appareil remis au bout de sa goulotte
     // Appareil lâché contre une goulotte : il s'y accole (il glissera ensuite le long)
     let fixed = null;
-    if (d.t === 'move' && d.h && d.o.x !== undefined && !d.o.mount && MOUNTABLE(d.o) && !isEnc(d.o)){
+    const auBout = d.t === 'move' && doc.links.some(l => GLT(l.kind) && (l.from === d.o.id || l.to === d.o.id));   // appareil au bout d'une goulotte : il y reste, la goulotte le suit
+    if (d.t === 'move' && d.h && d.o.x !== undefined && !d.o.mount && !auBout && MOUNTABLE(d.o) && !isEnc(d.o)){
       fixed = goulotteAt(d.o, d.o, 0.5);
       if (fixed){ mountOn(d.o, fixed, d.o); render(); renderProps(); }
     }
