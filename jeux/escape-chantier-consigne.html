@@ -48,13 +48,13 @@ body.proj .game{height:100vh}
 .msg.bad{color:#c8102e}.msg.good{color:#1b7a3a}
 .pad{display:grid;gap:8px;justify-content:center}
 .pad.d{grid-template-columns:repeat(3,92px)}
-.pad.l{grid-template-columns:repeat(9,58px)}
+.pad.l{grid-template-columns:repeat(4,92px)}
 .pad button{height:62px;font-size:28px;font-weight:bold;border:0;border-radius:10px;background:#003566;color:#fff;cursor:pointer}
-.pad.l button{height:50px;font-size:22px}
+.pad.l button{height:62px;font-size:28px}
 .pad button:hover{background:#0a4a85}
 .pad button.ok{background:#1b7a3a}
 .pad button.cl{background:#575757;font-size:18px}
-.pad.l button.ok,.pad.l button.cl{grid-column:span 3;font-size:20px}
+.pad.l button.ok,.pad.l button.cl{grid-column:span 2;font-size:20px}
 .right .box{display:flex;flex-direction:column;min-height:0}
 .right h3{margin:0 0 8px;font-size:20px;color:#003566}
 .hintbtn{font-size:19px;font-weight:bold;border:0;border-radius:10px;padding:12px;background:#ffd707;color:#003566;cursor:pointer;width:100%}
@@ -129,7 +129,22 @@ table.t th{background:#dddedf;color:#003566}
 .guide .code{font-family:Verdana,Geneva,sans-serif;font-weight:bold;background:#003566;color:#ffd707;padding:2px 8px;border-radius:5px}
 .guide .doute{background:#fff3cd;border-left:6px solid #c8102e;padding:8px 14px;border-radius:6px}
 
-@media (max-width:1300px){.game{grid-template-columns:270px 1fr 270px;gap:10px;padding:10px}.timer .t{font-size:52px}.st{font-size:14px;padding:6px 8px}.st .n{flex-basis:30px;height:30px;font-size:16px}.cell{width:60px;height:76px;font-size:44px}.pad.d{grid-template-columns:repeat(3,70px)}.pad.l{grid-template-columns:repeat(9,40px)}.pad.l button{font-size:16px}.center h2{font-size:22px}.center .prompt{font-size:16px}.hints,.right h3{font-size:14px}.hintbtn{font-size:15px}}
+@media (max-width:1300px){.game{grid-template-columns:270px 1fr 270px;gap:10px;padding:10px}.timer .t{font-size:52px}.st{font-size:14px;padding:6px 8px}.st .n{flex-basis:30px;height:30px;font-size:16px}.cell{width:60px;height:76px;font-size:44px}.pad.d{grid-template-columns:repeat(3,70px)}.pad.l{grid-template-columns:repeat(4,70px)}.center h2{font-size:22px}.center .prompt{font-size:16px}.hints,.right h3{font-size:14px}.hintbtn{font-size:15px}}
+/* téléphone et petit écran : une seule colonne qui défile */
+@media (max-width:900px){
+ .game,body.proj .game{grid-template-columns:1fr;height:auto;min-height:100vh;overflow:visible;padding:8px;gap:8px}
+ .timer .t{font-size:44px}.timer .lab,.timer .pen{font-size:13px}
+ .game,.game *{box-sizing:border-box}.game{width:100%;max-width:100vw}.col{min-width:0}
+ .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;flex:none}.st{min-width:0;overflow-wrap:anywhere}
+ .st{font-size:12px;padding:5px 6px;gap:6px}.st .n{flex-basis:24px;height:24px;font-size:13px}.st small{display:none}
+ .center .box{flex:none;padding:10px}
+ .center h2{font-size:20px}.center .prompt{font-size:15px}
+ .disp{gap:6px}.cell{width:52px;height:64px;font-size:36px}
+ .pad.d{grid-template-columns:repeat(3,68px)}.pad.l{grid-template-columns:repeat(4,64px)}
+ .pad button,.pad.l button{height:54px;font-size:24px}
+ .right .box{min-height:0}.hints{max-height:none}
+}
+@media (max-width:380px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.pad.l{grid-template-columns:repeat(4,58px)}.cell{width:46px;height:58px;font-size:32px}}
 @page{size:A4 portrait;margin:0}
 @media print{
  body{background:#fff}
@@ -419,7 +434,7 @@ function renderCenter(){
  var pad=$("pad");pad.innerHTML="";pad.className="pad "+(s.type==="l"?"l":"d");
  if(ST.done[cur]){return;}
  var keys=[];
- if(s.type==="l"){for(var k=65;k<91;k++)keys.push([String.fromCharCode(k),String.fromCharCode(k),""]);keys.push(["Effacer","CLR","cl"]);keys.push(["OK","OK","ok"]);}
+ if(s.type==="l"){"CEGKMPRT".split("").forEach(function(x){keys.push([x,x,""]);});keys.push(["Effacer","CLR","cl"]);keys.push(["OK","OK","ok"]);}
  else{["1","2","3","4","5","6","7","8","9"].forEach(function(x){keys.push([x,x,""]);});keys.push(["Effacer","CLR","cl"]);keys.push(["0","0",""]);keys.push(["OK","OK","ok"]);}
  keys.forEach(function(k){var b=document.createElement("button");b.textContent=k[0];b.className=k[2];b.onclick=function(){press(k[1]);};pad.appendChild(b);});
 }
