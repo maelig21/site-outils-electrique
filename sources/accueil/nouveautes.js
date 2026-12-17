@@ -8,6 +8,12 @@
 // =====================================================================================================
 window.MEV_VERSIONS = [
   {
+    v: '3.3', date: '17/12/2026', auteur: 'Maëlig',
+    changements: [
+      'Espace formateur : nouvel onglet « Jeux de classe » avec l\'escape game « Le chantier consigné » (QR code à imprimer pour les tablettes des équipes, écran de jeu, matériel et guide).'
+    ]
+  },
+  {
     v: '3.2', date: '17/12/2026', auteur: 'Maëlig',
     changements: [
       'Schémas de maquettes : avec plusieurs murs, les cotes du bas repartent de zéro au début de chaque mur (un zéro et une largeur par mur). Même chose dans la grille d\'évaluation (positions attendues depuis la gauche du mur).'

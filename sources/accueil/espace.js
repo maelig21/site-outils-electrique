@@ -218,13 +218,14 @@
         <p class="intro">${echap(profil.nom_affiche)}${profil.groupes ? ' · groupe ' + echap(profil.groupes.nom) : ''}${formateur && derniere ? ` · <button type="button" class="espace-version" data-versions title="Voir les nouveautés de chaque version">site version ${echap(derniere)}</button>` : ''}</p></div>
         <div class="espace-actions"><button class="e-btn" id="e-mdp">Changer mon mot de passe</button><button class="e-btn" id="e-quitter">Se déconnecter</button></div></div>
       <div id="espace-msg" class="espace-msg"></div>
-      ${formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet === 'fichiers'}">Mes fichiers</button><button data-o="gestion" aria-current="${onglet === 'gestion'}">Groupes et apprenants</button><button data-o="grilles" aria-current="${onglet === 'grilles'}">Grilles d'évaluation</button></div>` : ''}
+      ${formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet === 'fichiers'}">Mes fichiers</button><button data-o="gestion" aria-current="${onglet === 'gestion'}">Groupes et apprenants</button><button data-o="grilles" aria-current="${onglet === 'grilles'}">Grilles d'évaluation</button><button data-o="jeux" aria-current="${onglet === 'jeux'}">Jeux de classe</button></div>` : ''}
       ${!formateur ? `<div class="espace-onglets"><button data-o="fichiers" aria-current="${onglet !== 'fiches' && onglet !== 'depannage'}">Mes fichiers</button><button data-o="fiches" aria-current="${onglet === 'fiches'}">Fiche de mise en service<span class="pastille" id="pastille-fiche" hidden></span></button><button data-o="depannage" aria-current="${onglet === 'depannage'}">Fiche de dépannage</button></div>` : ''}
       <div id="espace-corps"></div>`;
     $('#e-quitter').onclick = deconnecter;
     $('#e-mdp').onclick = changerMdp;
     racine.querySelectorAll('.espace-onglets button').forEach(b => b.onclick = () => { onglet = b.dataset.o; voir = null; dessiner(); });
     if (formateur && onglet === 'grilles') { $('#espace-corps').innerHTML = '<iframe src="applications/grilles.html" title="Grilles d évaluation" style="position:fixed;top:var(--h);left:0;width:100%;height:calc(100% - var(--h));border:0;z-index:5;background:#fff"></iframe>'; }
+    else if (formateur && onglet === 'jeux') dessinerJeux();
     else if (formateur && onglet === 'gestion') { if (voir) dessinerFichiers(voir.id, voir.nom, false); else action(async () => { await chargerGestion(); dessinerGestion(); }); }
     else if (!formateur && onglet === 'fiches') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-mise-en-service.html" title="Fiche de mise en service" scrolling="no" style="width:100%;height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff;display:block"></iframe>'; hauteurAuto($('#espace-corps iframe')); }
     else if (!formateur && onglet === 'depannage') { $('#espace-corps').innerHTML = '<iframe src="applications/fiche-depannage.html" title="Fiche de dépannage" allow="fullscreen" scrolling="no" style="width:100%;height:520px;border:1px solid #B8C1C6;border-radius:8px;background:#fff;display:block"></iframe>'; hauteurAuto($('#espace-corps iframe')); }
@@ -425,6 +426,23 @@
       };
     }
     rafraichir();
+  }
+
+  // Onglet « Jeux de classe » (formateurs) : QR codes à donner aux équipes, liens vers le jeu et son matériel
+  function dessinerJeux() {
+    $('#espace-corps').innerHTML = `
+      <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center;border:1px solid var(--ligne);border-radius:12px;padding:18px;background:var(--surface);max-width:860px">
+        <img src="jeux/qr-escape-chantier-consigne.svg" alt="QR code de l'escape game Le chantier consigné" width="220" height="220" style="background:#fff;border-radius:8px">
+        <div style="flex:1;min-width:260px">
+          <h2 style="margin:0 0 6px">Escape game : le chantier consigné</h2>
+          <p style="margin:0 0 12px">1 h · EPI, consignation, câbles, grandeurs, pannes. Chaque équipe scanne le QR code avec sa tablette (à l'horizontale).</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="e-btn principal" href="jeux/qr-escape-chantier-consigne.html" target="_blank" rel="noopener">Imprimer les QR codes</a>
+            <a class="e-btn" href="jeux/escape-chantier-consigne.html#jeu" target="_blank" rel="noopener">Écran de jeu</a>
+            <a class="e-btn" href="jeux/escape-chantier-consigne.html" target="_blank" rel="noopener">Matériel et guide formateur</a>
+          </div>
+        </div>
+      </div>`;
   }
 
   function dessinerGestion() {
