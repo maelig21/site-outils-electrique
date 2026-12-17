@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aperçu — Le chantier consigné</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Verdana,Geneva,sans-serif;background:#f1f2f3;color:#222;line-height:1.35}
+button,input,select{font-family:inherit}
+.red{color:#c8102e;font-weight:bold}
+.banner{background:#003566;color:#fff;padding:8px 20px;border-bottom:5px solid #ffd707;font-size:18px;font-weight:bold}
+.banner small{display:block;font-weight:normal;font-size:12px;color:#dddedf;margin-top:2px}
+.tabs{display:flex;gap:6px;padding:8px 20px 0;background:#dddedf;border-bottom:3px solid #003566}
+.tabs button{font-size:15px;font-weight:bold;border:0;border-radius:8px 8px 0 0;padding:9px 18px;cursor:pointer;background:#fff;color:#003566}
+.tabs button.on{background:#003566;color:#ffd707}
+.tabsec{display:none}
+.tabsec.on{display:block}
+body.proj .np{display:none!important}
+body.proj .game{height:100vh}
+
+/* ============ ECRAN DE JEU ============ */
+.game{position:relative;display:grid;grid-template-columns:400px 1fr 390px;gap:16px;padding:14px 20px;height:calc(100vh - 100px);min-height:640px;background:#003566;color:#fff;overflow:hidden}
+.col{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+.box{background:#fff;color:#222;border-radius:12px;padding:12px 16px;border:3px solid #ffd707}
+.timer{text-align:center}
+.timer .lab{font-size:15px;color:#575757;font-weight:bold}
+.timer .t{font-size:76px;font-weight:bold;color:#003566;line-height:1.05;font-variant-numeric:tabular-nums}
+.timer.low .t{color:#c8102e}
+.timer .pen{font-size:14px;color:#575757;min-height:20px}
+.steps{display:flex;flex-direction:column;gap:7px;flex:1;min-height:0}
+.st{display:flex;align-items:center;gap:12px;background:#0a4a85;border:3px solid transparent;border-radius:10px;padding:8px 12px;cursor:pointer;color:#fff;text-align:left;font-size:18px;font-weight:bold;width:100%}
+.st .n{flex:0 0 38px;height:38px;border-radius:50%;background:#ffd707;color:#003566;display:flex;align-items:center;justify-content:center;font-size:20px}
+.st small{display:block;font-weight:normal;font-size:13px;color:#dddedf}
+.st.sel{border-color:#ffd707}
+.st.ok{background:#1b7a3a}
+.st.ok .n{background:#fff;color:#1b7a3a}
+.st.lock{opacity:.5;cursor:not-allowed}
+.center .box{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;min-height:0}
+.center h2{margin:0;font-size:30px;color:#003566;text-align:center}
+.center .prompt{font-size:19px;text-align:center;color:#222;max-width:600px}
+.disp{display:flex;gap:10px;justify-content:center}
+.cell{width:78px;height:96px;border:4px solid #003566;border-radius:10px;background:#f1f2f3;font-size:60px;font-weight:bold;color:#003566;display:flex;align-items:center;justify-content:center}
+.disp.shake{animation:sh .4s}
+@keyframes sh{20%{transform:translateX(-12px)}40%{transform:translateX(12px)}60%{transform:translateX(-8px)}80%{transform:translateX(8px)}}
+.msg{min-height:26px;font-size:18px;font-weight:bold;text-align:center}
+.msg.bad{color:#c8102e}.msg.good{color:#1b7a3a}
+.pad{display:grid;gap:8px;justify-content:center}
+.pad.d{grid-template-columns:repeat(3,92px)}
+.pad.l{grid-template-columns:repeat(9,58px)}
+.pad button{height:62px;font-size:28px;font-weight:bold;border:0;border-radius:10px;background:#003566;color:#fff;cursor:pointer}
+.pad.l button{height:50px;font-size:22px}
+.pad button:hover{background:#0a4a85}
+.pad button.ok{background:#1b7a3a}
+.pad button.cl{background:#575757;font-size:18px}
+.pad.l button.ok,.pad.l button.cl{grid-column:span 3;font-size:20px}
+.right .box{display:flex;flex-direction:column;min-height:0}
+.right h3{margin:0 0 8px;font-size:20px;color:#003566}
+.hintbtn{font-size:19px;font-weight:bold;border:0;border-radius:10px;padding:12px;background:#ffd707;color:#003566;cursor:pointer;width:100%}
+.hintbtn:disabled{opacity:.45;cursor:not-allowed}
+.conf{background:#fff3cd;border:2px solid #ffd707;border-radius:8px;padding:8px;font-size:15px;margin-top:8px}
+.conf button{font-size:15px;font-weight:bold;border:0;border-radius:6px;padding:7px 12px;margin:6px 6px 0 0;cursor:pointer}
+.hints{flex:1;min-height:0;overflow:auto;margin-top:10px;font-size:17px}
+.hints .h{background:#f1f2f3;border-left:6px solid #ffd707;border-radius:6px;padding:8px 10px;margin-bottom:8px}
+.hints .h b{color:#003566}
+.rules{font-size:15px;color:#575757}
+.reset{background:none;border:0;color:#dddedf;font-size:13px;text-decoration:underline;cursor:pointer;padding:0;text-align:left}
+.ov{position:absolute;inset:0;background:rgba(0,53,102,.97);display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
+.ov.on{display:flex}
+.ov .in{background:#fff;color:#222;border:5px solid #ffd707;border-radius:16px;padding:22px 30px;max-width:900px;max-height:100%;overflow:auto;text-align:center}
+.ov h1{margin:0 0 10px;color:#003566;font-size:36px}
+.ov p{font-size:20px;margin:8px 0}
+.ov .go{font-size:26px;font-weight:bold;border:0;border-radius:12px;padding:14px 32px;background:#ffd707;color:#003566;cursor:pointer;margin-top:10px}
+.ov select{font-size:20px;padding:6px}
+.ov.win .in{border-color:#1b7a3a}
+.ov.lose .in{border-color:#c8102e}
+.ov.lose h1{color:#c8102e}
+
+/* ============ MATERIEL ============ */
+.mat{padding:14px 20px;background:#f1f2f3}
+.tools{max-width:210mm;margin:0 auto 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.tools button{font-size:15px;font-weight:bold;border:0;border-radius:6px;padding:9px 16px;cursor:pointer;background:#ffd707;color:#003566}
+.tools span{font-size:13px;color:#575757}
+.page{width:210mm;height:296mm;padding:8mm;background:#fff;margin:0 auto 16px;box-shadow:0 2px 8px rgba(0,0,0,.3);display:flex;flex-direction:column;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ph{flex:0 0 auto;background:#003566;color:#fff;border-bottom:1.5mm solid #ffd707;padding:2mm 4mm;margin-bottom:3mm;display:flex;justify-content:space-between;align-items:center;gap:4mm}
+.ph b{font-size:14pt}
+.ph span{font-size:9pt;color:#dddedf;text-align:right}
+.pinfo{flex:0 0 auto;font-size:11pt;margin:0 0 3mm}
+.grid{display:grid;gap:2.5mm;flex:1;min-height:0}
+.g2x4{grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr)}
+.g2x3{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr)}
+.card{border:.4mm dashed #575757;border-radius:2mm;padding:3mm;display:flex;flex-direction:column;gap:2mm;overflow:hidden;min-height:0;position:relative}
+.card .hd{flex:0 0 auto;background:#003566;color:#fff;font-weight:bold;font-size:11pt;padding:1.2mm 3mm;border-radius:1.5mm;display:flex;justify-content:space-between}
+.card .tx{font-size:14pt;line-height:1.3;min-height:0}
+.card .tx p{margin:0 0 1.5mm}
+.card .cst{font-size:13pt;background:#ffd707;color:#003566;padding:1.5mm 2.5mm;border-radius:1.5mm;font-weight:normal}
+.card .big{font-size:26pt;font-weight:bold;color:#003566;line-height:1.1}
+.card .let{position:absolute;right:3mm;bottom:2mm;width:11mm;height:11mm;border-radius:50%;border:.5mm solid #003566;color:#003566;font-weight:bold;font-size:16pt;display:flex;align-items:center;justify-content:center;background:#fff}
+.card.rule{background:#f1f2f3;border-style:solid}
+.card.sz{border-style:solid}
+.ico{font-size:22pt;line-height:1.3}
+.lines{font-size:12pt}
+.ln{display:inline-block;border-bottom:.4mm solid #222;min-width:18mm;height:6mm;vertical-align:bottom;margin:0 1mm}
+.bx{display:inline-block;width:6mm;height:6mm;border:.5mm solid #003566;vertical-align:middle;margin:0 1mm}
+table.t{border-collapse:collapse;width:100%;font-size:11pt}
+table.t th,table.t td{border:.3mm solid #575757;padding:1.2mm 2mm;text-align:left;vertical-align:middle}
+table.t th{background:#dddedf;color:#003566}
+.etq{display:grid;grid-template-columns:repeat(5,1fr);gap:2.5mm;flex:0 0 auto;margin-bottom:3mm}
+.etq div{border:.4mm dashed #575757;height:17mm;display:flex;align-items:center;justify-content:center;font-size:22pt;font-weight:bold;color:#003566;border-radius:2mm}
+.sec{flex:0 0 auto;margin-bottom:3mm}
+.sec h4{margin:0 0 1.5mm;font-size:12pt;color:#003566}
+.panne{display:grid;grid-template-columns:1fr 1fr;gap:3mm;flex:1;min-height:0}
+.panne .tx{font-size:11.5pt}
+.panne .cst{padding:1mm 2mm}
+.panne ul{margin:0;padding-left:5mm;font-size:11.5pt}
+.panne li{margin-bottom:1.2mm}
+
+/* ============ GUIDE ============ */
+.guide{max-width:1100px;margin:0 auto;padding:14px 20px 30px}
+.guide h2{color:#003566;border-bottom:4px solid #ffd707;padding-bottom:4px;margin:26px 0 10px;font-size:22px}
+.guide h3{color:#003566;margin:16px 0 6px;font-size:17px}
+.guide p,.guide li{font-size:15px}
+.guide table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+.guide th,.guide td{border:1px solid #575757;padding:5px 8px;text-align:left;vertical-align:top}
+.guide th{background:#003566;color:#fff}
+.guide tr:nth-child(even) td{background:#f1f2f3}
+.guide .sol{background:#fff;border-left:6px solid #ffd707;padding:8px 14px;margin:8px 0;border-radius:6px}
+.guide .code{font-family:Verdana,Geneva,sans-serif;font-weight:bold;background:#003566;color:#ffd707;padding:2px 8px;border-radius:5px}
+.guide .doute{background:#fff3cd;border-left:6px solid #c8102e;padding:8px 14px;border-radius:6px}
+
+@media (max-width:1300px){.game{grid-template-columns:270px 1fr 270px;gap:10px;padding:10px}.timer .t{font-size:52px}.st{font-size:14px;padding:6px 8px}.st .n{flex-basis:30px;height:30px;font-size:16px}.cell{width:60px;height:76px;font-size:44px}.pad.d{grid-template-columns:repeat(3,70px)}.pad.l{grid-template-columns:repeat(9,40px)}.pad.l button{font-size:16px}.center h2{font-size:22px}.center .prompt{font-size:16px}.hints,.right h3{font-size:14px}.hintbtn{font-size:15px}}
+@page{size:A4 portrait;margin:0}
+@media print{
+ body{background:#fff}
+ .np,.tabs,.banner,.tools{display:none!important}
+ .tabsec{display:none!important}
+ .tabsec.on{display:block!important}
+ .mat{padding:0;background:#fff}
+ .page{margin:0;box-shadow:none;break-after:page;page-break-after:always}
+ .page:last-child{break-after:auto;page-break-after:auto}
+ #tab-jeu.on{display:none!important}
+ .guide{padding:12mm;max-width:none}
+}
+</style>
+</head>
+<body>
+<div class="banner np">Le chantier consigné<small>Escape game mélange · 1 h · énigmes sur table + cadenas à code à l'écran</small></div>
+<nav class="tabs np" id="tabs">
+ <button data-t="jeu" class="on">Écran de jeu</button>
+ <button data-t="mat">Matériel à imprimer</button>
+ <button data-t="guide">Guide formateur</button>
+</nav>
+
+<!-- ================= ECRAN DE JEU ================= -->
+<section class="tabsec on" id="tab-jeu">
+<div class="game" id="game">
+ <div class="col">
+  <div class="box timer" id="timerbox"><div class="lab">TEMPS RESTANT</div><div class="t" id="tm">60:00</div><div class="pen" id="pen"></div></div>
+  <div class="steps" id="steps"></div>
+  <button class="reset" id="reset">Réinitialiser la partie (formateur)</button>
+ </div>
+ <div class="col center">
+  <div class="box">
+   <h2 id="stTitle"></h2>
+   <div class="prompt" id="stPrompt"></div>
+   <div class="disp" id="disp"></div>
+   <div class="msg" id="msg"></div>
+   <div class="pad d" id="pad"></div>
+  </div>
+ </div>
+ <div class="col right">
+  <div class="box" style="flex:1">
+   <h3>Besoin d'aide ?</h3>
+   <button class="hintbtn" id="hintBtn">Demander un indice</button>
+   <div id="conf"></div>
+   <div class="hints" id="hints"></div>
+  </div>
+  <div class="box rules" id="rules"></div>
+ </div>
+ <div class="ov on" id="ovStart"><div class="in">
+  <h1>Le chantier consigné</h1>
+  <p>Le chef a <b>cadenassé</b> le tableau.</p>
+  <p>Il donne le code à l'équipe qui prouve ses compétences.</p>
+  <p>5 enveloppes à résoudre, puis le <b>cadenas final</b>.</p>
+  <p>Temps du jeu :
+   <select id="dur"><option value="60" selected>60 min</option><option value="50">50 min</option><option value="45">45 min</option></select></p>
+  <button class="go" id="goBtn">Démarrer le chrono</button>
+ </div></div>
+ <div class="ov win" id="ovWin"><div class="in">
+  <h1>Cadenas ouvert !</h1>
+  <p>Le tableau est <b>consigné</b> en sécurité.</p>
+  <p id="winInfo"></p>
+  <p>Appelle le formateur pour le débrief.</p>
+ </div></div>
+ <div class="ov lose" id="ovLose"><div class="in">
+  <h1>Temps écoulé</h1>
+  <p>Le cadenas reste fermé.</p>
+  <p>Appelle le formateur pour le débrief.</p>
+ </div></div>
+</div>
+</section>
+
+<!-- ================= MATERIEL ================= -->
+<section class="tabsec" id="tab-mat">
+<div class="mat">
+ <div class="tools np"><button onclick="window.print()">Imprimer le matériel</button>
+ <span>8 pages A4 portrait, 1 jeu par équipe. Traits de coupe en pointillés. Imprimer en couleur (jaune et bleu).</span></div>
+ <div id="pages"></div>
+</div>
+</section>
+
+<!-- ================= GUIDE ================= -->
+<section class="tabsec" id="tab-guide">
+<div class="guide">
+
+<h2>1. Fiche d'identité</h2>
+<table>
+<tr><th style="width:24%">Nom</th><td>Le chantier consigné (escape game mélange : cartes sur table, sac de câbles, cadenas à code à l'écran)</td></tr>
+<tr><th>Public</th><td>Apprentis électriciens débutants. Groupe de 12 à 16 : 3 à 4 équipes de 4. Beaucoup de DYS : phrases courtes, Verdana, gros caractères.</td></tr>
+<tr><th>Durée</th><td>1 h : compte à rebours de 60 min (liste 50 ou 45 min sur l'écran de départ si tu veux garder 5 à 10 min de brief et de débrief dans l'heure).</td></tr>
+
+<tr><th>Cours mobilisés</th><td>1 EPI et risques · 4 SA et SAT · 5 DA · 6 VV et double VV · 7 permutateur · 10 conducteurs et câbles · 12 grandeurs et unités.</td></tr>
+<tr><th>Mode projection</th><td>Ouvre le fichier avec <span class="code">#jeu</span> à la fin de l'adresse : seul l'écran de jeu s'affiche (sans onglets ni guide). Les apprentis ne voient pas les solutions. Ne rafraîchis pas : la partie est mémorisée dans le navigateur, mais « Réinitialiser » la remet à zéro.</td></tr>
+<tr><th>Écrans</th><td>Idéal : 1 PC par équipe. Si un seul écran projeté : une seule partie, toute la classe coopère (en équipes qui se passent le clavier).</td></tr>
+</table>
+
+<h2>2. Matériel à préparer</h2>
+<table>
+<tr><th>Quoi</th><th>Quantité</th><th>Détail</th></tr>
+<tr><td>Dossier à imprimer (onglet Matériel)</td><td>1 jeu par équipe</td><td>8 pages A4 couleur. Découper les cartes. Ranger : page 0 (mission) sur le dessus, puis 5 enveloppes numérotées 1 à 5 et l'enveloppe 6 (coffre final).</td></tr>
+<tr><td>Enveloppes</td><td>6 par équipe</td><td>Enveloppe 1 : pages 1 et 2 (situations + EPI). 2 : page 3. 3 : page 4 + le sac. 4 : page 5. 5 : page 6. 6 : page 7 (à ne donner qu'à la fin).</td></tr>
+<tr><td>Sac de câbles</td><td>1 par équipe, 5 échantillons</td><td>Voir tableau ci-dessous. Longueur 20 à 30 cm. Coller une étiquette n° 1 à 5 (page 4) sur chaque échantillon.</td></tr>
+<tr><td>Crayons, ciseaux</td><td>1 jeu par équipe</td><td>Les apprentis découpent eux-mêmes ou toi à l'avance (gain de 5 min).</td></tr>
+<tr><td>PC avec le fichier</td><td>1 par équipe</td><td>Chrome ou Edge. Pas d'Internet nécessaire.</td></tr>
+</table>
+<h3>Contenu du sac de câbles (échantillons exacts à respecter)</h3>
+<table>
+<tr><th>Étiquette</th><th>Désignation</th><th>Type</th><th>Conducteurs</th></tr>
+<tr><td>1</td><td>H07V-K 2,5 mm² (fil souple)</td><td>Fil</td><td>1</td></tr>
+<tr><td>2</td><td>U-1000 R2V 3G1,5</td><td>Câble rigide</td><td>3</td></tr>
+<tr><td>3</td><td>H07RN-F 3G2,5</td><td>Câble souple</td><td>3</td></tr>
+<tr><td>4</td><td>H07V-U 1,5 mm² (fil rigide massif)</td><td>Fil</td><td>1</td></tr>
+<tr><td>5</td><td>U-1000 R2V 3G2,5</td><td>Câble rigide</td><td>3</td></tr>
+</table>
+<p class="doute"><b>À vérifier :</b> la désignation doit être lisible sur la gaine. Si tu n'as pas un échantillon, remplace-le par un équivalent <b>et recalcule</b> la règle de l'enveloppe 3 (voir solutions). Les fils nus n'ont pas toujours de marquage : écris la désignation au feutre sur un ruban.</p>
+
+<h2>3. Déroulé minute par minute</h2>
+<table>
+<tr><th style="width:14%">Minute</th><th>Quoi</th></tr>
+<tr><td>Avant (5 min)</td><td>Équipes de 4. Rôles : <b>lecteur</b>, <b>manipulateur</b>, <b>secrétaire</b>, <b>chef du temps</b> (les rôles tournent à chaque enveloppe). Lire la page 0 à voix haute. Distribuer les enveloppes 1 à 5 fermées.</td></tr>
+<tr><td>0 – 9</td><td>Énigme 1 EPI. Circule : vérifie que chaque équipe nomme la partie du corps avant de choisir la carte.</td></tr>
+<tr><td>9 – 18</td><td>Énigme 2 Consignation. Les 8 cartes sur la table. Point d'attention : l'intrus « tournevis testeur » (voir sources).</td></tr>
+<tr><td>18 – 30</td><td>Énigme 3 Sac de câbles. La plus longue : manipuler, lire le marquage, remplir la fiche.</td></tr>
+<tr><td>30 – 40</td><td>Énigme 4 Grandeurs. Les 4 calculs, tension 230 V. Calculatrice autorisée.</td></tr>
+<tr><td>40 – 50</td><td>Énigme 5 Pannes. 3 pannes en texte. Insiste : on lit tous les constats avant de choisir.</td></tr>
+<tr><td>50 – 57</td><td>Finale : remettre l'enveloppe 6. Les 4 lettres donnent l'ordre, la grille convertit, le cadenas s'ouvre.</td></tr>
+<tr><td>57 – 60</td><td>Marge (équipes en retard, indices). Le chrono s'arrête à 0.</td></tr>
+<tr><td>Après (10 min)</td><td>Débrief : l'ordre de la consignation et pourquoi le tournevis testeur n'est pas un VAT ; une panne choisie par équipe ; un calcul corrigé au tableau.</td></tr>
+</table>
+<p>Durée par énigme estimée à partir du contenu : <b>à tester avec un vrai groupe</b>, la répartition peut bouger de 2 à 3 min.</p>
+
+<h2>4. Codes et solutions</h2>
+<table>
+<tr><th>Étape (écran)</th><th>Réponse à saisir</th><th>Comment</th></tr>
+<tr><td>1 EPI</td><td><span class="code">6</span></td><td>4 + 3 + 6 + 5 + 7 + 1 = 26, chiffre des unités</td></tr>
+<tr><td>2 Consignation</td><td><span class="code">GPEC</span></td><td>Lettres des 4 bonnes cartes, dans l'ordre des étapes</td></tr>
+<tr><td>3 Câbles</td><td><span class="code">7</span></td><td>(1 + 3 + 5) − 2 fils = 7</td></tr>
+<tr><td>4 Grandeurs</td><td><span class="code">4</span></td><td>A + B + C − D = 5 + 3 + 2 − 6</td></tr>
+<tr><td>5 Pannes</td><td><span class="code">9</span></td><td>2 + 4 + 3</td></tr>
+<tr><td><b>6 Cadenas final</b></td><td><span class="code">3416</span></td><td>Ordre GPEC = Grandeurs, Pannes, EPI, Câbles. Résultats 4, 9, 6, 7. Grille : 4→3, 9→4, 6→1, 7→6.</td></tr>
+</table>
+<p>Grille de décodage (page 7) : 0→5, 1→2, 2→8, 3→0, 4→3, 5→9, 6→1, 7→6, 8→7, 9→4. C'est un pur jeu de substitution, sans valeur normative.</p>
+
+<h2>5. Solutions détaillées</h2>
+<h3>Enveloppe 1 : EPI</h3>
+<div class="sol">
+<table>
+<tr><th>Situation</th><th>EPI</th><th>Valeur</th><th>Source</th></tr>
+<tr><td>1 tête, chute d'outil</td><td>Casque de chantier</td><td>4</td><td>Cours 1 : chutes d'objets</td></tr>
+<tr><td>2 oreilles, perforateur</td><td>Casque anti-bruit</td><td>1</td><td>Cours 1 : protection auditive</td></tr>
+<tr><td>3 mains, pièce sous tension</td><td>Gants isolants</td><td>6</td><td>Cours 1 : isolation des mains</td></tr>
+<tr><td>4 yeux, flash de l'arc</td><td>Lunettes de protection</td><td>3</td><td>Cours 1 : projections, arcs ; flash brûle la rétine</td></tr>
+<tr><td>5 corps, métal en fusion</td><td>Vêtements non inflammables</td><td>7</td><td>Cours 1 : arcs, projections</td></tr>
+<tr><td>6 pieds, écrasement</td><td>Chaussures de sécurité isolantes</td><td>5</td><td>Cours 1 : écrasement + isolation</td></tr>
+<tr><td colspan="2"><b>Carte intruse : tapis isolant (valeur 9)</b></td><td>–</td><td>Aucune situation ne parle du sol. Avec le tapis, on trouve 35 : chiffre 5, donc faux.</td></tr>
+</table>
+Chaque constat nomme <b>une seule</b> partie du corps : une seule réponse possible.
+</div>
+<h3>Enveloppe 2 : Consignation</h3>
+<div class="sol">
+Ordre : <b>1 Séparer</b> (lettre G) → <b>2 Condamner</b> (P) → <b>3 Identifier</b> (E) → <b>4 VAT</b> (C). Mot : <span class="code">GPEC</span>.<br>
+Intruses : « Je câble tout de suite » (R), « tournevis testeur » (T), « remets sous tension pour voir » (M), « enlève la pancarte et le cadenas » (K). Aucun n'est une étape de la consignation.
+</div>
+<h3>Enveloppe 3 : Sac de câbles</h3>
+<div class="sol">
+Ordre 1 (fil souple pour un tableau) → n° 1 (H07V-K). Ordre 2 (câble souple de chantier) → n° 3 (H07RN-F). Ordre 3 (câble rigide en apparent, circuit prises, 2,5 mm²) → n° 5 (U-1000 R2V 3G2,5).<br>
+Somme = 1 + 3 + 5 = 9. Fils dans le sac : n° 1 et n° 4 = 2. Résultat = 9 − 2 = <b>7</b>.<br>
+Sources : tableau « Conducteurs et câbles à connaître » et « Quelle section pour quel circuit » du cours 10 (prise de courant 2,5 mm², éclairage 1,5 mm²).
+</div>
+<h3>Enveloppe 4 : Grandeurs</h3>
+<div class="sol">
+A : I = P ÷ U = 1 150 ÷ 230 = <b>5 A</b>. B : E = 2 kW × 1,5 h = <b>3 kWh</b>. C : I = 460 ÷ 230 = <b>2 A</b>. D : I = 2 300 ÷ 230 = 10 A ; reste = 16 − 10 = <b>6 A</b>.<br>
+Résultat = A + B + C − D = 5 + 3 + 2 − 6 = <b>4</b>.<br>
+Source : cours 12 (P = U × I ; E = P × t, t en heures ; exemple radiateur 2 300 W sous 230 V = 10 A, inférieur à 16 A).
+</div>
+<h3>Enveloppe 5 : Pannes</h3>
+<div class="sol">
+<b>Panne 1 (simple allumage) : n° 2, neutre coupé.</b> La lampe marche ailleurs (n° 3 éliminé). 230 V arrive sur le retour côté lampe : disjoncteur (1), interrupteur (4) et retour (5) sont bons.<br>
+<b>Panne 2 (va-et-vient) : n° 4, une navette coupée.</b> Disjoncteur enclenché (1 éliminé), lampe bonne (2), allumage normal dans une position : neutre (3) et retour (5) sont bons. Une navette coupée = 1 position sur 4 au lieu de 2.<br>
+<b>Panne 3 (permutateur) : n° 3, les navettes ne passent pas par le permutateur.</b> La lampe s'allume (1, 2, 5 éliminés). Chaque va-et-vient change toujours l'état de la lampe : aucune navette coupée (4). Le permutateur marche seul, mais ne change rien : il est court-circuité, les navettes vont directement d'un va-et-vient à l'autre.<br>
+Somme = 2 + 4 + 3 = <b>9</b>. Sources : cours 4, 6, 7 (chemin du courant, piège « neutre coupé » du cours 1).
+</div>
+<h3>Enveloppe 6 : Finale</h3>
+<div class="sol">Voir tableau du 4. Si l'équipe se trompe d'ordre, le code est faux : pénalité de 1 min.</div>
+
+<h2>6. Indices et pénalités</h2>
+<table>
+<tr><th>Cas</th><th>Pénalité (temps retiré du chrono)</th></tr>
+<tr><td>Indice niveau 1 (une aide)</td><td>2 min</td></tr>
+<tr><td>Indice niveau 2 (une aide plus forte)</td><td>4 min</td></tr>
+<tr><td>Mauvaise réponse sur l'écran (étapes 1 à 5)</td><td>30 s</td></tr>
+<tr><td>Mauvais code final</td><td>1 min</td></tr>
+</table>
+<p>Textes des indices (aussi affichés à l'écran) :</p>
+<table>
+<tr><th>Énigme</th><th>Indice 1</th><th>Indice 2</th></tr>
+<tr><td>1 EPI</td><td>Chaque constat nomme une partie du corps. Cherche l'EPI qui la protège.</td><td>La carte « Tapis isolant » ne sert pas. Additionne les 6 autres valeurs.</td></tr>
+<tr><td>2 Consignation</td><td>4 cartes ne sont pas des étapes de consignation. Écarte-les d'abord.</td><td>La 1re étape coupe les sources. La dernière vérifie l'absence de tension.</td></tr>
+<tr><td>3 Câbles</td><td>Un fil n'a pas de gaine. Un câble en a une. Utilise le décodeur.</td><td>Les ordres de chantier se trouvent dans le tableau « Utilisation ».</td></tr>
+<tr><td>4 Grandeurs</td><td>Convertis d'abord : kW en W, minutes en heures.</td><td>I = P ÷ U. E = P × t. 1 h 30 = 1,5 h.</td></tr>
+<tr><td>5 Pannes</td><td>Lis tous les constats. Barre chaque suspect éliminé.</td><td>Panne 1 : la phase arrive à la lampe. Panne 3 : le « clac » prouve que la commande marche.</td></tr>
+<tr><td>6 Cadenas</td><td>Les lettres donnent l'ordre des cases. Chaque lettre est l'initiale d'un thème.</td><td>Case 1 Grandeurs, case 2 Pannes, case 3 EPI, case 4 Câbles. Utilise la grille.</td></tr>
+</table>
+
+<h2>7. Sources</h2>
+<table>
+<tr><th style="width:34%">Point</th><th>Source</th></tr>
+<tr><td>Étapes de la consignation électrique et leur ordre</td><td><b>INRS ED 6109 « Consignations et déconsignations »</b>, § 5.1 : séparation (opération 1), condamnation (2), identification (3), VAT (4), mise à la terre et en court-circuit (5), « à appliquer dans l'ordre spécifié ». Fichier : <i>Bibliotheque electricite\_textes_extraits\01_Securite_habilitation\INRS ED 6109 - Consignations et deconsignations.txt</i>. Le cours 1 retient les 4 premières étapes.</td></tr>
+<tr><td>VAT sur chaque conducteur, neutre compris</td><td>INRS ED 6109, § 5.1, rubrique Vérification.</td></tr>
+<tr><td>Tournevis testeur et voltmètre ne sont pas des VAT</td><td>INRS ED 6109, § 5.1 (nota, p. 15) ; cours 1 (« Vérifier l'absence de tension »).</td></tr>
+<tr><td>Condamnation = blocage mécanique (cadenas) + pancarte</td><td>INRS ED 6109, § 5.1 ; cours 1.</td></tr>
+<tr><td>EPI et rôles, risques, neutre coupé</td><td>Cours 1, fiche de synthèse.</td></tr>
+<tr><td>Désignations, âmes, utilisations, sections</td><td>Cours 10, fiche de synthèse.</td></tr>
+<tr><td>Formules, 230 V, conversions, exemple 2 300 W / 16 A</td><td>Cours 12, fiche de synthèse.</td></tr>
+<tr><td>SA, VV, permutateur : chemin du courant, navettes</td><td>Cours 4, 6, 7, fiches de synthèse.</td></tr>
+</table>
+
+<h2>8. Points à faire relire (je ne suis pas sûr)</h2>
+<div class="doute">
+<ul>
+<li><b>Mise à la terre et en court-circuit</b> : 5e opération de l'INRS, non retenue car pas toujours requise en basse tension (renvoi à la NF C 18-510, que je n'ai pas). À voir si tu l'ajoutes au cours.</li>
+<li><b>Place de l'identification</b> : conforme au cours 1 et à l'INRS (3e opération). L'INRS dit aussi que l'équipement est « préalablement identifié » : un apprenti peut en débattre. Le trancher en débrief.</li>
+<li><b>Échantillons de câbles</b> : liste à confirmer avec ton stock. Marquage lisible obligatoire.</li>
+<li><b>Pannes</b> : relire pour la cohérence avec tes schémas du cours (surtout la panne 3 du permutateur).</li>
+<li><b>Niveau et durée</b> : jamais testés avec un groupe. Possible que l'énigme 3 déborde.</li>
+<li><b>Pénalités et substitution de la finale</b> : choix de jeu, à ajuster.</li>
+<li><b>Sécurité de l'écran</b> : les réponses sont dans le fichier (codées simplement). Un curieux pourrait les lire : utilise le mode projection.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<script>
+/* ---------- utilitaires ---------- */
+function R(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/!!(.+?)!!/g,'<span class="red">$1</span>');}
+function H(s){var h=5381;for(var i=0;i<s.length;i++){h=(((h*33)>>>0)^s.charCodeAt(i))>>>0;}return h.toString(36);}
+function $(id){return document.getElementById(id);}
+
+/* ---------- onglets ---------- */
+var tabBtns=document.querySelectorAll("#tabs button");
+function showTab(t){
+ ["jeu","mat","guide"].forEach(function(x){$("tab-"+x).classList.toggle("on",x===t);});
+ for(var i=0;i<tabBtns.length;i++)tabBtns[i].classList.toggle("on",tabBtns[i].getAttribute("data-t")===t);
+}
+for(var i=0;i<tabBtns.length;i++)tabBtns[i].onclick=function(){showTab(this.getAttribute("data-t"));};
+if(location.hash==="#jeu"){document.body.classList.add("proj");showTab("jeu");}
+
+/* ---------- ECRAN DE JEU ---------- */
+var STEPS=[
+ {t:"Énigme 1 · EPI",s:"Enveloppe 1",type:"d",len:1,p:"Entre le chiffre des unités de ta somme.",k:"1lwnulx",
+  h:["Chaque constat nomme une partie du corps. Cherche l'EPI qui la protège.","La carte « Tapis isolant » ne sert pas. Additionne les 6 autres valeurs."]},
+ {t:"Énigme 2 · Consignation",s:"Enveloppe 2",type:"l",len:4,p:"Entre les 4 lettres dans l'ordre des étapes.",k:"l7f28h",
+  h:["4 cartes ne sont pas des étapes de consignation. Écarte-les d'abord.","La 1re étape coupe les sources. La dernière vérifie l'absence de tension."]},
+ {t:"Énigme 3 · Sac de câbles",s:"Enveloppe 3",type:"d",len:1,p:"Entre le résultat de ta fiche.",k:"1lwnw6u",
+  h:["Un fil n'a pas de gaine. Un câble en a une. Utilise le décodeur.","Les ordres de chantier se trouvent dans le tableau « Utilisation »."]},
+ {t:"Énigme 4 · Grandeurs",s:"Enveloppe 4",type:"d",len:1,p:"Entre le résultat de A + B + C − D.",k:"1lwnvhu",
+  h:["Convertis d'abord : kW en W, minutes en heures.","I = P ÷ U. E = P × t. 1 h 30 = 1,5 h."]},
+ {t:"Énigme 5 · Montage en panne",s:"Enveloppe 5",type:"d",len:1,p:"Entre la somme des 3 numéros de suspects.",k:"1lwnxz2",
+  h:["Lis tous les constats. Barre chaque suspect éliminé.","Panne 1 : la phase arrive à la lampe. Panne 3 : le « clac » prouve que la commande marche."]},
+ {t:"Cadenas final",s:"Enveloppe 6",type:"d",len:4,p:"Entre les 4 chiffres du coffre.",k:"ns5dqc",
+  h:["Les lettres donnent l'ordre des cases. Chaque lettre est l'initiale d'un thème.","Case 1 Grandeurs, case 2 Pannes, case 3 EPI, case 4 Câbles. Utilise la grille."]}
+];
+var KEY="chantier-consigne-v7";
+var ST=null,cur=0,buf="",tick=null,pendingHint=false;
+function load(){try{var s=localStorage.getItem(KEY);if(s)ST=JSON.parse(s);}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
+function fresh(dur){return {end:Date.now()+dur*60000,pen:0,err:0,done:[0,0,0,0,0,0],hints:[0,0,0,0,0,0],over:0};}
+function fmt(ms){if(ms<0)ms=0;var s=Math.ceil(ms/1000);var m=Math.floor(s/60);s=s%60;return (m<10?"0":"")+m+":"+(s<10?"0":"")+s;}
+function penalty(sec,why){ST.end-=sec*1000;ST.pen+=sec;save();}
+function renderSteps(){
+ var box=$("steps");box.innerHTML="";
+ STEPS.forEach(function(s,i){
+  var b=document.createElement("button");
+  var locked=(i===5&&!allFive());
+  b.className="st"+(ST.done[i]?" ok":"")+(i===cur?" sel":"")+(locked?" lock":"");
+  b.innerHTML='<span class="n">'+(ST.done[i]?"✓":(i===5?"🔒":(i+1)))+'</span><span>'+R(s.t)+'<small>'+(ST.done[i]?"Validé":s.s)+'</small></span>';
+  b.onclick=function(){if(locked)return;cur=i;buf="";pendingHint=false;renderAll();};
+  box.appendChild(b);
+ });
+}
+function allFive(){for(var i=0;i<5;i++)if(!ST.done[i])return false;return true;}
+function renderCenter(){
+ var s=STEPS[cur];
+ $("stTitle").textContent=s.t;
+ $("stPrompt").textContent=ST.done[cur]?"Étape validée.":s.p;
+ var d=$("disp");d.innerHTML="";
+ for(var i=0;i<s.len;i++){var c=document.createElement("div");c.className="cell";c.textContent=buf.charAt(i)||"";d.appendChild(c);}
+ var pad=$("pad");pad.innerHTML="";pad.className="pad "+(s.type==="l"?"l":"d");
+ if(ST.done[cur]){return;}
+ var keys=[];
+ if(s.type==="l"){for(var k=65;k<91;k++)keys.push([String.fromCharCode(k),String.fromCharCode(k),""]);keys.push(["Effacer","CLR","cl"]);keys.push(["OK","OK","ok"]);}
+ else{["1","2","3","4","5","6","7","8","9"].forEach(function(x){keys.push([x,x,""]);});keys.push(["Effacer","CLR","cl"]);keys.push(["0","0",""]);keys.push(["OK","OK","ok"]);}
+ keys.forEach(function(k){var b=document.createElement("button");b.textContent=k[0];b.className=k[2];b.onclick=function(){press(k[1]);};pad.appendChild(b);});
+}
+function renderHints(){
+ var h=$("hints");h.innerHTML="";
+ var s=STEPS[cur],lv=ST.hints[cur];
+ for(var i=0;i<lv;i++){var d=document.createElement("div");d.className="h";d.innerHTML="<b>Indice "+(i+1)+" :</b> "+R(s.h[i]);h.appendChild(d);}
+ if(!lv){var e=document.createElement("div");e.className="rules";e.textContent="Aucun indice demandé pour cette étape.";h.appendChild(e);}
+ var btn=$("hintBtn");
+ btn.disabled=(lv>=2||!!ST.done[cur]||!!ST.over);
+ btn.textContent=lv>=2?"Plus d'indice":"Indice "+(lv+1)+" (−"+(lv===0?2:4)+" min)";
+ var c=$("conf");c.innerHTML="";
+ if(pendingHint&&!btn.disabled){
+  var cost=lv===0?2:4;
+  c.innerHTML='<div class="conf">Cet indice retire <b>'+cost+' min</b>. Tu confirmes ?<br><button id="cy" style="background:#003566;color:#fff">Oui</button><button id="cn" style="background:#dddedf">Non</button></div>';
+  $("cy").onclick=function(){penalty(cost*60);ST.hints[cur]++;pendingHint=false;save();renderAll();updateTimer();};
+  $("cn").onclick=function(){pendingHint=false;renderHints();};
+ }
+}
+$("hintBtn").onclick=function(){pendingHint=true;renderHints();};
+function renderRules(){
+ $("rules").innerHTML="<b>Règles</b><br>Mauvaise réponse : −30 s. Mauvais code final : −1 min. Les indices coûtent du temps.";
+}
+function setMsg(t,c){var m=$("msg");m.textContent=t;m.className="msg "+(c||"");}
+function press(k){
+ if(ST.over)return;
+ var s=STEPS[cur];
+ if(k==="CLR"){buf=buf.slice(0,-1);setMsg("");renderCenter();return;}
+ if(k==="OK"){
+  if(buf.length<s.len){setMsg("Il manque des caractères.","bad");return;}
+  if(H("cc7:"+(cur+1)+":"+buf)===s.k){
+   ST.done[cur]=1;save();buf="";setMsg("Bravo ! Étape validée.","good");
+   if(cur===5){win();return;}
+   var nx=-1;for(var i=0;i<6;i++){if(!ST.done[i]&&!(i===5&&!allFive())){nx=i;break;}}
+   if(nx>=0)cur=nx;
+   renderAll();setMsg("Bravo ! Étape validée. Ouvre l'enveloppe suivante.","good");
+  }else{
+   var sec=(cur===5)?60:30;penalty(sec);ST.err++;save();
+   var d=$("disp");d.classList.remove("shake");void d.offsetWidth;d.classList.add("shake");
+   buf="";renderCenter();setMsg("Faux. −"+(sec===60?"1 min":"30 s")+". Relis ta fiche.","bad");updateTimer();
+  }
+  return;
+ }
+ if(buf.length<s.len){buf+=k;renderCenter();setMsg("");}
+}
+document.addEventListener("keydown",function(e){
+ if(!ST||$("ovStart").classList.contains("on")||ST.over)return;
+ if(!$("tab-jeu").classList.contains("on"))return;
+ var s=STEPS[cur];if(ST.done[cur])return;
+ if(e.key==="Backspace"){press("CLR");}
+ else if(e.key==="Enter"){press("OK");}
+ else if(s.type==="d"&&/^[0-9]$/.test(e.key)){press(e.key);}
+ else if(s.type==="l"&&/^[a-zA-Z]$/.test(e.key)){press(e.key.toUpperCase());}
+});
+function renderAll(){renderSteps();renderCenter();renderHints();renderRules();}
+function updateTimer(){
+ if(!ST)return;
+ var left=ST.end-Date.now();
+ $("tm").textContent=fmt(left);
+ $("timerbox").classList.toggle("low",left<5*60000);
+ $("pen").textContent=ST.pen?("Pénalités : −"+Math.floor(ST.pen/60)+" min "+(ST.pen%60?(ST.pen%60)+" s":"")):"";
+ if(left<=0&&!ST.over&&!ST.done[5]){ST.over=1;save();$("ovLose").classList.add("on");}
+}
+function win(){
+ ST.over=2;save();
+ var left=Math.max(0,ST.end-Date.now());
+ $("winInfo").textContent="Temps restant : "+fmt(left)+". Pénalités : "+Math.floor(ST.pen/60)+" min "+(ST.pen%60)+" s.";
+ $("ovWin").classList.add("on");
+}
+function begin(){
+ $("ovStart").classList.remove("on");
+ if(!tick)tick=setInterval(updateTimer,250);
+ renderAll();updateTimer();
+}
+$("goBtn").onclick=function(){ST=fresh(parseInt($("dur").value,10));save();cur=0;buf="";begin();};
+$("reset").onclick=function(){
+ if(!confirm("Remettre la partie à zéro ?"))return;
+ try{localStorage.removeItem(KEY);}catch(e){}
+ location.reload();
+};
+load();
+if(ST){
+ $("ovLose").classList.remove("on");$("ovWin").classList.remove("on");
+ if(ST.over===2){begin();$("ovWin").classList.add("on");$("winInfo").textContent="Partie terminée.";}
+ else if(ST.over===1){begin();$("ovLose").classList.add("on");}
+ else{for(var q=0;q<6;q++){if(!ST.done[q]){cur=q;break;}}begin();}
+}else{ST=fresh(60);$("tm").textContent="60:00";renderAll();}
+$("dur").onchange=function(){$("tm").textContent=this.value+":00";};
+
+/* ---------- MATERIEL ---------- */
+function pg(title,info,body,note){
+ return '<div class="page"><div class="ph"><b>'+R(title)+'</b><span>'+R(info)+'</span></div>'+(note?'<div class="pinfo">'+R(note)+'</div>':'')+body+'</div>';
+}
+function card(hd,hdr,body,cls,extra){
+ return '<div class="card '+(cls||"")+'"><div class="hd"><span>'+R(hd)+'</span><span>'+R(hdr||"")+'</span></div><div class="tx">'+body+'</div>'+(extra||"")+'</div>';
+}
+var out="";
+
+/* page 0 : mission */
+out+=pg("Mission · Le chantier consigné","Dossier d'équipe · 1 par équipe",
+ '<div style="font-size:15pt;line-height:1.5">'+
+ '<p>Le chef de chantier a <b>cadenassé</b> le tableau.</p>'+
+ '<p>Il donne le code seulement à une équipe <b>compétente</b>.</p>'+
+ '<p>Vous avez <b>60 minutes</b> et 5 enveloppes.</p>'+
+ '<table class="t" style="font-size:13pt;margin:4mm 0"><tr><th>Enveloppe</th><th>Thème</th><th>Vous trouvez</th></tr>'+
+ '<tr><td>1</td><td>EPI</td><td>un chiffre</td></tr>'+
+ '<tr><td>2</td><td>Consignation</td><td>4 lettres</td></tr>'+
+ '<tr><td>3</td><td>Sac de câbles</td><td>un chiffre</td></tr>'+
+ '<tr><td>4</td><td>Grandeurs</td><td>un chiffre</td></tr>'+
+ '<tr><td>5</td><td>Montage en panne</td><td>un chiffre</td></tr>'+
+ '<tr><td>6</td><td>Coffre final</td><td>le code du cadenas</td></tr></table>'+
+ '<h4 style="color:#003566;margin:4mm 0 2mm;font-size:14pt">Règles</h4>'+
+ '<p>1. Entrez chaque résultat sur l\'écran. Il valide ou refuse.</p>'+
+ '<p>2. Ouvrez l\'enveloppe 6 seulement quand les 5 premières sont validées.</p>'+
+ '<p>3. Rôles : <b>lecteur</b>, <b>manipulateur</b>, <b>secrétaire</b>, <b>chef du temps</b>. Changez à chaque enveloppe.</p>'+
+ '<p>4. Un indice coûte du temps. Une erreur aussi.</p>'+
+ '<p class="red">5. Sécurité : on ne touche jamais une installation sous tension.</p>'+
+ '</div>');
+
+/* page 1 : situations EPI */
+var SIT=[
+ ["🏗️","Tu travailles sous un **échafaudage**.","Un collègue travaille au-dessus de toi.","Constat : ta **TÊTE** peut être touchée par un outil."],
+ ["🔊","Tu perces un mur en **béton**.","Le perforateur fait un bruit énorme.","Constat : tes **OREILLES** sont menacées."],
+ ["✋","Un habilité doit toucher une pièce **sous tension**.","Il n'a pas d'autre solution.","Constat : seules ses **MAINS** doivent être isolées."],
+ ["💥","Un **arc électrique** peut éclater.","Le flash est très violent.","Constat : tes **YEUX** peuvent être brûlés."],
+ ["🔥","Un arc peut projeter du **métal en fusion**.","Le tissu ne doit pas prendre feu.","Constat : ton **CORPS** peut brûler."],
+ ["📦","Tu déplaces une armoire électrique **lourde**.","Elle peut tomber.","Constat : tes **PIEDS** risquent l'écrasement."]
+];
+out+=pg("Enveloppe 1 · EPI · Cartes situation","Découper les 6 cartes",
+ '<div class="grid g2x3">'+SIT.map(function(s,i){
+  return card("SITUATION "+(i+1),"",'<div class="ico">'+s[0]+'</div><p>'+R(s[1])+'</p><p>'+R(s[2])+'</p><div class="cst">'+R(s[3])+'</div>',"sz");
+ }).join("")+'</div>',"Pour chaque situation, choisis UNE carte EPI (page suivante).");
+
+/* page 2 : cartes EPI */
+var EPI=[["Casque de chantier","Chutes d'objets",4],["Lunettes de protection","Projections, arcs",3],["Gants isolants","Isolation des mains",6],["Chaussures de sécurité isolantes","Écrasement + isolation",5],["Vêtements non inflammables","Arcs, projections",7],["Casque anti-bruit","Protection auditive",1],["Tapis isolant","Isolation par rapport au sol",9]];
+out+=pg("Enveloppe 1 · EPI · Cartes EPI","Découper les 8 cartes",
+ '<div class="grid g2x4">'+EPI.map(function(e){
+  return card("CARTE EPI","",'<p><b>'+R(e[0])+'</b></p><p>Rôle : '+R(e[1])+'</p><div class="big">Valeur : '+e[2]+'</div>',"sz");
+ }).join("")+
+ card("RÈGLE","",'<p>1 situation = 1 carte EPI.</p><p>Des cartes peuvent rester sans emploi.</p><p>Additionne les valeurs utilisées. Garde le chiffre des <b>unités</b>.</p>',"rule")+
+ '</div>');
+
+/* page 3 : consignation */
+var CONS=[
+ ["P","Je **bloque** l'appareil avec un cadenas. Je pose une pancarte."],
+ ["R","Je **câble** le nouvel appareil tout de suite."],
+ ["C","Je vérifie l'**absence de tension** sur chaque conducteur, neutre compris."],
+ ["T","Je teste avec un **tournevis testeur**. Ça suffit."],
+ ["G","Je coupe **toutes les sources** de tension."],
+ ["K","J'**enlève** la pancarte et le cadenas."],
+ ["E","Je vérifie sur place que c'est la **bonne installation**."],
+ ["M","Je **remets sous tension** pour voir si ça marche."]
+];
+out+=pg("Enveloppe 2 · Consignation","Découper les 8 cartes",
+ '<div class="grid g2x4">'+CONS.map(function(c,i){
+  return card("CARTE "+(i+1),"",'<p>'+R(c[1])+'</p>','sz','<div class="let">'+c[0]+'</div>');
+ }).join("")+'</div>',
+ "Tous les intrus ne sont pas des étapes. Remets les vraies étapes dans l'ordre. Écris leurs 4 lettres : ☐ ☐ ☐ ☐ (1re étape à gauche).");
+
+/* page 4 : cables */
+out+=pg("Enveloppe 3 · Le sac de câbles","1 sac de 5 échantillons par équipe",
+ '<div class="sec" style="font-size:10pt;color:#575757">Étiquettes à coller sur les échantillons (découper) :</div>'+
+ '<div class="etq"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div></div>'+
+ '<div class="sec"><h4>Carte décodeur (cours 10)</h4><table class="t">'+
+ '<tr><th style="width:22%">H07RN-F 3G2,5</th><td>H harmonisé · 07 = 450/750 V · R isolant caoutchouc · N gaine · F âme souple · 3G2,5 = 3 conducteurs dont PE, 2,5 mm²</td></tr>'+
+ '<tr><th>U-1000 R2V</th><td>U ancien code français · 1000 = 1000 V · R isolant PR · 2 gaine de protection épaisse · V PVC</td></tr>'+
+ '<tr><th>H07V-U / R / K</th><td>V isolant PVC · U âme rigide massive · R âme rigide câblée · K âme souple</td></tr>'+
+ '</table>'+
+ '<table class="t" style="margin-top:2mm"><tr><th>Désignation</th><th>Type</th><th>Âme</th><th>Utilisation</th></tr>'+
+ '<tr><td>H07V-U</td><td>Fil</td><td>Rigide massive</td><td>Sous conduit</td></tr>'+
+ '<tr><td>H07V-R</td><td>Fil</td><td>Rigide câblée</td><td>Sous conduit</td></tr>'+
+ '<tr><td>H07V-K</td><td>Fil</td><td>Souple</td><td>Tableaux, conduit</td></tr>'+
+ '<tr><td>U-1000 R2V</td><td>Câble</td><td>Rigide</td><td>Apparent ou enterré</td></tr>'+
+ '<tr><td>H07RN-F</td><td>Câble</td><td>Souple</td><td>Chantier, appareils mobiles</td></tr></table>'+
+ '<p style="font-size:10.5pt;margin:2mm 0 0">Sections : <b>éclairage 1,5 mm²</b> · <b>prise de courant 2,5 mm²</b>. Un fil = âme + isolant. Un câble = + gaine.</p></div>'+
+ '<div class="sec"><h4>Fiche d\'identification</h4><table class="t"><tr><th style="width:10%">N°</th><th>Désignation lue</th><th style="width:20%">Fil ou câble ?</th><th style="width:12%">Conduc-teurs</th></tr>'+
+ [1,2,3,4,5].map(function(n){return '<tr style="height:8mm"><td><b>'+n+'</b></td><td></td><td></td><td></td></tr>';}).join("")+'</table></div>'+
+ '<div class="sec"><h4>3 ordres de chantier</h4><div class="lines" style="line-height:1.6">'+
+ '<b>Ordre 1 :</b> câbler un <b>tableau</b>. Il faut un <b>fil souple</b>. N° <span class="ln"></span><br>'+
+ '<b>Ordre 2 :</b> rallonge de <b>chantier</b>. Il faut un <b>câble souple</b>. N° <span class="ln"></span><br>'+
+ '<b>Ordre 3 :</b> circuit <b>prises</b>. Câble <b>rigide</b> en <b>apparent</b>. N° <span class="ln"></span><br>'+
+ 'Somme des 3 numéros = <span class="ln"></span> · Nombre de <b>fils</b> dans le sac = <span class="ln"></span><br>'+
+ '<b>Résultat = somme − fils = <span class="ln"></span></b></div></div>'+
+ '<div class="red" style="font-size:11pt">Sécurité : on ne dénude pas, on ne coupe pas les échantillons.</div>');
+
+/* page 5 : grandeurs */
+var CALC=[
+ ["A","Un radiateur de **1,15 kW** est branché sous **230 V**.","Calcule l'intensité I, en ampères."],
+ ["B","Un convecteur de **2 000 W** chauffe pendant **1 h 30**.","Calcule l'énergie E, en kWh."],
+ ["C","Un fer de **460 W** est branché sous **230 V**.","Calcule l'intensité I, en ampères."],
+ ["D","Un radiateur de **2 300 W** est sous **230 V**. Son disjoncteur fait **16 A**.","Calcule I. Puis le courant **libre** : 16 A − I."]
+];
+out+=pg("Enveloppe 4 · Grandeurs","Découper les cartes",
+ '<div class="grid g2x3">'+CALC.map(function(c){
+  return card("CALCUL "+c[0],"230 V",'<p>'+R(c[1])+'</p><p><b>'+R(c[2])+'</b></p><p class="lines">Résultat '+c[0]+' = <span class="ln"></span></p>',"sz");
+ }).join("")+
+ card("AIDE · cours 12","",'<p>U = R × I</p><p>I = U ÷ R</p><p>P = U × I</p><p>E = P × t (t en <b>heures</b>)</p><p>1 kW = 1 000 W · 30 min = 0,5 h</p>',"rule")+
+ card("RÈGLE","",'<p>Écris l\'unité à chaque résultat.</p><p>Résultat final = A + B + C − D</p><p class="lines">= <span class="ln"></span></p><p>Entre ce chiffre sur l\'écran.</p>',"rule")+
+ '</div>');
+
+/* page 6 : pannes */
+function panne(n,titre,circuit,sympt,cons,susp){
+ return '<div class="card sz" style="flex:1 1 auto"><div class="hd"><span>PANNE '+n+' · '+titre+'</span><span>Ta réponse : n° <span class="ln" style="background:#fff;min-width:10mm"></span></span></div>'+
+ '<div class="panne"><div class="tx"><p><b>Circuit :</b> '+R(circuit)+'</p><p>'+R(sympt)+'</p>'+cons.map(function(c,i){return '<p class="cst" style="margin-bottom:1.2mm;font-size:11pt">'+R("Constat "+(i+1)+" : "+c)+'</p>';}).join("")+'</div>'+
+ '<div><p style="margin:0 0 1.5mm;font-size:12pt"><b>Suspects : barre ceux qui sont éliminés.</b></p><ul style="list-style:none;padding:0">'+susp.map(function(s,i){return '<li><span class="bx"></span><b>'+(i+1)+'</b> · '+R(s)+'</li>';}).join("")+'</ul></div></div></div>';
+}
+out+=pg("Enveloppe 5 · Montage en panne","3 pannes · 1 seul suspect reste",
+ '<div class="red" style="flex:0 0 auto;font-size:12pt;margin-bottom:2mm">Les mesures sont faites par un électricien habilité. Toi, tu ne mesures rien.</div>'+
+ '<div style="display:flex;flex-direction:column;gap:2.5mm;flex:1;min-height:0">'+
+ panne(1,"SIMPLE ALLUMAGE","phase → disjoncteur 16 A → interrupteur → lampe → neutre.","Tu appuies sur l'interrupteur. La lampe reste **éteinte**.",
+  ["La lampe, essayée dans une autre douille, **s'allume**.","Interrupteur fermé : **230 V** entre le fil de retour, côté lampe, et la terre."],
+  ["Disjoncteur déclenché","Neutre coupé","Lampe grillée","Interrupteur en panne","Fil de retour coupé"])+
+ panne(2,"VA-ET-VIENT","phase → VA-ET-VIENT 1 → 2 navettes → VA-ET-VIENT 2 → lampe → neutre.","Tu essaies les 4 positions des 2 interrupteurs. La lampe s'allume dans **1 position seulement**.",
+  ["Le disjoncteur est **enclenché**.","La lampe, essayée ailleurs, **s'allume**.","Dans la bonne position, la lampe éclaire **normalement**."],
+  ["Disjoncteur déclenché","Lampe grillée","Neutre coupé","Une navette coupée","Retour coupé entre VA-ET-VIENT 2 et lampe"])+
+ panne(3,"PERMUTATEUR","phase → VA-ET-VIENT 1 → navettes → PERMUTATEUR → navettes → VA-ET-VIENT 2 → lampe → neutre.","Les 2 va-et-vient marchent. Le permutateur ne change **rien**.",
+  ["Chaque appui sur un va-et-vient **change** l'état de la lampe.","Les 2 positions du permutateur ne changent **jamais** la lampe.","Contrôle hors tension : le permutateur, seul, **bascule** bien."],
+  ["Disjoncteur déclenché","Lampe grillée","Navettes pas raccordées au permutateur","Une navette coupée","Neutre coupé"])+
+ '</div>',"Additionne les 3 numéros trouvés : ___ + ___ + ___ = ___");
+
+/* page 7 : coffre */
+var S=[5,2,8,0,3,9,1,6,7,4];
+out+=pg("Enveloppe 6 · Coffre final","À ouvrir quand les 5 enveloppes sont validées",
+ '<div style="font-size:13.5pt;line-height:1.5">'+
+ '<p><b>1.</b> Recopie les 4 résultats-chiffres : <b>EPI</b>, <b>Câbles</b>, <b>Grandeurs</b>, <b>Pannes</b>.</p>'+
+ '<p><b>2.</b> Les 4 lettres de la <b>consignation</b> donnent l\'<b>ordre des cases</b>.</p>'+
+ '<p>Chaque lettre est l\'<b>initiale</b> d\'un thème.</p>'+
+ '<p><b>3.</b> Convertis chaque résultat avec la grille.</p>'+
+ '<p><b>4.</b> Entre les 4 chiffres sur le cadenas.</p>'+
+ '<h4 style="color:#003566;margin:5mm 0 2mm;font-size:13pt">Tes résultats</h4>'+
+ '<table class="t" style="font-size:13pt"><tr><th>Thème</th><th>EPI</th><th>Câbles</th><th>Grandeurs</th><th>Pannes</th></tr>'+
+ '<tr style="height:12mm"><td>Résultat</td><td></td><td></td><td></td><td></td></tr></table>'+
+ '<h4 style="color:#003566;margin:5mm 0 2mm;font-size:13pt">Grille de décodage</h4>'+
+ '<table class="t" style="font-size:14pt;text-align:center"><tr><th>Résultat</th>'+S.map(function(v,i){return '<th style="text-align:center">'+i+'</th>';}).join("")+'</tr>'+
+ '<tr><th>Chiffre</th>'+S.map(function(v){return '<td style="text-align:center;font-weight:bold">'+v+'</td>';}).join("")+'</tr></table>'+
+ '<h4 style="color:#003566;margin:5mm 0 2mm;font-size:13pt">Le code du cadenas</h4>'+
+ '<table class="t" style="font-size:13pt"><tr><th style="width:18%">Case</th><th>1</th><th>2</th><th>3</th><th>4</th></tr>'+
+ '<tr style="height:11mm"><th>Lettre</th><td></td><td></td><td></td><td></td></tr>'+
+ '<tr style="height:11mm"><th>Thème</th><td></td><td></td><td></td><td></td></tr>'+
+ '<tr style="height:11mm"><th>Résultat</th><td></td><td></td><td></td><td></td></tr>'+
+ '<tr style="height:14mm"><th>Chiffre du cadenas</th><td></td><td></td><td></td><td></td></tr></table>'+
+ '</div>');
+$("pages").innerHTML=out;
+</script>
+</body>
+</html>
